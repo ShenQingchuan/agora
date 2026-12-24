@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BotListItemDTO } from '../../core/db/types'
+import type { BotListItemDTO, SupportedModelProvider } from '../../core/db/types'
 import { BotPlus, CircleX, Settings } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,6 +9,8 @@ import BotAvatar from '../components/BotAvatar.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
+import { openPersonalSettings, useModelSettingsQuery } from '../composables/useModelsDev'
+import { pushToast } from '../composables/useToast'
 import AppShell from '../layouts/AppShell.vue'
 
 const route = useRoute()
@@ -20,6 +22,7 @@ const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth 
 const chatScrollRef = ref<HTMLElement | null>(null)
 
 const { bots } = useBotsQuery('mine')
+const { settings: modelSettings } = useModelSettingsQuery()
 const {
   getBotChat,
   isBotStreaming,
@@ -27,7 +30,54 @@ const {
   stopBotGeneration,
   sendBotMessage,
   toggleScheduleStatus,
+  updateBotModel,
 } = useAgoraActions()
+
+const modelOptions = computed(() => {
+  const s = modelSettings.value
+  if (!s) return []
+  const list: Array<{ value: string; label: string }> = []
+  const seen = new Set<string>()
+  const pushOption = (provider: SupportedModelProvider, modelId: string, name: string) => {
+    const key = `${provider}::${modelId}`
+    if (seen.has(key)) return
+    seen.add(key)
+    list.push({ value: key, label: `${name} (${provider})` })
+  }
+  for (const saved of s.savedModels) {
+    pushOption(saved.provider, saved.modelId, saved.name)
+  }
+  const activeProviders = new Set(
+    s.providers.filter((p) => p.userConfigured || p.envConfigured).map((p) => p.provider),
+  )
+  for (const item of s.fallbackCatalog) {
+    if (activeProviders.size === 0 || activeProviders.has(item.provider)) {
+      pushOption(item.provider, item.id, item.name)
+    }
+  }
+  return list
+})
+
+const selectedBotModelValue = computed(() => {
+  const bot = activeBot.value
+  if (!bot?.modelProvider || !bot?.modelId) return ''
+  return `${bot.modelProvider}::${bot.modelId}`
+})
+
+async function handleBotModelChange(event: Event) {
+  const bot = activeBot.value
+  if (!bot) return
+  const raw = (event.target as HTMLSelectElement).value
+  if (!raw) {
+    await updateBotModel(bot.id, null, null)
+    pushToast({ message: t('bots.modelUpdated'), tone: 'success' })
+    return
+  }
+  const [provider, modelId] = raw.split('::')
+  if (!provider || !modelId) return
+  await updateBotModel(bot.id, provider as SupportedModelProvider, modelId)
+  pushToast({ message: t('bots.modelUpdated'), tone: 'success' })
+}
 
 const filteredBots = computed(() => {
   const q = botSearch.value.trim().toLowerCase()
@@ -253,6 +303,26 @@ watch(
             </span>
             <p class="profile-summary">{{ activeBot.roleSummary }}</p>
           </div>
+
+          <section class="profile-section">
+            <div class="profile-section-head">
+              <h3 class="profile-section-title">{{ t('bots.modelTitle') }}</h3>
+              <button type="button" class="profile-link-btn" @click="openPersonalSettings()">
+                {{ t('bots.manageModels') }}
+              </button>
+            </div>
+            <select
+              class="bot-model-select"
+              :value="selectedBotModelValue"
+              :aria-label="t('bots.modelTitle')"
+              @change="handleBotModelChange"
+            >
+              <option value="">{{ t('bots.modelFollowDefault') }}</option>
+              <option v-for="opt in modelOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </section>
 
           <section class="profile-section">
             <h3 class="profile-section-title">{{ t('bots.schedulesTitle') }}</h3>
@@ -720,6 +790,40 @@ watch(
   color: var(--astryx-color-text-secondary);
   font-size: 13px;
   line-height: 1.45;
+}
+
+.profile-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.profile-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.profile-link-btn:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.bot-model-select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--agora-border);
+  border-radius: var(--astryx-radius-element);
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-primary);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
 }
 
 .schedule-list {

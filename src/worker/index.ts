@@ -95,6 +95,14 @@ export default {
     const app = createAgoraApp({
       version: '0.1.0',
       getAccessToken: () => env.AGORA_ACCESS_TOKEN,
+      getMasterSecret: () =>
+        env.BETTER_AUTH_SECRET || env.AGORA_ACCESS_TOKEN || LOCAL_FALLBACK_SECRET,
+      getEnvProviderFlags: () => ({
+        'opencode-go': Boolean(env.OPENCODE_API_KEY),
+        anthropic: Boolean(env.ANTHROPIC_API_KEY),
+        openai: Boolean(env.OPENAI_API_KEY),
+        google: Boolean(env.GEMINI_API_KEY),
+      }),
       auth,
       sql: env.DB ? createD1Executor(env.DB) : undefined,
       botActors: env.BOT_ACTOR

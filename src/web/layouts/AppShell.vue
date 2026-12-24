@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { Bookmark, Bot, BotPlus, Compass, Home, Monitor, Moon, Sun } from 'kubai-icons-vue'
+import {
+  Bookmark,
+  Bot,
+  BotPlus,
+  Compass,
+  Home,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+} from 'kubai-icons-vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
 import { authClient, useAuthSession } from '../composables/useAuth'
+import { openPersonalSettings } from '../composables/useModelsDev'
 import { useLocale } from '../i18n'
 
 const props = withDefaults(
@@ -220,6 +231,23 @@ onMounted(() => {
               {{ t('nav.languageToggle') }}
             </button>
           </div>
+
+          <button
+            type="button"
+            class="agora-theme-btn"
+            :title="t('nav.settings')"
+            @click="openPersonalSettings()"
+          >
+            <Settings
+              class="agora-theme-icon"
+              :size="20"
+              color="var(--agora-icon-ink)"
+              variant="soft"
+              :active="false"
+              trigger="parent"
+            />
+            <span class="agora-theme-label">{{ t('nav.settings') }}</span>
+          </button>
 
           <button
             type="button"

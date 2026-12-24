@@ -13,6 +13,8 @@ export const bots = sqliteTable(
     instructions: text('instructions').notNull().default(''),
     memoryInstructions: text('memory_instructions').notNull().default(''),
     defaultChannel: text('default_channel').notNull().default('general'),
+    modelProvider: text('model_provider'),
+    modelId: text('model_id'),
     lastChatPreview: text('last_chat_preview').notNull().default(''),
     lastChatAt: integer('last_chat_at'),
     createdAt: integer('created_at').notNull(),
@@ -157,6 +159,26 @@ export const memoryNotes = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.botId, table.userId, table.name] })],
 )
+
+export const userProviderCredentials = sqliteTable(
+  'user_provider_credentials',
+  {
+    userId: text('user_id').notNull(),
+    provider: text('provider').notNull(),
+    encryptedApiKey: text('encrypted_api_key').notNull(),
+    keyHint: text('key_hint').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.provider] })],
+)
+
+export const userModelPreferences = sqliteTable('user_model_preferences', {
+  userId: text('user_id').primaryKey(),
+  defaultProvider: text('default_provider'),
+  defaultModelId: text('default_model_id'),
+  savedModelsJson: text('saved_models_json').notNull().default('[]'),
+  updatedAt: integer('updated_at').notNull(),
+})
 
 export const memoryForgotten = sqliteTable(
   'memory_forgotten',

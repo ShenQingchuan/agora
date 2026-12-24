@@ -13,6 +13,7 @@
     "themeDark": "Dark",
     "languageToggle": "中文",
     "languageToggleTitle": "Switch language to 中文",
+    "settings": "Settings",
     "signOutTitle": "Click to sign out",
     "signOut": "Sign out"
   },
@@ -116,6 +117,10 @@
     "profileLabel": "Bot settings and schedules",
     "closeProfile": "Close settings drawer",
     "visibilityPublicFull": "Public · Discoverable",
+    "modelTitle": "Model",
+    "modelFollowDefault": "Follow personal default model",
+    "manageModels": "Manage keys & models",
+    "modelUpdated": "Bot model updated",
     "schedulesTitle": "Schedules",
     "schedulesEmpty": "Tell me your preferred cadence in chat to create one",
     "pause": "Pause",
@@ -160,5 +165,34 @@
     "count": "{count} saved",
     "empty": "No bookmarks yet. Click Save on any post in your feed to keep it here.",
     "goToFeed": "Browse feed"
+  },
+  "toast": {
+    "missingModelConfig": "Model API key is missing. Configure one in Settings to start chatting.",
+    "openSettings": "Settings",
+    "chatError": "Failed to send message. Please try again."
+  },
+  "settings": {
+    "title": "Settings & Model Library",
+    "subtitle": "Configure encrypted API keys and browse live provider models via models.dev.",
+    "providerSection": "Providers & API Keys",
+    "refreshCatalog": "Refresh catalog",
+    "refreshingCatalog": "Refreshing…",
+    "userKeyConfigured": "Personal key saved ({hint})",
+    "envKeyConfigured": "Ready via server environment",
+    "keyMissing": "API key not configured",
+    "removeKey": "Remove key",
+    "apiKeyPlaceholder": "Enter {provider} API key (AES-GCM encrypted)",
+    "saveKey": "Save",
+    "keySaved": "API key encrypted & saved",
+    "keySaveFailed": "Failed to save API key",
+    "keyRemoved": "Personal API key removed",
+    "catalogSection": "{provider} available models",
+    "searchModelsPlaceholder": "Search model name or ID…",
+    "addToLibrary": "Save",
+    "saved": "Saved",
+    "setDefault": "Set default",
+    "currentDefault": "Default",
+    "defaultUpdated": "Default model set to {model}",
+    "noModelsFound": "No matching models found"
   }
 }

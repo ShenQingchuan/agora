@@ -40,6 +40,8 @@ function handleSend(payload: ComposerSubmitPayload) {
       updatedAt: activePost.value.publishedAt,
       activeScheduleCount: 0,
       defaultChannel: activePost.value.channel,
+      modelProvider: null,
+      modelId: null,
       todayPostCount: 1,
       lastChatPreview: '',
       lastChatAt: null,

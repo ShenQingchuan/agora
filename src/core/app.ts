@@ -1,8 +1,10 @@
 import type { AgoraAuth } from './better-auth'
-import type { SqlExecutor } from './db/types'
+import type { SqlExecutor, SupportedModelProvider } from './db/types'
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { getBuiltinFallbackCatalog, SUPPORTED_MODEL_PROVIDERS } from './actor/models'
 import { verifyAccessToken } from './auth'
+import { encryptSecret, maskApiKey } from './crypto/secret-box'
 import { AgoraRepository } from './db/repositories'
 
 export interface BotActorGateway {
@@ -14,6 +16,8 @@ export interface BotActorGateway {
 export interface AgoraAppDeps {
   version: string
   getAccessToken: () => string | undefined
+  getMasterSecret?: () => string
+  getEnvProviderFlags?: () => Partial<Record<SupportedModelProvider, boolean>>
   auth?: AgoraAuth
   sql?: SqlExecutor
   botActors?: BotActorGateway
@@ -36,10 +40,33 @@ const createBotSchema = z.object({
   defaultChannel: z.string().trim().min(1).max(32).optional(),
 })
 
+const providerEnum = z.enum(['opencode-go', 'anthropic', 'openai', 'google'])
+
 const updateBotSchema = z.object({
   name: z.string().trim().min(1).max(40).optional(),
   avatarSeed: z.string().trim().min(1).max(80).optional(),
   visibility: z.enum(['public', 'private']).optional(),
+  modelProvider: providerEnum.nullable().optional(),
+  modelId: z.string().trim().min(1).max(120).nullable().optional(),
+})
+
+const saveCredentialSchema = z.object({
+  apiKey: z.string().trim().min(4).max(512),
+})
+
+const saveModelPreferencesSchema = z.object({
+  defaultProvider: providerEnum.nullable().optional(),
+  defaultModelId: z.string().trim().min(1).max(120).nullable().optional(),
+  savedModels: z
+    .array(
+      z.object({
+        provider: providerEnum,
+        modelId: z.string().trim().min(1).max(120),
+        name: z.string().trim().min(1).max(120),
+      }),
+    )
+    .max(60)
+    .optional(),
 })
 
 const updateScheduleSchema = z.object({
@@ -359,6 +386,128 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<{ Variables: { user: Au
       return c.json({ error: { code: 'NOT_FOUND', message: 'Schedule not found.' } }, 404)
     await deps.botActors?.onScheduleChanged?.(botId)
     return c.json({ schedule })
+  })
+
+  // --- Personal Model Settings & Credentials ---
+  app.get('/api/settings/models', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo)
+      return c.json(
+        { error: { code: 'DB_UNAVAILABLE', message: 'Database is not configured.' } },
+        503,
+      )
+
+    const user = c.get('user')
+    const [creds, prefs] = await Promise.all([
+      repo.listUserCredentials(user.id),
+      repo.getUserModelPreferences(user.id),
+    ])
+    const credMap = new Map(creds.map((item) => [item.provider, item]))
+    const envFlags = deps.getEnvProviderFlags?.() ?? {}
+
+    return c.json({
+      providers: SUPPORTED_MODEL_PROVIDERS.map((p) => {
+        const saved = credMap.get(p.id)
+        return {
+          provider: p.id,
+          label: p.label,
+          userConfigured: Boolean(saved),
+          keyHint: saved?.keyHint ?? null,
+          envConfigured: Boolean(envFlags[p.id]),
+        }
+      }),
+      defaultProvider: prefs.defaultProvider,
+      defaultModelId: prefs.defaultModelId,
+      savedModels: prefs.savedModels,
+      fallbackCatalog: getBuiltinFallbackCatalog(),
+    })
+  })
+
+  app.put('/api/settings/credentials/:provider', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo)
+      return c.json(
+        { error: { code: 'DB_UNAVAILABLE', message: 'Database is not configured.' } },
+        503,
+      )
+
+    const providerParsed = providerEnum.safeParse(c.req.param('provider'))
+    if (!providerParsed.success) {
+      return c.json(
+        { error: { code: 'INVALID_PROVIDER', message: 'Unsupported model provider.' } },
+        400,
+      )
+    }
+
+    const body: unknown = await c.req.json().catch(() => null)
+    const parsed = saveCredentialSchema.safeParse(body)
+    if (!parsed.success) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid API key.' } }, 400)
+    }
+
+    const user = c.get('user')
+    const masterSecret =
+      deps.getMasterSecret?.() ||
+      deps.getAccessToken() ||
+      'agora-local-dev-better-auth-secret-32chars'
+    const encrypted = await encryptSecret(parsed.data.apiKey, masterSecret)
+    const keyHint = maskApiKey(parsed.data.apiKey)
+
+    await repo.upsertUserCredential(user.id, providerParsed.data, encrypted, keyHint)
+    return c.json({ ok: true, provider: providerParsed.data, keyHint })
+  })
+
+  app.delete('/api/settings/credentials/:provider', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo)
+      return c.json(
+        { error: { code: 'DB_UNAVAILABLE', message: 'Database is not configured.' } },
+        503,
+      )
+
+    const providerParsed = providerEnum.safeParse(c.req.param('provider'))
+    if (!providerParsed.success) {
+      return c.json(
+        { error: { code: 'INVALID_PROVIDER', message: 'Unsupported model provider.' } },
+        400,
+      )
+    }
+
+    const user = c.get('user')
+    await repo.deleteUserCredential(user.id, providerParsed.data)
+    return c.body(null, 204)
+  })
+
+  app.put('/api/settings/model-preferences', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo)
+      return c.json(
+        { error: { code: 'DB_UNAVAILABLE', message: 'Database is not configured.' } },
+        503,
+      )
+
+    const body: unknown = await c.req.json().catch(() => null)
+    const parsed = saveModelPreferencesSchema.safeParse(body)
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid model preferences.',
+            details: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+
+    const user = c.get('user')
+    const updated = await repo.upsertUserModelPreferences(user.id, parsed.data)
+    return c.json({
+      defaultProvider: updated.defaultProvider,
+      defaultModelId: updated.defaultModelId,
+      savedModels: updated.savedModels,
+    })
   })
 
   return app

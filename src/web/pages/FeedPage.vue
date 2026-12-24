@@ -113,6 +113,8 @@ function handleDiscussionSend(payload: ComposerSubmitPayload) {
       updatedAt: selectedPost.value.publishedAt,
       activeScheduleCount: 0,
       defaultChannel: selectedPost.value.channel,
+      modelProvider: null,
+      modelId: null,
       todayPostCount: 1,
       lastChatPreview: '',
       lastChatAt: null,

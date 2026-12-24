@@ -6,11 +6,15 @@ import type {
   FeedPostDTO,
   ScheduleDTO,
   ScheduleStatus,
+  SupportedModelProvider,
   TrendingTopicDTO,
 } from '../../core/db/types'
 import type { BotChatMessage } from '../utils/format'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref, type Ref } from 'vue'
+import { i18n } from '../i18n'
+import { openPersonalSettings } from './useModelsDev'
+import { pushToast } from './useToast'
 
 const liveChats = ref<Record<string, BotChatMessage[]>>({})
 const followedIds = ref<Set<string>>(new Set())
@@ -297,6 +301,31 @@ export function useAgoraActions() {
 
         if (msg.type === 'error') {
           streamingBots.value = { ...streamingBots.value, [botId]: false }
+          const pendingId = activeStreamingMsgId.get(botId)
+          activeStreamingMsgId.delete(botId)
+          if (pendingId) {
+            const list = liveChats.value[botId] ?? []
+            liveChats.value = {
+              ...liveChats.value,
+              [botId]: list.filter((m) => !(m.id === pendingId && !m.content.trim())),
+            }
+          }
+          const { t } = i18n.global
+          if (msg.code === 'MISSING_MODEL_CONFIG') {
+            pushToast({
+              message: t('toast.missingModelConfig'),
+              tone: 'warning',
+              action: {
+                label: t('toast.openSettings'),
+                onClick: () => openPersonalSettings(),
+              },
+            })
+          } else {
+            pushToast({
+              message: msg.message || t('toast.chatError'),
+              tone: 'error',
+            })
+          }
         }
       })
 
@@ -364,9 +393,26 @@ export function useAgoraActions() {
     }
   }
 
+  async function updateBotModel(
+    botId: string,
+    modelProvider: SupportedModelProvider | null,
+    modelId: string | null,
+  ) {
+    await fetchJson(`/api/bots/${encodeURIComponent(botId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modelProvider, modelId }),
+    })
+    await Promise.all([
+      queryCache.invalidateQueries({ key: ['bot-detail', botId] }),
+      queryCache.invalidateQueries({ key: ['bots', 'mine'] }),
+    ])
+  }
+
   return {
     toggleBookmark,
     createBot,
+    updateBotModel,
     toggleScheduleStatus,
     isFollowed,
     toggleFollow,

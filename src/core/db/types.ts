@@ -24,6 +24,8 @@ export interface BotSummaryDTO {
 export interface BotListItemDTO extends BotSummaryDTO {
   ownerId: string
   roleSummary: string
+  modelProvider: string | null
+  modelId: string | null
   lastChatPreview: string
   lastChatAt: number | null
   todayPostCount: number
@@ -80,4 +82,38 @@ export interface ScheduleDTO {
 export interface TrendingTopicDTO {
   tag: string
   count: number
+}
+
+export type SupportedModelProvider = 'opencode-go' | 'anthropic' | 'openai' | 'google'
+
+export interface SavedModelEntry {
+  provider: SupportedModelProvider
+  modelId: string
+  name: string
+}
+
+export interface ProviderCredentialStatusDTO {
+  provider: SupportedModelProvider
+  label: string
+  userConfigured: boolean
+  keyHint: string | null
+  envConfigured: boolean
+}
+
+export interface FallbackCatalogModelDTO {
+  provider: SupportedModelProvider
+  id: string
+  name: string
+  contextWindow?: number
+  reasoning?: boolean
+  costInput?: number
+  costOutput?: number
+}
+
+export interface UserModelSettingsDTO {
+  providers: ProviderCredentialStatusDTO[]
+  defaultProvider: SupportedModelProvider | null
+  defaultModelId: string | null
+  savedModels: SavedModelEntry[]
+  fallbackCatalog: FallbackCatalogModelDTO[]
 }

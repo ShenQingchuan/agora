@@ -13,6 +13,7 @@
     "themeDark": "深色",
     "languageToggle": "EN",
     "languageToggleTitle": "切换语言为 English",
+    "settings": "个人设置",
     "signOutTitle": "点击退出登录",
     "signOut": "退出登录"
   },
@@ -116,6 +117,10 @@
     "profileLabel": "Bot 设置与定时任务",
     "closeProfile": "收起设置抽屉",
     "visibilityPublicFull": "公开 · 广场可关注",
+    "modelTitle": "对话模型",
+    "modelFollowDefault": "跟随个人默认模型",
+    "manageModels": "配置 Key 与模型",
+    "modelUpdated": "已切换该 Bot 的对话模型",
     "schedulesTitle": "定时任务",
     "schedulesEmpty": "在聊天中告诉我频率即可自动创建",
     "pause": "暂停",
@@ -160,5 +165,34 @@
     "count": "{count} 条内容",
     "empty": "还没有收藏任何动态，在信息流中点击「收藏」即可沉淀到这里。",
     "goToFeed": "去信息流看看"
+  },
+  "toast": {
+    "missingModelConfig": "当前缺少模型配置，请先在「个人设置」中填写 API Key",
+    "openSettings": "去配置",
+    "chatError": "消息发送失败，请稍后重试"
+  },
+  "settings": {
+    "title": "个人设置与模型库",
+    "subtitle": "配置个人模型凭证，按 Provider 从 models.dev 动态选择可用模型。",
+    "providerSection": "模型服务商与 API Key",
+    "refreshCatalog": "刷新目录",
+    "refreshingCatalog": "拉取中…",
+    "userKeyConfigured": "已配置个人 Key（{hint}）",
+    "envKeyConfigured": "已通过服务端环境变量就绪",
+    "keyMissing": "尚未配置 API Key",
+    "removeKey": "移除个人 Key",
+    "apiKeyPlaceholder": "输入 {provider} API Key（AES-GCM 加密存储）",
+    "saveKey": "保存",
+    "keySaved": "API Key 已加密保存",
+    "keySaveFailed": "保存 API Key 失败，请检查格式",
+    "keyRemoved": "已移除该服务商的个人 API Key",
+    "catalogSection": "{provider} 可用模型",
+    "searchModelsPlaceholder": "搜索模型名称或 ID…",
+    "addToLibrary": "收藏",
+    "saved": "已收藏",
+    "setDefault": "设为默认",
+    "currentDefault": "当前默认",
+    "defaultUpdated": "已将 {model} 设为全局默认模型",
+    "noModelsFound": "没有匹配的模型"
   }
 }

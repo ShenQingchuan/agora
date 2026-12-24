@@ -14,19 +14,24 @@ import {
   createAgoraBotExtension,
   createAgoraModels,
   type AgoraModelEnv,
+  type AgoraModelOverrides,
   type ServerWsMessage,
   type SimpleChatMessage,
 } from '../core/actor'
+import { decryptSecret } from '../core/crypto/secret-box'
 import { AgoraRepository } from '../core/db/repositories'
+import type { SupportedModelProvider } from '../core/db/types'
 import { EpisodesStore } from '../core/memory/episodes-store'
 import { createD1Executor } from './d1-executor'
 
 export interface BotActorEnv extends AgoraModelEnv {
   DB?: D1Database
   AGORA_ACCESS_TOKEN?: string
+  BETTER_AUTH_SECRET?: string
 }
 
 const OWNER_USER_ID = 'owner'
+const LOCAL_FALLBACK_SECRET = 'agora-local-dev-better-auth-secret-32chars'
 const ACTIVE_FALLBACK_ALARM_MS = 60_000
 
 function extractTextFromContent(content: unknown): string {
@@ -52,6 +57,8 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #botId: string | null = null
   #harness: Harness | null = null
   #initPromise: Promise<Harness> | null = null
+  #configFingerprint: string | null = null
+  #hasConfiguredProvider = false
   #quotedPostByConv = new Map<string, string>()
 
   constructor(ctx: DurableObjectState, env: BotActorEnv) {
@@ -135,14 +142,98 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     }
   }
 
-  async #ensureHarness(botId: string): Promise<Harness> {
+  async #resolveModelConfig(botId: string): Promise<{
+    ownerId: string
+    overrides: AgoraModelOverrides
+    fingerprint: string
+  }> {
+    let ownerId = OWNER_USER_ID
+    const userApiKeys: Partial<Record<SupportedModelProvider, string>> = {}
+    let preferredProvider: string | null = null
+    let preferredModelId: string | null = null
+    let credStamp = 0
+    let prefStamp = 0
+
+    if (this.env.DB) {
+      const repo = new AgoraRepository(createD1Executor(this.env.DB))
+      const bot = await repo.getBotById(botId)
+      if (bot) {
+        ownerId = bot.ownerId || OWNER_USER_ID
+        preferredProvider = bot.modelProvider ?? null
+        preferredModelId = bot.modelId ?? null
+      }
+
+      const [creds, prefs] = await Promise.all([
+        repo.listUserCredentials(ownerId),
+        repo.getUserModelPreferences(ownerId),
+      ])
+
+      const masterSecret =
+        this.env.BETTER_AUTH_SECRET || this.env.AGORA_ACCESS_TOKEN || LOCAL_FALLBACK_SECRET
+      for (const cred of creds) {
+        credStamp = Math.max(credStamp, cred.updatedAt)
+        try {
+          userApiKeys[cred.provider] = await decryptSecret(cred.encryptedApiKey, masterSecret)
+        } catch {
+          // Ignore unreadable credential rows
+        }
+      }
+
+      prefStamp = prefs.updatedAt
+      if (!preferredProvider || !preferredModelId) {
+        preferredProvider = prefs.defaultProvider
+        preferredModelId = prefs.defaultModelId
+      }
+    }
+
+    const fingerprint = [
+      ownerId,
+      preferredProvider ?? '',
+      preferredModelId ?? '',
+      String(credStamp),
+      String(prefStamp),
+      Object.keys(userApiKeys).sort().join(','),
+      this.env.OPENCODE_API_KEY ? '1' : '0',
+      this.env.ANTHROPIC_API_KEY ? '1' : '0',
+      this.env.OPENAI_API_KEY ? '1' : '0',
+      this.env.GEMINI_API_KEY ? '1' : '0',
+    ].join('|')
+
+    return {
+      ownerId,
+      overrides: { userApiKeys, preferredProvider, preferredModelId },
+      fingerprint,
+    }
+  }
+
+  async #ensureHarness(botId: string, forceRefresh = false): Promise<Harness> {
     this.#persistBotId(botId)
-    if (this.#harness) return this.#harness
+    const resolved = await this.#resolveModelConfig(botId)
+
+    if (this.#harness && !forceRefresh && this.#configFingerprint === resolved.fingerprint) {
+      return this.#harness
+    }
+
+    if (this.#harness && (forceRefresh || this.#configFingerprint !== resolved.fingerprint)) {
+      try {
+        await this.#harness.close(BACKGROUND_CONTEXT)
+      } catch {
+        // Best-effort close before reopening with updated model/credentials
+      }
+      this.#harness = null
+      this.#initPromise = null
+    }
+
     if (this.#initPromise) return this.#initPromise
 
     this.#initPromise = (async () => {
       const storage = await openDurableObjectSqliteStorage(this.ctx.storage, { prefix: 'pi_' })
-      const { models, defaultModel } = createAgoraModels(this.env)
+      const { models, defaultModel, hasConfiguredProvider } = createAgoraModels(
+        this.env,
+        resolved.overrides,
+      )
+      this.#hasConfiguredProvider = hasConfiguredProvider
+      this.#configFingerprint = resolved.fingerprint
       const registry = createRegistry()
 
       if (this.env.DB) {
@@ -150,7 +241,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         registry.install(
           createAgoraBotExtension({
             botId,
-            ownerId: OWNER_USER_ID,
+            ownerId: resolved.ownerId,
             sql,
             getQuotedPostContext: (convId) => this.#quotedPostByConv.get(convId),
             onStateChanged: (changedBotId) => {
@@ -182,9 +273,12 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         BACKGROUND_CONTEXT,
       )
 
-      await harness.root(BACKGROUND_CONTEXT, {
+      const rootConv = await harness.root(BACKGROUND_CONTEXT, {
         agent: { model: defaultModel },
       })
+      if (hasConfiguredProvider) {
+        await rootConv.configure({ model: defaultModel }, BACKGROUND_CONTEXT)
+      }
 
       this.#harness = harness
       await this.#armAlarm(harness.wake())
@@ -363,6 +457,16 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
 
     // chat.send
     const harness = await this.#ensureHarness(botId)
+    if (!this.#hasConfiguredProvider) {
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'MISSING_MODEL_CONFIG',
+          message: '当前缺少模型 API Key 配置，请前往「个人设置」完成配置后再对话。',
+        }),
+      )
+      return
+    }
     const conv = await harness.root(BACKGROUND_CONTEXT)
 
     if (msg.quotePostId && this.env.DB) {
