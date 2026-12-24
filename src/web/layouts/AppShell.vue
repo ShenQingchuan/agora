@@ -357,18 +357,18 @@ onMounted(() => {
   justify-content: center;
   gap: 7px;
   width: 100%;
-  height: 36px;
-  border-radius: var(--astryx-radius-element);
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
+  height: 38px;
+  border-radius: 9999px;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-primary);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  transition: opacity 125ms ease;
+  transition: background-color 140ms ease;
 }
 
 .agora-create-btn:hover {
-  opacity: 0.9;
+  background: var(--agora-overlay-hover);
 }
 
 .agora-plus-icon {
@@ -467,8 +467,8 @@ onMounted(() => {
 }
 
 .agora-shell[data-nav-mode='rail'] .agora-create-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   padding: 0;
 }
 
@@ -515,8 +515,8 @@ onMounted(() => {
   }
 
   .agora-create-btn {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
     padding: 0;
   }
 }
