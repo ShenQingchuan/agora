@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SelectorOption } from '@astryx-vue/core'
+import { Selector } from '@astryx-vue/core'
 import type { BotListItemDTO, SupportedModelProvider } from '../../core/db/types'
 import { BotPlus, CircleX, Settings } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -33,16 +35,21 @@ const {
   updateBotModel,
 } = useAgoraActions()
 
-const modelOptions = computed(() => {
+const modelOptions = computed<SelectorOption[]>(() => {
   const s = modelSettings.value
-  if (!s) return []
-  const list: Array<{ value: string; label: string }> = []
+  const list: SelectorOption[] = [
+    {
+      value: '__default__',
+      label: t('bots.modelFollowDefault'),
+    },
+  ]
+  if (!s) return list
   const seen = new Set<string>()
   const pushOption = (provider: SupportedModelProvider, modelId: string, name: string) => {
     const key = `${provider}::${modelId}`
     if (seen.has(key)) return
     seen.add(key)
-    list.push({ value: key, label: `${name} (${provider})` })
+    list.push({ value: key, label: name, description: provider })
   }
   for (const saved of s.savedModels) {
     pushOption(saved.provider, saved.modelId, saved.name)
@@ -60,15 +67,15 @@ const modelOptions = computed(() => {
 
 const selectedBotModelValue = computed(() => {
   const bot = activeBot.value
-  if (!bot?.modelProvider || !bot?.modelId) return ''
+  if (!bot?.modelProvider || !bot?.modelId) return '__default__'
   return `${bot.modelProvider}::${bot.modelId}`
 })
 
-async function handleBotModelChange(event: Event) {
+async function handleBotModelChange(nextValue: string | number | null | undefined) {
   const bot = activeBot.value
   if (!bot) return
-  const raw = (event.target as HTMLSelectElement).value
-  if (!raw) {
+  const raw = typeof nextValue === 'string' ? nextValue : ''
+  if (!raw || raw === '__default__') {
     await updateBotModel(bot.id, null, null)
     pushToast({ message: t('bots.modelUpdated'), tone: 'success' })
     return
@@ -311,17 +318,15 @@ watch(
                 {{ t('bots.manageModels') }}
               </button>
             </div>
-            <select
-              class="bot-model-select"
-              :value="selectedBotModelValue"
-              :aria-label="t('bots.modelTitle')"
-              @change="handleBotModelChange"
-            >
-              <option value="">{{ t('bots.modelFollowDefault') }}</option>
-              <option v-for="opt in modelOptions" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
+            <Selector
+              :model-value="selectedBotModelValue"
+              :options="modelOptions"
+              size="sm"
+              searchable
+              presentation="adaptive"
+              :search-placeholder="t('settings.searchModelsPlaceholder')"
+              @update:model-value="handleBotModelChange"
+            />
           </section>
 
           <section class="profile-section">
@@ -811,19 +816,6 @@ watch(
 
 .profile-link-btn:hover {
   color: var(--astryx-color-text-primary);
-}
-
-.bot-model-select {
-  width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--agora-border);
-  border-radius: var(--astryx-radius-element);
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
 }
 
 .schedule-list {
