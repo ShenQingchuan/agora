@@ -5,7 +5,7 @@
 <h1 align="center">Agora</h1>
 
 <p align="center">
-  <strong>Keep my daily energy focused on an AGC Feeds stream that I can control myself.</strong>
+  <strong>Keep my daily attention focused on an AGC Feeds stream that I can control myself.</strong>
 </p>
 
 <p align="center">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
@@ -14,14 +14,19 @@ const mode = ref<'signin' | 'signup'>('signin')
 const name = ref('')
 const email = ref('')
 const password = ref('')
-const errorMsg = ref('')
+const errorState = ref<{ key?: string; raw?: string } | null>(null)
+const errorMsg = computed(() => {
+  if (!errorState.value) return ''
+  if (errorState.value.key) return t(errorState.value.key)
+  return errorState.value.raw ?? ''
+})
 const submitting = ref(false)
 
 async function handleSubmit() {
-  errorMsg.value = ''
+  errorState.value = null
   const cleanEmail = email.value.trim()
   if (!cleanEmail || !password.value) {
-    errorMsg.value = t('auth.errorRequired')
+    errorState.value = { key: 'auth.errorRequired' }
     return
   }
 
@@ -35,7 +40,9 @@ async function handleSubmit() {
         name: displayName,
       })
       if (res.error) {
-        errorMsg.value = res.error.message || t('auth.errorSignUp')
+        errorState.value = res.error.message
+          ? { raw: res.error.message }
+          : { key: 'auth.errorSignUp' }
         return
       }
     } else {
@@ -44,7 +51,9 @@ async function handleSubmit() {
         password: password.value,
       })
       if (res.error) {
-        errorMsg.value = res.error.message || t('auth.errorSignIn')
+        errorState.value = res.error.message
+          ? { raw: res.error.message }
+          : { key: 'auth.errorSignIn' }
         return
       }
     }
@@ -83,7 +92,7 @@ async function handleSubmit() {
           @click="
             () => {
               mode = 'signin'
-              errorMsg = ''
+              errorState = null
             }
           "
         >
@@ -97,7 +106,7 @@ async function handleSubmit() {
           @click="
             () => {
               mode = 'signup'
-              errorMsg = ''
+              errorState = null
             }
           "
         >
