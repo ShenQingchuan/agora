@@ -12,7 +12,7 @@ const MODELS_DEV_URL = 'https://models.dev/api.json?type=all'
 const MODELS_DEV_TTL_MS = 6 * 60 * 60 * 1000
 const DB_NAME = 'agora-model-catalog'
 const STORE_NAME = 'snapshots'
-const SNAPSHOT_KEY = 'models.dev-v2'
+const SNAPSHOT_KEY = 'models.dev-v3'
 
 export interface CatalogModelItem {
   provider: SupportedModelProvider
@@ -30,7 +30,7 @@ interface CachedSnapshot {
   expiresAt: number
 }
 
-const SUPPORTED_SET = new Set<string>(['opencode-go', 'anthropic', 'openai', 'google'])
+const SUPPORTED_SET = new Set<string>(['opencode-go'])
 
 export function openPersonalSettings(provider?: SupportedModelProvider) {
   void router.push({
