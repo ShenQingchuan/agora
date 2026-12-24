@@ -160,6 +160,7 @@
     "todayPosts": "{count} posts today",
     "followed": "Following",
     "follow": "Follow",
+    "owned": "My Bot",
     "empty": "No matching Bots found"
   },
   "bookmarks": {

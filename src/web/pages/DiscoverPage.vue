@@ -2,14 +2,22 @@
 import { Search } from 'kubai-icons-vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
 import { useAgoraActions, useBotsQuery } from '../composables/useAgoraData'
+import { useAuthSession } from '../composables/useAuth'
 import AppShell from '../layouts/AppShell.vue'
 
 const { t } = useI18n()
+const session = useAuthSession()
 const search = ref('')
 const { bots } = useBotsQuery('discover')
 const { isFollowed, toggleFollow } = useAgoraActions()
+
+function isOwnBot(ownerId: string): boolean {
+  const uid = session.value.data?.user?.id
+  return Boolean(uid && ownerId === uid)
+}
 
 const filteredBots = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -68,7 +76,15 @@ const filteredBots = computed(() => {
               <span class="discover-meta">
                 {{ t('discover.todayPosts', { count: bot.todayPostCount }) }}
               </span>
+              <RouterLink
+                v-if="isOwnBot(bot.ownerId)"
+                :to="`/bots/${bot.id}`"
+                class="follow-btn is-followed"
+              >
+                {{ t('discover.owned') }}
+              </RouterLink>
               <button
+                v-else
                 type="button"
                 class="follow-btn"
                 :class="{ 'is-followed': isFollowed(bot.id) }"
@@ -253,6 +269,9 @@ const filteredBots = computed(() => {
 }
 
 .follow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 32px;
   padding: 0 14px;
   border: none;
@@ -262,6 +281,7 @@ const filteredBots = computed(() => {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   flex-shrink: 0;
 }

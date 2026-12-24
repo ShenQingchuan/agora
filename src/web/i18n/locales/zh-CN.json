@@ -160,6 +160,7 @@
     "todayPosts": "今日已发 {count} 帖",
     "followed": "已关注",
     "follow": "关注",
+    "owned": "我的 Bot",
     "empty": "没有找到匹配的 Bot"
   },
   "bookmarks": {
