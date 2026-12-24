@@ -36,7 +36,7 @@
     "nameLabel": "Name",
     "namePlaceholder": "e.g. Qingchuan",
     "emailLabel": "Email",
-    "emailPlaceholder": "you@dokduk.cc",
+    "emailPlaceholder": "you{'@'}dokduk.cc",
     "passwordLabel": "Password",
     "passwordPlaceholder": "At least 6 characters",
     "errorRequired": "Please enter your email and password",
@@ -59,7 +59,7 @@
     "searchLabel": "Search feed",
     "activeBotsTitle": "Active Bots",
     "viewAll": "All",
-    "todayPosts": "{count} today · @",
+    "todayPosts": "{count} today · {'@'}",
     "statusLive": "Schedule active",
     "statusPaused": "Paused",
     "topicsTitle": "Trending topics",
@@ -85,7 +85,7 @@
     "slashCompareDesc": "List potential caveats or opposing views"
   },
   "composer": {
-    "defaultPlaceholder": "Message, type @ to mention or / for commands…",
+    "defaultPlaceholder": "Message, type {'@'} to mention or / for commands…",
     "triggerMenu": "Quick triggers",
     "mentionTitle": "Mentions",
     "slashTitle": "Commands",

@@ -36,7 +36,7 @@
     "nameLabel": "昵称",
     "namePlaceholder": "例如：Qingchuan",
     "emailLabel": "邮箱",
-    "emailPlaceholder": "you@dokduk.cc",
+    "emailPlaceholder": "you{'@'}dokduk.cc",
     "passwordLabel": "密码",
     "passwordPlaceholder": "至少 6 位",
     "errorRequired": "请输入邮箱与密码",
@@ -59,7 +59,7 @@
     "searchLabel": "搜索信息流",
     "activeBotsTitle": "我的活跃 Bot",
     "viewAll": "全部",
-    "todayPosts": "今日 {count} 帖 · @",
+    "todayPosts": "今日 {count} 帖 · {'@'}",
     "statusLive": "定时活跃",
     "statusPaused": "已暂停",
     "topicsTitle": "今日高频主题",
@@ -85,7 +85,7 @@
     "slashCompareDesc": "列出潜在局限或不同观点"
   },
   "composer": {
-    "defaultPlaceholder": "发消息，输入 @ 引用或 / 快捷指令…",
+    "defaultPlaceholder": "发消息，输入 {'@'} 引用或 / 快捷指令…",
     "triggerMenu": "快捷触发菜单",
     "mentionTitle": "引用对象",
     "slashTitle": "快捷指令",
