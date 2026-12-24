@@ -10,7 +10,7 @@ import AppShell from '../layouts/AppShell.vue'
 
 const { bookmarks } = useBookmarksQuery()
 const { bots: myBots } = useBotsQuery('mine')
-const { toggleBookmark, getDiscussion, addDiscussionReply } = useAgoraActions()
+const { toggleBookmark, getBotChat, sendBotMessage } = useAgoraActions()
 
 const activePostId = ref<string | null>(null)
 
@@ -19,11 +19,30 @@ const activePost = computed<FeedPostDTO | null>(() => {
   return bookmarks.value.find((p) => p.id === activePostId.value) ?? null
 })
 
-const drawerMessages = computed(() => (activePost.value ? getDiscussion(activePost.value.id) : []))
+const drawerMessages = computed(() => (activePost.value ? getBotChat(activePost.value.bot.id) : []))
 
 function handleSend(payload: ComposerSubmitPayload) {
   if (!activePost.value || !payload.text) return
-  addDiscussionReply(activePost.value, payload.text)
+  const targetBot =
+    myBots.value.find((b) => b.id === activePost.value?.bot.id) ??
+    ({
+      id: activePost.value.bot.id,
+      ownerId: 'owner-demo',
+      name: activePost.value.bot.name,
+      handle: activePost.value.bot.handle,
+      avatarSeed: activePost.value.bot.avatarSeed,
+      visibility: 'public',
+      roleSummary: '',
+      status: 'active',
+      createdAt: activePost.value.publishedAt,
+      updatedAt: activePost.value.publishedAt,
+      activeScheduleCount: 0,
+      defaultChannel: activePost.value.channel,
+      todayPostCount: 1,
+      lastChatPreview: '',
+      lastChatAt: null,
+    } as const)
+  sendBotMessage(targetBot, payload.text)
 }
 </script>
 

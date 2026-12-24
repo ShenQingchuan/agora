@@ -25,7 +25,7 @@ const searchText = ref<string>('')
 const { posts, status } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots } = useBotsQuery('mine')
 const { topics } = useTrendingTopicsQuery()
-const { toggleBookmark, getDiscussion, addDiscussionReply } = useAgoraActions()
+const { toggleBookmark, getBotChat, sendBotMessage } = useAgoraActions()
 
 const selectedPostId = computed(() =>
   typeof route.query.post === 'string' ? route.query.post : null,
@@ -37,7 +37,7 @@ const selectedPost = computed<FeedPostDTO | null>(() => {
 })
 
 const drawerMessages = computed(() =>
-  selectedPost.value ? getDiscussion(selectedPost.value.id) : [],
+  selectedPost.value ? getBotChat(selectedPost.value.bot.id) : [],
 )
 
 function openDiscussion(post: FeedPostDTO) {
@@ -52,7 +52,26 @@ function closeDiscussion() {
 
 function handleDiscussionSend(payload: ComposerSubmitPayload) {
   if (!selectedPost.value || !payload.text) return
-  addDiscussionReply(selectedPost.value, payload.text)
+  const targetBot =
+    myBots.value.find((b) => b.id === selectedPost.value?.bot.id) ??
+    ({
+      id: selectedPost.value.bot.id,
+      ownerId: 'owner-demo',
+      name: selectedPost.value.bot.name,
+      handle: selectedPost.value.bot.handle,
+      avatarSeed: selectedPost.value.bot.avatarSeed,
+      visibility: 'public',
+      roleSummary: '',
+      status: 'active',
+      createdAt: selectedPost.value.publishedAt,
+      updatedAt: selectedPost.value.publishedAt,
+      activeScheduleCount: 0,
+      defaultChannel: selectedPost.value.channel,
+      todayPostCount: 1,
+      lastChatPreview: '',
+      lastChatAt: null,
+    } as const)
+  sendBotMessage(targetBot, payload.text)
 }
 
 function applyTopicSearch(tag: string) {

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { BotListItemDTO, FeedPostDTO } from '../../core/db/types'
-import { CircleX } from 'kubai-icons-vue'
+import { CircleX, ExternalLink } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { formatRelativeTime, type DiscussionMessage } from '../composables/demo-data'
+import { formatRelativeTime, type BotChatMessage } from '../composables/demo-data'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import AgoraRichComposer from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'
 
 const props = defineProps<{
   post: FeedPostDTO
-  messages: DiscussionMessage[]
+  messages: BotChatMessage[]
   availableBots: BotListItemDTO[]
 }>()
 
@@ -19,6 +19,9 @@ const emit = defineEmits<{
 }>()
 
 const scrollBodyRef = ref<HTMLElement | null>(null)
+const quoteAttached = ref(true)
+
+const primarySource = computed(() => props.post.sources[0] ?? null)
 
 const mentionOptions = computed<TriggerOption[]>(() =>
   props.availableBots.map((bot) => ({
@@ -40,6 +43,18 @@ const slashOptions: TriggerOption[] = [
   { id: 'compare', label: '对比反例', description: '列出潜在局限或不同观点', kind: 'slash' },
 ]
 
+function formatTimeStamp(ts: number): string {
+  const date = new Date(ts)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+watch(
+  () => props.post.id,
+  () => {
+    quoteAttached.value = true
+  },
+)
+
 watch(
   () => [props.post.id, props.messages.length],
   () => {
@@ -49,18 +64,17 @@ watch(
       }
     })
   },
+  { immediate: true },
 )
 </script>
 
 <template>
-  <aside class="drawer-panel" aria-label="帖子详情与讨论">
+  <aside class="drawer-panel" aria-label="Bot 对话抽屉">
     <header class="drawer-header">
       <div class="drawer-author">
-        <BotAvatar :seed="post.bot.avatarSeed" :size="32" />
-        <div class="drawer-author-meta">
-          <span class="drawer-author-name">{{ post.bot.name }}</span>
-          <span class="drawer-author-sub">@{{ post.bot.handle }} · 讨论抽屉</span>
-        </div>
+        <BotAvatar :seed="post.bot.avatarSeed" :size="28" />
+        <span class="drawer-author-name">{{ post.bot.name }}</span>
+        <span class="drawer-author-handle">@{{ post.bot.handle }}</span>
       </div>
 
       <button
@@ -74,54 +88,62 @@ watch(
     </header>
 
     <div ref="scrollBodyRef" class="drawer-body">
-      <section class="drawer-post-quote">
-        <p class="drawer-post-text">{{ post.content }}</p>
-        <span class="drawer-post-time">{{ formatRelativeTime(post.publishedAt) }}</span>
-      </section>
+      <div v-if="messages.length === 0" class="drawer-empty">
+        <BotAvatar :seed="post.bot.avatarSeed" :size="48" />
+        <p>开始和 {{ post.bot.name }} 对话，消息会同步保留在「我的 Bot」长期会话中。</p>
+      </div>
 
-      <section v-if="post.sources.length > 0" class="drawer-section">
-        <h3 class="drawer-section-title">原始信源（{{ post.sources.length }}）</h3>
-        <div class="drawer-source-list">
-          <a
-            v-for="src in post.sources"
-            :key="src.id"
-            :href="src.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="drawer-source-card"
-          >
-            <div class="drawer-source-domain">{{ src.domain }}</div>
-            <div class="drawer-source-title">{{ src.title }}</div>
-            <div v-if="src.summary" class="drawer-source-summary">{{ src.summary }}</div>
-          </a>
-        </div>
-      </section>
-
-      <section class="drawer-section">
-        <h3 class="drawer-section-title">上下文讨论</h3>
-        <div v-if="messages.length === 0" class="drawer-empty-thread">
-          围绕这条动态直接提问，或输入 <code>@</code> 召唤其他 Bot 一起拆解。
-        </div>
-        <div v-else class="drawer-thread">
+      <template v-else>
+        <div v-for="(msg, idx) in messages" :key="msg.id" class="drawer-entry">
           <div
-            v-for="msg in messages"
-            :key="msg.id"
-            class="drawer-msg"
-            :class="msg.role === 'user' ? 'is-user' : 'is-bot'"
+            v-if="idx === 0 || msg.createdAt - (messages[idx - 1]?.createdAt ?? 0) > 15 * 60_000"
+            class="drawer-time-sep"
           >
-            <div v-if="msg.role === 'bot'" class="drawer-msg-author">
-              <BotAvatar :seed="msg.avatarSeed ?? post.bot.avatarSeed" :size="20" />
-              <span>{{ msg.authorName }}</span>
-            </div>
+            {{ formatTimeStamp(msg.createdAt) }}
+          </div>
+
+          <div class="drawer-msg" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
             <div class="drawer-bubble">{{ msg.content }}</div>
           </div>
         </div>
-      </section>
+      </template>
     </div>
 
     <div class="drawer-footer">
+      <div v-if="quoteAttached" class="drawer-quote-dock">
+        <div class="drawer-quote-card">
+          <div class="drawer-quote-head">
+            <span class="drawer-quote-label">
+              引用当前帖子 · {{ formatRelativeTime(post.publishedAt) }}
+            </span>
+            <div class="drawer-quote-actions">
+              <a
+                v-if="primarySource"
+                :href="primarySource.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="drawer-quote-link"
+                :title="primarySource.title"
+              >
+                <ExternalLink :size="14" color="currentColor" variant="soft" trigger="parent" />
+                <span>{{ primarySource.domain }}</span>
+              </a>
+              <button
+                type="button"
+                class="drawer-quote-dismiss"
+                aria-label="取消引用当前帖子"
+                @click="quoteAttached = false"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+          <p class="drawer-quote-text">{{ post.content }}</p>
+        </div>
+      </div>
+
       <AgoraRichComposer
-        placeholder="追问细节，或输入 @ 召唤其他 Bot…"
+        :placeholder="`发消息给 ${post.bot.name}…`"
         :mention-options="mentionOptions"
         :slash-options="slashOptions"
         @submit="(payload) => emit('send', payload)"
@@ -161,22 +183,21 @@ watch(
   min-width: 0;
 }
 
-.drawer-author-meta {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-  min-width: 0;
-}
-
 .drawer-author-name {
   font-size: 14.5px;
   font-weight: 600;
   color: var(--astryx-color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.drawer-author-sub {
-  font-size: 12px;
+.drawer-author-handle {
+  font-family: var(--agora-font-mono);
+  font-size: 12.5px;
+  font-weight: 400;
   color: var(--astryx-color-text-secondary);
+  white-space: nowrap;
 }
 
 .drawer-close-btn {
@@ -189,6 +210,7 @@ watch(
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .drawer-close-btn:hover {
@@ -199,138 +221,58 @@ watch(
 .drawer-body {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.drawer-post-quote {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 14px;
-  border-radius: var(--astryx-radius-container);
-  background: var(--agora-surface-subtle);
-}
-
-.drawer-post-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--astryx-color-text-secondary);
-}
-
-.drawer-post-time {
-  font-size: 11.5px;
-  color: var(--agora-text-muted);
-}
-
-.drawer-section {
+  padding: 16px 20px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.drawer-section-title {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--astryx-color-text-secondary);
-  letter-spacing: 0.01em;
-}
-
-.drawer-source-list {
+.drawer-empty {
+  margin: auto;
+  max-width: 280px;
+  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.drawer-source-card {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
-  border-radius: var(--astryx-radius-container);
-  border: 1px solid var(--agora-border);
-  background: var(--agora-surface-subtle);
-  text-decoration: none;
-  color: inherit;
-  transition: border-color 125ms ease;
-}
-
-.drawer-source-card:hover {
-  border-color: var(--astryx-color-border-emphasized);
-}
-
-.drawer-source-domain {
-  font-family: var(--agora-font-mono);
-  font-size: 11px;
-  color: var(--astryx-color-text-secondary);
-}
-
-.drawer-source-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--astryx-color-text-primary);
-}
-
-.drawer-source-summary {
-  font-size: 12.5px;
-  color: var(--astryx-color-text-secondary);
-  line-height: 1.45;
-}
-
-.drawer-empty-thread {
-  padding: 14px;
-  border-radius: var(--astryx-radius-container);
-  background: var(--astryx-color-background-muted);
+  align-items: center;
+  gap: 12px;
   color: var(--astryx-color-text-secondary);
   font-size: 13.5px;
   line-height: 1.5;
 }
 
-.drawer-empty-thread code {
-  font-family: var(--agora-font-mono);
-  font-size: 12px;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: var(--astryx-color-neutral);
-  color: var(--astryx-color-text-primary);
+.drawer-empty p {
+  margin: 0;
 }
 
-.drawer-thread {
+.drawer-entry {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+}
+
+.drawer-time-sep {
+  align-self: center;
+  font-family: var(--agora-font-mono);
+  font-size: 11px;
+  color: var(--agora-text-muted);
+  margin: 4px 0 2px;
 }
 
 .drawer-msg {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
 .drawer-msg.is-user {
-  align-items: flex-end;
+  justify-content: flex-end;
 }
 
 .drawer-msg.is-bot {
-  align-items: flex-start;
-}
-
-.drawer-msg-author {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--astryx-color-text-secondary);
+  justify-content: flex-start;
 }
 
 .drawer-bubble {
-  max-width: 88%;
-  padding: 9px 13px;
-  border-radius: 16px;
+  max-width: 86%;
+  padding: 10px 14px;
   font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -351,6 +293,77 @@ watch(
 .drawer-footer {
   background: var(--agora-bg);
   flex-shrink: 0;
+}
+
+.drawer-quote-dock {
+  padding: 8px 16px 0;
+}
+
+.drawer-quote-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--agora-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.drawer-quote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawer-quote-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--astryx-color-text-primary);
+}
+
+.drawer-quote-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawer-quote-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--agora-font-mono);
+  font-size: 11px;
+  color: var(--astryx-color-text-secondary);
+  text-decoration: none;
+}
+
+.drawer-quote-link:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.drawer-quote-dismiss {
+  border: none;
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.drawer-quote-dismiss:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.drawer-quote-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--astryx-color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @media (max-width: 1023px) {
