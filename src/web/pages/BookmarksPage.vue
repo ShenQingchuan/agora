@@ -48,11 +48,14 @@ function handleSend(payload: ComposerSubmitPayload) {
 
 <template>
   <AppShell :compact="Boolean(activePost)">
-    <div class="bookmarks-layout">
+    <div class="bookmarks-layout" :class="{ 'has-drawer': Boolean(activePost) }">
       <section class="bookmarks-column">
         <header class="bookmarks-head">
-          <h1>收藏夹</h1>
-          <span>{{ bookmarks.length }} 条内容</span>
+          <div class="bookmarks-head-copy">
+            <h1>收藏夹</h1>
+            <p>你随手沉淀的高价值动态与信源，随时可以继续点开追问。</p>
+          </div>
+          <span class="bookmarks-count">{{ bookmarks.length }} 条内容</span>
         </header>
 
         <div v-if="bookmarks.length === 0" class="bookmarks-empty">
@@ -60,7 +63,7 @@ function handleSend(payload: ComposerSubmitPayload) {
           <RouterLink to="/" class="go-feed-btn">去信息流看看</RouterLink>
         </div>
 
-        <div v-else>
+        <div v-else class="bookmarks-stream">
           <FeedPostItem
             v-for="post in bookmarks"
             :key="post.id"
@@ -85,41 +88,66 @@ function handleSend(payload: ComposerSubmitPayload) {
 
 <style scoped>
 .bookmarks-layout {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
+  background: var(--agora-bg);
+}
+
+.bookmarks-layout.has-drawer {
+  grid-template-columns: minmax(0, 1fr) 448px;
 }
 
 .bookmarks-column {
   width: 100%;
-  max-width: 620px;
+  max-width: 860px;
+  margin: 0 auto;
   min-height: 100vh;
-  border-right: 1px solid var(--astryx-color-border);
+  padding: 28px 40px 64px;
+}
+
+.bookmarks-layout.has-drawer .bookmarks-column {
+  max-width: none;
+  padding: 20px 28px 48px;
 }
 
 .bookmarks-head {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  height: 60px;
-  padding: 0 20px;
+  padding: 0 0 20px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  border-bottom: 1px solid var(--astryx-color-border);
-  background: color-mix(in srgb, var(--astryx-color-background-surface) 90%, transparent);
-  backdrop-filter: blur(12px);
+  gap: 16px;
+  border-bottom: 1px solid var(--agora-border);
+}
+
+.bookmarks-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .bookmarks-head h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
-.bookmarks-head span {
-  font-size: 13px;
+.bookmarks-head p {
+  margin: 0;
+  font-size: 14px;
   color: var(--astryx-color-text-secondary);
+}
+
+.bookmarks-count {
+  font-family: var(--agora-font-mono);
+  font-size: 12.5px;
+  color: var(--astryx-color-text-secondary);
+  flex-shrink: 0;
+}
+
+.bookmarks-stream {
+  margin: 0 -20px;
 }
 
 .bookmarks-empty {
@@ -140,5 +168,21 @@ function handleSend(payload: ComposerSubmitPayload) {
   text-decoration: none;
   font-size: 13.5px;
   font-weight: 600;
+}
+
+@media (max-width: 1023px) {
+  .bookmarks-layout.has-drawer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .bookmarks-column {
+    padding: 20px 18px 80px;
+  }
+
+  .bookmarks-stream {
+    margin: 0 -18px;
+  }
 }
 </style>

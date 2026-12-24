@@ -17,6 +17,7 @@
   --agora-neutral: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
   --agora-overlay-hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06));
   --agora-text-muted: light-dark(#737373, #8e8e8e);
+  --agora-icon-ink: light-dark(#52525b, #a1a1aa);
 }
 
 *,

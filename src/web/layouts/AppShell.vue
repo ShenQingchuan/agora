@@ -103,32 +103,36 @@ onMounted(() => {
               v-if="item.key === 'feed'"
               class="agora-nav-icon"
               :size="24"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <Bot
               v-else-if="item.key === 'bots'"
               class="agora-nav-icon"
               :size="24"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <Compass
               v-else-if="item.key === 'discover'"
               class="agora-nav-icon"
               :size="24"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <Bookmark
               v-else
               class="agora-nav-icon"
               :size="24"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <span class="agora-nav-label">{{ item.label }}</span>
@@ -140,8 +144,9 @@ onMounted(() => {
             <BotPlus
               class="agora-plus-icon"
               :size="22"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <span class="agora-create-label">新建 Bot</span>
@@ -159,24 +164,27 @@ onMounted(() => {
               v-if="colorScheme === 'dark'"
               class="agora-theme-icon"
               :size="20"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <Sun
               v-else-if="colorScheme === 'light'"
               class="agora-theme-icon"
               :size="20"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <Monitor
               v-else
               class="agora-theme-icon"
               :size="20"
-              color="currentColor"
+              color="var(--agora-icon-ink)"
               variant="soft"
+              :active="false"
               trigger="parent"
             />
             <span class="agora-theme-label">{{ schemeLabel }}</span>
@@ -209,25 +217,35 @@ onMounted(() => {
         <Home
           v-if="item.key === 'feed'"
           :size="24"
-          color="currentColor"
+          color="var(--agora-icon-ink)"
           variant="soft"
+          :active="false"
           trigger="parent"
         />
         <Bot
           v-else-if="item.key === 'bots'"
           :size="24"
-          color="currentColor"
+          color="var(--agora-icon-ink)"
           variant="soft"
+          :active="false"
           trigger="parent"
         />
         <Compass
           v-else-if="item.key === 'discover'"
           :size="24"
-          color="currentColor"
+          color="var(--agora-icon-ink)"
           variant="soft"
+          :active="false"
           trigger="parent"
         />
-        <Bookmark v-else :size="24" color="currentColor" variant="soft" trigger="parent" />
+        <Bookmark
+          v-else
+          :size="24"
+          color="var(--agora-icon-ink)"
+          variant="soft"
+          :active="false"
+          trigger="parent"
+        />
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
@@ -324,6 +342,15 @@ onMounted(() => {
 .agora-nav-item:hover {
   background: var(--agora-overlay-hover);
   color: var(--astryx-color-text-primary);
+}
+
+.agora-nav-item:focus {
+  outline: none;
+}
+
+.agora-nav-item:focus-visible {
+  outline: 2px solid var(--astryx-color-accent);
+  outline-offset: 2px;
 }
 
 .agora-nav-item.is-active {
