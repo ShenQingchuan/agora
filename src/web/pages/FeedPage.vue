@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@pinia/colada'
+import AgoraLogo from '../components/AgoraLogo.vue'
 import BotAvatar from '../components/BotAvatar.vue'
 
 interface HealthResponse {
@@ -30,7 +31,7 @@ const sampleBots = [
     <section class="agora-card">
       <header class="agora-header">
         <div class="agora-brand">
-          <span class="agora-mark">A</span>
+          <AgoraLogo :size="30" />
           <h1>Agora</h1>
         </div>
         <span class="agora-pill" :data-ok="health?.ok ? 'true' : 'false'">
