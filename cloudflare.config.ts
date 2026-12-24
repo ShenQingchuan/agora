@@ -24,6 +24,8 @@ export default defineConfig({
       DB: bindings.d1({ name: 'agora-db' }),
       BOT_ACTOR: bindings.durableObject({ worker: 'agora', exportName: 'BotDurableObject' }),
       EMAIL: bindings.sendEmail(),
+      OPENCODE_API_KEY: bindings.secret(),
+      BETTER_AUTH_SECRET: bindings.secret(),
     },
   },
 })

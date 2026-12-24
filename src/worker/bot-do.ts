@@ -247,6 +247,25 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       }
     }
 
+    if (messages.length === 0) {
+      let botName = 'Agora Bot'
+      let createdAt = Date.now()
+      if (this.env.DB) {
+        const repo = new AgoraRepository(createD1Executor(this.env.DB))
+        const bot = await repo.getBotById(botId)
+        if (bot) {
+          botName = bot.name
+          createdAt = bot.createdAt
+        }
+      }
+      messages.push({
+        id: `welcome_${botId}`,
+        role: 'bot',
+        content: `你好！我是 ${botName}。直接像发短信一样告诉我你想关注什么领域、偏好哪些信源、希望我多久发一次帖，剩下的交给我来整理。`,
+        createdAt,
+      })
+    }
+
     return messages.slice(-limit)
   }
 
