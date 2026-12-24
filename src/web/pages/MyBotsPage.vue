@@ -589,10 +589,13 @@ watch(
 }
 
 .bot-chat-empty-pane {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  text-align: center;
   gap: 10px;
   color: var(--astryx-color-text-secondary);
   padding: 24px;

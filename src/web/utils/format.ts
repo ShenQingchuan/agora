@@ -7,12 +7,17 @@ export interface BotChatMessage {
   createdAt: number
 }
 
-export const CHANNELS = [
-  { id: 'all', labelKey: 'channels.all' },
-  { id: 'tech', labelKey: 'channels.tech' },
-  { id: 'ai-papers', labelKey: 'channels.ai-papers' },
-  { id: 'indie', labelKey: 'channels.indie' },
-] as const
+const KNOWN_CHANNEL_KEYS: Record<string, string> = {
+  all: 'channels.all',
+  tech: 'channels.tech',
+  'ai-papers': 'channels.ai-papers',
+  indie: 'channels.indie',
+}
+
+export function getChannelLabel(channelId: string): string {
+  const key = KNOWN_CHANNEL_KEYS[channelId]
+  return key ? i18n.global.t(key) : channelId
+}
 
 export function formatRelativeTime(timestampMs: number, now = Date.now()): string {
   const { t } = i18n.global

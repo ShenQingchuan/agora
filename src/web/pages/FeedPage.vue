@@ -2,7 +2,7 @@
 import type { FeedPostDTO } from '../../core/db/types'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
 import { Search } from 'kubai-icons-vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
@@ -16,7 +16,7 @@ import {
   useTrendingTopicsQuery,
 } from '../composables/useAgoraData'
 import AppShell from '../layouts/AppShell.vue'
-import { CHANNELS } from '../utils/format'
+import { getChannelLabel } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +29,33 @@ const { posts, status } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots } = useBotsQuery('mine')
 const { topics } = useTrendingTopicsQuery()
 const { toggleBookmark, getBotChat, connectBotSocket, sendBotMessage } = useAgoraActions()
+
+const channelTabs = computed(() => {
+  const seen = new Set<string>()
+  const extras: string[] = []
+  const collect = (raw?: string | null) => {
+    const id = raw?.trim()
+    if (!id || id === 'all' || id === 'general' || seen.has(id)) return
+    seen.add(id)
+    extras.push(id)
+  }
+  for (const bot of myBots.value) {
+    collect(bot.defaultChannel)
+  }
+  for (const post of posts.value) {
+    collect(post.channel)
+  }
+  return [
+    { id: 'all', label: t('channels.all') },
+    ...extras.map((id) => ({ id, label: getChannelLabel(id) })),
+  ]
+})
+
+watch(channelTabs, (tabs) => {
+  if (!tabs.some((tab) => tab.id === activeChannel.value)) {
+    activeChannel.value = 'all'
+  }
+})
 
 const virtualizerOptions = computed(() => ({
   count: posts.value.length,
@@ -105,7 +132,7 @@ function applyTopicSearch(tag: string) {
         <header class="feed-sticky-header">
           <div class="feed-tabs" role="tablist" :aria-label="t('feed.tabsLabel')">
             <button
-              v-for="ch in CHANNELS"
+              v-for="ch in channelTabs"
               :key="ch.id"
               type="button"
               role="tab"
@@ -114,7 +141,7 @@ function applyTopicSearch(tag: string) {
               :aria-selected="activeChannel === ch.id"
               @click="activeChannel = ch.id"
             >
-              <span>{{ t(ch.labelKey) }}</span>
+              <span>{{ ch.label }}</span>
               <span v-if="activeChannel === ch.id" class="feed-tab-indicator" />
             </button>
           </div>
