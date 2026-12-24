@@ -204,12 +204,14 @@ watch(
 .drawer-close-btn {
   width: 32px;
   height: 32px;
+  padding: 0;
   border: none;
   border-radius: var(--astryx-radius-full);
   background: transparent;
   color: var(--astryx-color-text-secondary);
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
 }

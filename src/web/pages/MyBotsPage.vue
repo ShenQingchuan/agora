@@ -732,16 +732,17 @@ watch(
   position: absolute;
   top: 0;
   right: 0;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: none;
   border-radius: 9999px;
   background: transparent;
   color: var(--astryx-color-text-secondary);
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  font-size: 16px;
 }
 
 .profile-close-btn:hover {
