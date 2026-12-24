@@ -129,7 +129,6 @@ function applyTopicSearch(tag: string) {
         v-if="selectedPost"
         :post="selectedPost"
         :messages="drawerMessages"
-        :available-bots="myBots"
         @close="closeDiscussion"
         @send="handleDiscussionSend"
       />

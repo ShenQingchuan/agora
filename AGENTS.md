@@ -12,6 +12,7 @@
 ## 3. 验证与闭环（Testing & Observability）
 - **一键检查**：`pnpm check`（`vp check`：Oxfmt + Oxlint）与 `pnpm typecheck`（`vue-tsc --noEmit`）
 - **单测验证**：`pnpm test`（`vp test run`）
+- **测试纪律**：**严禁给 UI 层面莫名其妙添加单元测试**；所有测试必须服务于真实的业务需要（核心领域不变式、安全边界如 SSRF/鉴权、数据存储与并发一致性），宁可不做也不要乱做，避免让测试成为过度的代码防护与维护负担。
 - **构建产物**：`pnpm build`（`vp build`，输出 `.cloudflare/output/v1/workers/default`）
 - **本地开发与部署**：`pnpm dev`（`vp dev` 启动前后端与本地 D1/DO 联调，`http://localhost:5173/api/health` 健康检查）；线上发布使用新版 `cf` CLI 与 `cloudflare.config.ts`，不引入 Wrangler 配置文件。
 
@@ -28,3 +29,4 @@
 1. 严禁在代码、配置或日志中硬编码任何账号密码、私钥或 API Token。
 2. 严禁未经用户明确确认执行破坏性数据清理或 `git push --force` 等不可逆操作。
 3. 严禁脱离 Astryx 设计语言与 `.agents/specs/` 已确立的契约擅自引入冲突的视觉风格或冗余一级导航。
+4. 严禁为 UI 表现层盲目堆砌无业务价值的单元测试（测试宁缺毋滥，只测核心业务、安全与数据不变式）。

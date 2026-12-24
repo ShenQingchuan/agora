@@ -52,12 +52,6 @@ const slashOptions: TriggerOption[] = [
   { id: 'run', label: 'run', description: '立即巡逻并整理新动态', kind: 'slash' },
 ]
 
-const mentionOptions: TriggerOption[] = [
-  { id: 'tech', label: '科技频道', description: '发布到科技频道', kind: 'mention' },
-  { id: 'ai-papers', label: 'AI 论文', description: '发布到 AI 论文频道', kind: 'mention' },
-  { id: 'indie', label: '独立开发', description: '发布到独立开发频道', kind: 'mention' },
-]
-
 function selectBot(botId: string) {
   router.replace(`/bots/${botId}`)
 }
@@ -178,7 +172,6 @@ watch(
         <div class="chat-composer-wrap">
           <AgoraRichComposer
             placeholder="聊聊你想让它关注什么、怎么过滤，或输入 /schedule 调整频率…"
-            :mention-options="mentionOptions"
             :slash-options="slashOptions"
             @submit="handleSend"
           />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BotListItemDTO, FeedPostDTO } from '../../core/db/types'
+import type { FeedPostDTO } from '../../core/db/types'
 import { CircleX, ExternalLink } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { formatRelativeTime, type BotChatMessage } from '../composables/demo-data'
@@ -10,7 +10,6 @@ import BotAvatar from './BotAvatar.vue'
 const props = defineProps<{
   post: FeedPostDTO
   messages: BotChatMessage[]
-  availableBots: BotListItemDTO[]
 }>()
 
 const emit = defineEmits<{
@@ -22,16 +21,6 @@ const scrollBodyRef = ref<HTMLElement | null>(null)
 const quoteAttached = ref(true)
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
-
-const mentionOptions = computed<TriggerOption[]>(() =>
-  props.availableBots.map((bot) => ({
-    id: bot.handle,
-    label: bot.name,
-    description: `@${bot.handle} · ${bot.roleSummary}`,
-    kind: 'mention' as const,
-    avatarSeed: bot.avatarSeed,
-  })),
-)
 
 const slashOptions: TriggerOption[] = [
   {
@@ -144,7 +133,6 @@ watch(
 
       <AgoraRichComposer
         :placeholder="`发消息给 ${post.bot.name}…`"
-        :mention-options="mentionOptions"
         :slash-options="slashOptions"
         @submit="(payload) => emit('send', payload)"
       />

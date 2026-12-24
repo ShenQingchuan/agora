@@ -78,7 +78,6 @@ function handleSend(payload: ComposerSubmitPayload) {
         v-if="activePost"
         :post="activePost"
         :messages="drawerMessages"
-        :available-bots="myBots"
         @close="activePostId = null"
         @send="handleSend"
       />
