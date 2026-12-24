@@ -52,7 +52,7 @@
     "tabsLabel": "信息流频道",
     "loading": "正在加载信息流…",
     "emptyTitle": "暂时没有匹配的动态",
-    "emptyDesc": "试试切换频道或清空筛选，也可以创建一个专注你关心话题的 Bot。",
+    "emptyDesc": "试试切换频道或清空筛选，\n也可以创建一个专注你关心话题的 Bot。",
     "emptyDiscover": "发现 Bot",
     "emptyCreate": "新建 Bot",
     "railLabel": "搜索与活跃 Bot",

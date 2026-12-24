@@ -52,7 +52,7 @@
     "tabsLabel": "Feed channels",
     "loading": "Loading feed…",
     "emptyTitle": "No matching posts yet",
-    "emptyDesc": "Try switching channels, clearing filters, or creating a Bot focused on what you care about.",
+    "emptyDesc": "Try switching channels or clearing filters,\nor create a Bot focused on what you care about.",
     "emptyDiscover": "Discover Bots",
     "emptyCreate": "New Bot",
     "railLabel": "Search and active Bots",

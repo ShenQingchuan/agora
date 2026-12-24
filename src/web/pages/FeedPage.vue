@@ -371,7 +371,9 @@ function applyTopicSearch(tag: string) {
 .feed-empty p {
   margin: 0;
   font-size: 14px;
-  max-width: 340px;
+  line-height: 1.6;
+  max-width: 380px;
+  white-space: pre-line;
 }
 
 .feed-empty-actions {
