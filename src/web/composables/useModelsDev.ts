@@ -12,7 +12,7 @@ const MODELS_DEV_URL = 'https://models.dev/api.json?type=all'
 const MODELS_DEV_TTL_MS = 6 * 60 * 60 * 1000
 const DB_NAME = 'agora-model-catalog'
 const STORE_NAME = 'snapshots'
-const SNAPSHOT_KEY = 'models.dev-v1'
+const SNAPSHOT_KEY = 'models.dev-v2'
 
 export interface CatalogModelItem {
   provider: SupportedModelProvider
@@ -116,7 +116,6 @@ async function writeStoredSnapshot(snapshot: CachedSnapshot): Promise<void> {
 
 function normalizeProviderId(rawId: string): SupportedModelProvider | null {
   if (SUPPORTED_SET.has(rawId)) return rawId as SupportedModelProvider
-  if (rawId === 'opencode') return 'opencode-go'
   return null
 }
 
@@ -208,23 +207,10 @@ export function mergeCatalogModels(
   liveEntries: CatalogModelItem[],
   fallbackEntries: FallbackCatalogModelDTO[],
 ): CatalogModelItem[] {
-  const map = new Map<string, CatalogModelItem>()
-  for (const item of fallbackEntries) {
-    map.set(`${item.provider}:${item.id}`, { ...item })
+  if (liveEntries.length > 0) {
+    return [...liveEntries].sort((a, b) => a.name.localeCompare(b.name))
   }
-  for (const item of liveEntries) {
-    const key = `${item.provider}:${item.id}`
-    const prev = map.get(key)
-    map.set(key, {
-      ...prev,
-      ...item,
-      contextWindow: item.contextWindow ?? prev?.contextWindow,
-      reasoning: item.reasoning ?? prev?.reasoning,
-      costInput: item.costInput ?? prev?.costInput,
-      costOutput: item.costOutput ?? prev?.costOutput,
-    })
-  }
-  return Array.from(map.values())
+  return [...fallbackEntries].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {

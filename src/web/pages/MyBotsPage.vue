@@ -3,7 +3,7 @@ import type { SelectorOption } from '@astryx-vue/core'
 import { Selector } from '@astryx-vue/core'
 import type { BotListItemDTO, SupportedModelProvider } from '../../core/db/types'
 import { BotPlus, CircleX, Settings } from 'kubai-icons-vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
@@ -11,7 +11,13 @@ import BotAvatar from '../components/BotAvatar.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
-import { openPersonalSettings, useModelSettingsQuery } from '../composables/useModelsDev'
+import {
+  fetchModelsDevCatalog,
+  mergeCatalogModels,
+  openPersonalSettings,
+  useModelSettingsQuery,
+  type CatalogModelItem,
+} from '../composables/useModelsDev'
 import { pushToast } from '../composables/useToast'
 import AppShell from '../layouts/AppShell.vue'
 
@@ -25,6 +31,14 @@ const chatScrollRef = ref<HTMLElement | null>(null)
 
 const { bots } = useBotsQuery('mine')
 const { settings: modelSettings } = useModelSettingsQuery()
+const liveCatalog = ref<CatalogModelItem[]>([])
+
+onMounted(() => {
+  void fetchModelsDevCatalog(false).then((entries) => {
+    liveCatalog.value = entries
+  })
+})
+
 const {
   getBotChat,
   isBotStreaming,
@@ -54,11 +68,10 @@ const modelOptions = computed<SelectorOption[]>(() => {
   for (const saved of s.savedModels) {
     pushOption(saved.provider, saved.modelId, saved.name)
   }
-  const activeProviders = new Set(
-    s.providers.filter((p) => p.userConfigured || p.envConfigured).map((p) => p.provider),
-  )
-  for (const item of s.fallbackCatalog) {
-    if (activeProviders.size === 0 || activeProviders.has(item.provider)) {
+  const activeProviders = new Set(s.providers.map((p) => p.provider))
+  const catalog = mergeCatalogModels(liveCatalog.value, s.fallbackCatalog)
+  for (const item of catalog) {
+    if (activeProviders.has(item.provider)) {
       pushOption(item.provider, item.id, item.name)
     }
   }
