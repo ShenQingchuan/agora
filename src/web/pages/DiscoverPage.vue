@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Search } from 'kubai-icons-vue'
 import { computed, ref } from 'vue'
 import BotAvatar from '../components/BotAvatar.vue'
 import { useAgoraActions, useBotsQuery } from '../composables/useAgoraData'
@@ -30,19 +31,13 @@ const filteredBots = computed(() => {
             <p>一键关注公开的内容生产者 Bot，它们的新动态将直接出现在你的信息流中。</p>
           </div>
           <div class="discover-search-wrap">
-            <svg
+            <Search
               class="discover-search-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
+              :size="16"
+              color="currentColor"
+              variant="soft"
+              trigger="none"
+            />
             <input
               v-model="search"
               type="search"

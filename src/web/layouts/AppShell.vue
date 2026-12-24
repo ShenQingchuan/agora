@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bookmark, Bot, Compass, Home, Moon, Sun } from 'kubai-icons-vue'
+import { Bookmark, Bot, BotPlus, Compass, Home, Monitor, Moon, Sun } from 'kubai-icons-vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
@@ -137,17 +137,13 @@ onMounted(() => {
 
         <div class="agora-nav-actions">
           <RouterLink to="/bots/new" class="agora-create-btn" title="新建 Bot">
-            <svg
+            <BotPlus
               class="agora-plus-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+              :size="18"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
             <span class="agora-create-label">新建 Bot</span>
           </RouterLink>
         </div>
@@ -175,19 +171,14 @@ onMounted(() => {
               variant="soft"
               trigger="parent"
             />
-            <svg
+            <Monitor
               v-else
               class="agora-theme-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" opacity="0.25" />
-            </svg>
+              :size="18"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
             <span class="agora-theme-label">{{ schemeLabel }}</span>
           </button>
 

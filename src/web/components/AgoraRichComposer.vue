@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowUp, Stop } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import BotAvatar from './BotAvatar.vue'
 import {
@@ -316,31 +317,8 @@ function handleKeydown(e: KeyboardEvent) {
           :aria-label="streaming ? '停止生成' : '发送消息'"
           @click="submit"
         >
-          <svg
-            v-if="streaming"
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <rect x="2" y="2" width="8" height="8" rx="1.5" />
-          </svg>
-          <svg
-            v-else
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 19V5" />
-            <path d="m6 11 6-6 6 6" />
-          </svg>
+          <Stop v-if="streaming" :size="14" color="currentColor" variant="soft" trigger="parent" />
+          <ArrowUp v-else :size="16" color="currentColor" variant="soft" trigger="parent" />
         </button>
       </div>
     </div>

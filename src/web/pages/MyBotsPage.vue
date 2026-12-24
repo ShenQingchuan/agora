@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BotListItemDTO } from '../../core/db/types'
-import { Settings } from 'kubai-icons-vue'
+import { BotPlus, CircleX, Settings } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
@@ -92,18 +92,7 @@ watch(
         <header class="bot-list-head">
           <h1>我的 Bot</h1>
           <RouterLink to="/bots/new" class="bot-add-btn" title="新建 Bot" aria-label="新建 Bot">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            <BotPlus :size="17" color="currentColor" variant="soft" trigger="parent" />
           </RouterLink>
         </header>
 
@@ -217,7 +206,7 @@ watch(
               aria-label="收起设置抽屉"
               @click="showProfileDrawer = false"
             >
-              ×
+              <CircleX :size="17" color="currentColor" variant="soft" trigger="parent" />
             </button>
             <BotAvatar :seed="activeBot.avatarSeed" :size="64" />
             <h2>{{ activeBot.name }}</h2>

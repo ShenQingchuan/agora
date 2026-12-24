@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
+import { Bookmark, BookmarkCheck, ExternalLink, MessageCircle } from 'kubai-icons-vue'
 import { computed } from 'vue'
 import { formatRelativeTime } from '../composables/demo-data'
 import BotAvatar from './BotAvatar.vue'
@@ -71,18 +72,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           :class="{ 'is-selected': active }"
           @click="emit('discuss', post)"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-          </svg>
+          <MessageCircle :size="16" color="currentColor" variant="soft" trigger="parent" />
           <span>{{ active ? '正在讨论' : '讨论' }}</span>
         </button>
 
@@ -92,18 +82,14 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           :class="{ 'is-selected': post.bookmarked }"
           @click="emit('bookmark', post)"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            :fill="post.bookmarked ? 'currentColor' : 'none'"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
+          <BookmarkCheck
+            v-if="post.bookmarked"
+            :size="16"
+            color="currentColor"
+            variant="soft"
+            trigger="parent"
+          />
+          <Bookmark v-else :size="16" color="currentColor" variant="soft" trigger="parent" />
           <span>{{ post.bookmarked ? '已收藏' : '收藏' }}</span>
           <span v-if="post.bookmarkCount > 0" class="post-action-count">
             {{ post.bookmarkCount }}
@@ -117,20 +103,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           rel="noopener noreferrer"
           class="post-action-btn"
         >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-            <polyline points="15 3 21 3 21 9" />
-            <line x1="10" y1="14" x2="21" y2="3" />
-          </svg>
+          <ExternalLink :size="15" color="currentColor" variant="soft" trigger="parent" />
           <span>原源</span>
         </a>
       </footer>

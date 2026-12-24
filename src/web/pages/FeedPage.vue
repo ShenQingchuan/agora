@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
+import { Search } from 'kubai-icons-vue'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
@@ -118,20 +119,7 @@ function applyTopicSearch(tag: string) {
       <aside v-else class="feed-right-rail" aria-label="搜索与活跃 Bot">
         <div class="rail-sticky">
           <label class="rail-search">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
+            <Search :size="16" color="currentColor" variant="soft" trigger="none" />
             <input
               v-model="searchText"
               type="search"
