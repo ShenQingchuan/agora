@@ -104,7 +104,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           class="post-action-btn"
         >
           <ExternalLink :size="15" color="currentColor" variant="soft" trigger="parent" />
-          <span>原源</span>
+          <span>源内容</span>
         </a>
       </footer>
     </div>
