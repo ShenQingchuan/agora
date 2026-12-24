@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, Stop } from 'kubai-icons-vue'
+import { ArrowUp, Paperclip, Stop } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import BotAvatar from './BotAvatar.vue'
 import {
@@ -43,6 +43,8 @@ const emit = defineEmits<{
 }>()
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const attachments = ref<Array<{ id: string; name: string; sizeLabel: string }>>([])
 const draft = ref(props.modelValue)
 const isComposing = ref(false)
 const activeTrigger = ref<ActiveTrigger | null>(null)
@@ -157,25 +159,38 @@ function submit() {
   draft.value = ''
   tokens.value = []
   pastes.value = []
+  attachments.value = []
   activeTrigger.value = null
   emit('update:modelValue', '')
   nextTick(() => resizeTextarea())
 }
 
-function insertTriggerSymbol(symbol: '@' | '/') {
-  const el = textareaRef.value
-  if (!el || props.disabled) return
-  const pos = el.selectionStart ?? draft.value.length
-  const prefix = pos > 0 && !/\s/.test(draft.value[pos - 1] ?? '') ? ' ' : ''
-  const insertion = `${prefix}${symbol}`
-  draft.value = draft.value.slice(0, pos) + insertion + draft.value.slice(pos)
-  emit('update:modelValue', draft.value)
-  nextTick(() => {
-    const nextPos = pos + insertion.length
-    el.focus()
-    el.setSelectionRange(nextPos, nextPos)
-    updateTriggerFromCaret()
-  })
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function openFilePicker() {
+  if (props.disabled) return
+  fileInputRef.value?.click()
+}
+
+function handleFileSelect(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = input.files
+  if (!files || files.length === 0) return
+  const next = Array.from(files).map((file, idx) => ({
+    id: `${Date.now()}-${idx}-${file.name}`,
+    name: file.name,
+    sizeLabel: formatFileSize(file.size),
+  }))
+  attachments.value = [...attachments.value, ...next]
+  input.value = ''
+}
+
+function removeAttachment(id: string) {
+  attachments.value = attachments.value.filter((item) => item.id !== id)
 }
 
 function getMentionAvatar(id: string): string | undefined {
@@ -246,7 +261,10 @@ function handleKeydown(e: KeyboardEvent) {
       </button>
     </div>
 
-    <div v-if="tokens.length > 0 || pastes.length > 0" class="composer-context-tray">
+    <div
+      v-if="tokens.length > 0 || pastes.length > 0 || attachments.length > 0"
+      class="composer-context-tray"
+    >
       <div
         v-for="(token, i) in tokens"
         :key="`${token.type}-${token.id}`"
@@ -285,6 +303,19 @@ function handleKeydown(e: KeyboardEvent) {
           ×
         </button>
       </div>
+
+      <div v-for="file in attachments" :key="file.id" class="composer-context-card is-paste">
+        <Paperclip :size="14" color="var(--agora-icon-ink)" variant="soft" trigger="none" />
+        <span class="composer-context-label">{{ file.name }} · {{ file.sizeLabel }}</span>
+        <button
+          type="button"
+          class="composer-chip-close"
+          aria-label="移除附件"
+          @click="removeAttachment(file.id)"
+        >
+          ×
+        </button>
+      </div>
     </div>
 
     <div class="composer-shell">
@@ -306,25 +337,28 @@ function handleKeydown(e: KeyboardEvent) {
 
       <div class="composer-toolbar">
         <div class="composer-tools">
+          <input
+            ref="fileInputRef"
+            type="file"
+            multiple
+            class="composer-file-input"
+            @change="handleFileSelect"
+          />
           <button
-            v-if="mentionOptions.length > 0"
             type="button"
             class="composer-tool-btn"
-            title="引用 Bot 或频道 (@)"
-            aria-label="插入 @"
-            @click="insertTriggerSymbol('@')"
+            title="添加附件"
+            aria-label="添加附件"
+            :disabled="disabled"
+            @click="openFilePicker"
           >
-            @
-          </button>
-          <button
-            v-if="slashOptions.length > 0"
-            type="button"
-            class="composer-tool-btn"
-            title="快捷指令 (/)"
-            aria-label="插入 /"
-            @click="insertTriggerSymbol('/')"
-          >
-            /
+            <Paperclip
+              :size="19"
+              color="var(--agora-icon-ink)"
+              variant="soft"
+              :active="false"
+              trigger="parent"
+            />
           </button>
         </div>
         <button
@@ -452,6 +486,10 @@ function handleKeydown(e: KeyboardEvent) {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.composer-file-input {
+  display: none;
 }
 
 .composer-tool-btn {
