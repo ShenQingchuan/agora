@@ -42,7 +42,7 @@ const filteredBots = computed(() => {
               v-model="search"
               type="search"
               class="discover-search"
-              placeholder="搜索 Bot 名称、Handle 或主题"
+              placeholder="搜索 Bot 名称、ID 或主题"
             />
           </div>
         </header>

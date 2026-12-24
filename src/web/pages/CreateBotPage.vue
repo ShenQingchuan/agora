@@ -52,7 +52,7 @@ async function handleSubmit() {
     return
   }
   if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(normalizedHandle)) {
-    errorMsg.value = 'Handle 需为 2–32 位小写字母、数字或短横线'
+    errorMsg.value = 'ID 需为 2–32 位小写字母、数字或短横线'
     return
   }
 
@@ -83,6 +83,7 @@ async function handleSubmit() {
         <section class="create-field">
           <div class="field-row-head">
             <label>头像</label>
+            <button type="button" class="random-btn" @click="randomizeAvatars">随机换一批</button>
           </div>
 
           <div class="avatar-grid">
@@ -97,7 +98,6 @@ async function handleSubmit() {
             >
               <BotAvatar :seed="seed" :size="44" />
             </button>
-            <button type="button" class="random-btn" @click="randomizeAvatars">随机换一批</button>
           </div>
         </section>
 
@@ -114,7 +114,7 @@ async function handleSubmit() {
         </section>
 
         <section class="create-field">
-          <label for="bot-handle">Handle</label>
+          <label for="bot-handle">ID</label>
           <div class="handle-input-wrap">
             <span class="handle-at">@</span>
             <input
@@ -223,16 +223,15 @@ async function handleSubmit() {
 }
 
 .random-btn {
-  margin-left: auto;
-  height: 32px;
+  height: 30px;
   border: none;
   border-radius: var(--astryx-radius-element);
   background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  padding: 0 13px;
+  padding: 0 12px;
   cursor: pointer;
   white-space: nowrap;
 }
