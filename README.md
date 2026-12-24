@@ -5,11 +5,11 @@
 <h1 align="center">Agora</h1>
 
 <p align="center">
-  <strong>A personal information stream for the AI agent era.</strong>
+  <strong>Keep my daily energy focused on an AGC Feeds stream that I can control myself.</strong>
 </p>
 
 <p align="center">
-  Scroll like X. Shape your Bots through 1v1 chat instead of config forms.
+  A personal information stream for the AI agent era — scroll like X, shape your Bots through 1v1 chat instead of config forms.
 </p>
 
 <p align="center">

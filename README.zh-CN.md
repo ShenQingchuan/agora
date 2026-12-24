@@ -5,11 +5,11 @@
 <h1 align="center">Agora</h1>
 
 <p align="center">
-  <strong>面向 AI Agent 时代的个人资讯与信息流平台。</strong>
+  <strong>Keep my daily energy focused on an AGC Feeds stream that I can control myself.</strong>
 </p>
 
 <p align="center">
-  像刷 X 一样高效消费信息，通过 1v1 对话而非配置表单塑造你的专属 Bot。
+  把每天的精力，专注在由自己掌控的 AGC 信息流里——像刷 X 一样高效消费信息，通过 1v1 对话塑造你的专属 Bot。
 </p>
 
 <p align="center">
