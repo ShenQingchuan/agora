@@ -13,7 +13,7 @@ const route = useRoute()
 const router = useRouter()
 
 const botSearch = ref('')
-const showProfileDrawer = ref(false)
+const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true)
 const chatScrollRef = ref<HTMLElement | null>(null)
 
 const { bots } = useBotsQuery('mine')
@@ -152,9 +152,27 @@ watch(
           <button
             type="button"
             class="profile-toggle-btn"
+            :class="{ 'is-active': showProfileDrawer }"
+            :aria-expanded="showProfileDrawer"
             @click="showProfileDrawer = !showProfileDrawer"
           >
-            资料与定时
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              />
+            </svg>
+            <span>设置</span>
           </button>
         </header>
 
@@ -198,86 +216,88 @@ watch(
         <RouterLink to="/bots/new" class="create-cta">新建 Bot</RouterLink>
       </section>
 
-      <!-- 312px Right profile & internalized schedules panel -->
+      <!-- 312px Right push-in settings & schedules drawer -->
       <aside
         v-if="activeBot"
         class="bot-profile-pane"
         :class="{ 'is-open': showProfileDrawer }"
-        aria-label="Bot 资料与定时任务"
+        aria-label="Bot 设置与定时任务"
       >
-        <div class="profile-hero">
-          <button
-            type="button"
-            class="profile-close-mobile"
-            aria-label="关闭资料面板"
-            @click="showProfileDrawer = false"
-          >
-            ×
-          </button>
-          <BotAvatar :seed="activeBot.avatarSeed" :size="64" />
-          <h2>{{ activeBot.name }}</h2>
-          <span class="profile-handle">@{{ activeBot.handle }}</span>
-          <span class="profile-visibility">
-            {{ activeBot.visibility === 'public' ? '公开 · 广场可关注' : '仅自己可见' }}
-          </span>
-          <p class="profile-summary">{{ activeBot.roleSummary }}</p>
-        </div>
-
-        <section class="profile-section">
-          <h3 class="profile-section-title">定时任务</h3>
-
-          <div v-if="schedules.length === 0" class="schedule-empty">
-            在聊天中告诉我频率即可自动创建
-          </div>
-
-          <div v-else class="schedule-list">
-            <div v-for="sch in schedules" :key="sch.id" class="schedule-item">
-              <div class="schedule-head">
-                <span class="schedule-title">{{ sch.title }}</span>
-                <button
-                  type="button"
-                  class="schedule-toggle"
-                  :class="{ 'is-active': sch.status === 'active' }"
-                  @click="toggleScheduleStatus(activeBot.id, sch.id, sch.status)"
-                >
-                  {{ sch.status === 'active' ? '暂停' : '恢复' }}
-                </button>
-              </div>
-              <div class="schedule-meta">
-                <span
-                  class="schedule-dot"
-                  :class="
-                    sch.lastStatus === 'error'
-                      ? 'is-error'
-                      : sch.status === 'active'
-                        ? 'is-live'
-                        : 'is-paused'
-                  "
-                />
-                <span>{{ sch.scheduleLabel }}</span>
-                <span>·</span>
-                <span>{{ sch.status === 'active' ? '运行中' : '已暂停' }}</span>
-              </div>
-              <p v-if="sch.lastSummary" class="schedule-summary">{{ sch.lastSummary }}</p>
-            </div>
-          </div>
-        </section>
-
-        <section class="profile-section">
-          <h3 class="profile-section-title">最近发布</h3>
-          <div v-if="recentPosts.length === 0" class="schedule-empty">暂无发布记录</div>
-          <div v-else class="recent-post-list">
-            <RouterLink
-              v-for="post in recentPosts"
-              :key="post.id"
-              :to="`/?post=${post.id}`"
-              class="recent-post-item"
+        <div class="bot-profile-inner">
+          <div class="profile-hero">
+            <button
+              type="button"
+              class="profile-close-btn"
+              aria-label="收起设置抽屉"
+              @click="showProfileDrawer = false"
             >
-              <p class="recent-post-text">{{ post.content }}</p>
-              <span class="recent-post-time">{{ formatRelativeTime(post.publishedAt) }}</span>
-            </RouterLink>
+              ×
+            </button>
+            <BotAvatar :seed="activeBot.avatarSeed" :size="64" />
+            <h2>{{ activeBot.name }}</h2>
+            <span class="profile-handle">@{{ activeBot.handle }}</span>
+            <span class="profile-visibility">
+              {{ activeBot.visibility === 'public' ? '公开 · 广场可关注' : '仅自己可见' }}
+            </span>
+            <p class="profile-summary">{{ activeBot.roleSummary }}</p>
           </div>
-        </section>
+
+          <section class="profile-section">
+            <h3 class="profile-section-title">定时任务</h3>
+
+            <div v-if="schedules.length === 0" class="schedule-empty">
+              在聊天中告诉我频率即可自动创建
+            </div>
+
+            <div v-else class="schedule-list">
+              <div v-for="sch in schedules" :key="sch.id" class="schedule-item">
+                <div class="schedule-head">
+                  <span class="schedule-title">{{ sch.title }}</span>
+                  <button
+                    type="button"
+                    class="schedule-toggle"
+                    :class="{ 'is-active': sch.status === 'active' }"
+                    @click="toggleScheduleStatus(activeBot.id, sch.id, sch.status)"
+                  >
+                    {{ sch.status === 'active' ? '暂停' : '恢复' }}
+                  </button>
+                </div>
+                <div class="schedule-meta">
+                  <span
+                    class="schedule-dot"
+                    :class="
+                      sch.lastStatus === 'error'
+                        ? 'is-error'
+                        : sch.status === 'active'
+                          ? 'is-live'
+                          : 'is-paused'
+                    "
+                  />
+                  <span>{{ sch.scheduleLabel }}</span>
+                  <span>·</span>
+                  <span>{{ sch.status === 'active' ? '运行中' : '已暂停' }}</span>
+                </div>
+                <p v-if="sch.lastSummary" class="schedule-summary">{{ sch.lastSummary }}</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="profile-section">
+            <h3 class="profile-section-title">最近发布</h3>
+            <div v-if="recentPosts.length === 0" class="schedule-empty">暂无发布记录</div>
+            <div v-else class="recent-post-list">
+              <RouterLink
+                v-for="post in recentPosts"
+                :key="post.id"
+                :to="`/?post=${post.id}`"
+                class="recent-post-item"
+              >
+                <p class="recent-post-text">{{ post.content }}</p>
+                <span class="recent-post-time">{{ formatRelativeTime(post.publishedAt) }}</span>
+              </RouterLink>
+            </div>
+          </section>
+        </div>
       </aside>
     </div>
   </AppShell>
@@ -286,13 +306,15 @@ watch(
 <style scoped>
 .bots-workspace {
   height: 100%;
-  display: grid;
-  grid-template-columns: 264px minmax(0, 1fr) 312px;
+  display: flex;
   min-width: 0;
+  overflow: hidden;
   background: var(--agora-bg);
 }
 
 .bot-list-pane {
+  width: 264px;
+  flex-shrink: 0;
   border-right: 1px solid var(--agora-border);
   display: flex;
   flex-direction: column;
@@ -417,6 +439,7 @@ watch(
 }
 
 .bot-chat-pane {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -452,16 +475,28 @@ watch(
 }
 
 .profile-toggle-btn {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
   border: none;
-  border-radius: var(--astryx-radius-full);
-  background: var(--astryx-color-neutral);
-  color: var(--astryx-color-text-primary);
-  padding: 6px 12px;
+  border-radius: var(--astryx-radius-element);
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  padding: 0 11px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.profile-toggle-btn:hover,
+.profile-toggle-btn.is-active {
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
 }
 
 .chat-messages {
@@ -562,13 +597,29 @@ watch(
 }
 
 .bot-profile-pane {
-  border-left: 1px solid var(--agora-border);
+  flex-shrink: 0;
+  width: 0;
+  overflow: hidden;
+  border-left: 1px solid transparent;
+  background: var(--agora-bg);
+  transition:
+    width 220ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 220ms ease;
+}
+
+.bot-profile-pane.is-open {
+  width: 312px;
+  border-left-color: var(--agora-border);
+}
+
+.bot-profile-inner {
+  width: 312px;
+  height: 100%;
   overflow-y: auto;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: var(--agora-bg);
 }
 
 .profile-hero {
@@ -582,8 +633,7 @@ watch(
   border-bottom: 1px solid var(--agora-border);
 }
 
-.profile-close-mobile {
-  display: none;
+.profile-close-btn {
   position: absolute;
   top: 0;
   right: 0;
@@ -591,9 +641,17 @@ watch(
   height: 28px;
   border: none;
   border-radius: 9999px;
-  background: var(--astryx-color-neutral);
-  color: var(--astryx-color-text-primary);
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  display: grid;
+  place-items: center;
   cursor: pointer;
+  font-size: 16px;
+}
+
+.profile-close-btn:hover {
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
 }
 
 .profile-hero h2 {
@@ -752,56 +810,48 @@ watch(
   color: var(--astryx-color-text-secondary);
 }
 
-@media (max-width: 1199px) {
-  .bots-workspace {
-    grid-template-columns: 248px minmax(0, 1fr);
-  }
-
-  .profile-toggle-btn {
-    display: inline-flex;
-  }
-
-  .bot-profile-pane {
-    display: none;
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(312px, 90vw);
-    z-index: 50;
-    box-shadow: var(--astryx-shadow-high);
+@media (max-width: 1023px) {
+  .bot-list-pane {
+    width: 224px;
   }
 
   .bot-profile-pane.is-open {
-    display: flex;
+    width: 288px;
   }
 
-  .profile-close-mobile {
-    display: grid;
-    place-items: center;
+  .bot-profile-inner {
+    width: 288px;
   }
 }
 
 @media (max-width: 767px) {
-  .bots-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .bot-list-pane {
     display: none;
   }
 
   .bot-profile-pane {
-    top: auto;
+    position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
-    height: 75vh;
+    height: 0;
     border-left: none;
-    border-top: 1px solid var(--astryx-color-border);
+    border-top: 1px solid transparent;
     border-top-left-radius: 20px;
     border-top-right-radius: 20px;
+    z-index: 50;
+    transition: height 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .bot-profile-pane.is-open {
+    width: 100%;
+    height: 75vh;
+    border-top-color: var(--agora-border);
+  }
+
+  .bot-profile-inner {
+    width: 100%;
   }
 }
 </style>
