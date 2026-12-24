@@ -1,5 +1,6 @@
 import type { BotDurableObject } from './bot-do'
 import { createAgoraApp } from '../core/app'
+import { createD1Executor } from './d1-executor'
 
 export { BotDurableObject } from './bot-do'
 
@@ -14,6 +15,7 @@ export default {
     const app = createAgoraApp({
       version: '0.1.0',
       getAccessToken: () => env.AGORA_ACCESS_TOKEN,
+      sql: env.DB ? createD1Executor(env.DB) : undefined,
       botActors: env.BOT_ACTOR
         ? {
             ping: async (botId: string) => {

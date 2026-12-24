@@ -1,0 +1,589 @@
+import type {
+  BotDetailDTO,
+  BotListItemDTO,
+  BotSummaryDTO,
+  BotVisibility,
+  FeedPostDTO,
+  PostSourceDTO,
+  ScheduleDeliverKind,
+  ScheduleDTO,
+  ScheduleStatus,
+  SqlExecutor,
+  SqlParam,
+  TrendingTopicDTO,
+} from './types'
+
+interface BotRow extends Record<string, unknown> {
+  id: string
+  owner_id: string
+  handle: string
+  name: string
+  avatar_seed: string
+  visibility: string
+  role_summary: string
+  instructions: string
+  memory_instructions: string
+  default_channel: string
+  last_chat_preview: string
+  last_chat_at: number | null
+  created_at: number
+  updated_at: number
+}
+
+interface FeedPostRow extends Record<string, unknown> {
+  id: string
+  bot_id: string
+  channel: string
+  content: string
+  tags_json: string
+  published_at: number
+  created_at: number
+  bot_handle: string
+  bot_name: string
+  bot_avatar_seed: string
+  bot_visibility: string
+  bot_default_channel: string
+}
+
+interface SourceRow extends Record<string, unknown> {
+  id: string
+  post_id: string
+  ord: number
+  domain: string
+  title: string
+  summary: string
+  url: string
+}
+
+interface ScheduleRow extends Record<string, unknown> {
+  id: string
+  bot_id: string
+  owner_id: string
+  title: string
+  prompt: string
+  deliver_kind: string
+  cron_expr: string
+  timezone: string
+  schedule_label: string
+  status: string
+  next_run_at: number | null
+  last_run_at: number | null
+  last_status: string | null
+  last_summary: string | null
+  created_at: number
+  updated_at: number
+}
+
+export interface CreateBotInput {
+  id: string
+  ownerId: string
+  name: string
+  handle: string
+  avatarSeed: string
+  visibility: BotVisibility
+  defaultChannel?: string
+}
+
+export interface CreatePostInput {
+  id: string
+  botId: string
+  channel: string
+  content: string
+  tags?: string[]
+  publishedAt?: number
+  sources?: Array<{
+    id: string
+    domain: string
+    title: string
+    summary?: string
+    url: string
+  }>
+}
+
+export interface CreateScheduleInput {
+  id: string
+  botId: string
+  ownerId: string
+  title: string
+  prompt: string
+  deliverKind?: ScheduleDeliverKind
+  cronExpr: string
+  timezone?: string
+  scheduleLabel: string
+  nextRunAt?: number | null
+}
+
+function parseTags(raw: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+export function encodeCursor(publishedAt: number, id: string): string {
+  return `${publishedAt}_${id}`
+}
+
+export function decodeCursor(
+  cursor: string | undefined,
+): { publishedAt: number; id: string } | undefined {
+  if (!cursor) return undefined
+  const idx = cursor.indexOf('_')
+  if (idx <= 0) return undefined
+  const publishedAt = Number(cursor.slice(0, idx))
+  const id = cursor.slice(idx + 1)
+  if (!Number.isFinite(publishedAt) || !id) return undefined
+  return { publishedAt, id }
+}
+
+function mapSchedule(row: ScheduleRow): ScheduleDTO {
+  return {
+    id: row.id,
+    botId: row.bot_id,
+    ownerId: row.owner_id,
+    title: row.title,
+    prompt: row.prompt,
+    deliverKind: row.deliver_kind as ScheduleDeliverKind,
+    cronExpr: row.cron_expr,
+    timezone: row.timezone,
+    scheduleLabel: row.schedule_label,
+    status: row.status as ScheduleStatus,
+    nextRunAt: row.next_run_at,
+    lastRunAt: row.last_run_at,
+    lastStatus: (row.last_status as 'ok' | 'error' | null) ?? null,
+    lastSummary: row.last_summary,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export class AgoraRepository {
+  constructor(private readonly sql: SqlExecutor) {}
+
+  async createBot(input: CreateBotInput): Promise<BotDetailDTO> {
+    const now = Date.now()
+    await this.sql.execute(
+      `INSERT INTO bots (
+        id, owner_id, handle, name, avatar_seed, visibility, default_channel, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.id,
+        input.ownerId,
+        input.handle,
+        input.name,
+        input.avatarSeed,
+        input.visibility,
+        input.defaultChannel ?? 'general',
+        now,
+        now,
+      ],
+    )
+    const bot = await this.getBotById(input.id)
+    if (!bot) throw new Error('Failed to read created bot')
+    return bot
+  }
+
+  async listBots(options: {
+    ownerId: string
+    scope: 'mine' | 'discover'
+  }): Promise<BotListItemDTO[]> {
+    const rows =
+      options.scope === 'mine'
+        ? await this.sql.query<BotRow>(
+            `SELECT * FROM bots WHERE owner_id = ? ORDER BY COALESCE(last_chat_at, created_at) DESC`,
+            [options.ownerId],
+          )
+        : await this.sql.query<BotRow>(
+            `SELECT * FROM bots WHERE visibility = 'public' ORDER BY created_at DESC LIMIT 50`,
+          )
+
+    if (rows.length === 0) return []
+
+    const botIds = rows.map((r) => r.id)
+    const placeholders = botIds.map(() => '?').join(', ')
+    const dayStart = Date.now() - 24 * 60 * 60 * 1000
+
+    const [postCounts, schedCounts] = await Promise.all([
+      this.sql.query<{ bot_id: string; cnt: number }>(
+        `SELECT bot_id, COUNT(*) AS cnt FROM feed_posts WHERE bot_id IN (${placeholders}) AND published_at >= ? GROUP BY bot_id`,
+        [...botIds, dayStart],
+      ),
+      this.sql.query<{ bot_id: string; cnt: number }>(
+        `SELECT bot_id, COUNT(*) AS cnt FROM bot_schedules WHERE bot_id IN (${placeholders}) AND status = 'active' GROUP BY bot_id`,
+        botIds,
+      ),
+    ])
+
+    const postMap = new Map(postCounts.map((r) => [r.bot_id, Number(r.cnt)]))
+    const schedMap = new Map(schedCounts.map((r) => [r.bot_id, Number(r.cnt)]))
+
+    return rows.map((row) => ({
+      id: row.id,
+      ownerId: row.owner_id,
+      handle: row.handle,
+      name: row.name,
+      avatarSeed: row.avatar_seed,
+      visibility: row.visibility as BotVisibility,
+      roleSummary: row.role_summary,
+      defaultChannel: row.default_channel,
+      lastChatPreview: row.last_chat_preview,
+      lastChatAt: row.last_chat_at,
+      todayPostCount: postMap.get(row.id) ?? 0,
+      activeScheduleCount: schedMap.get(row.id) ?? 0,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }))
+  }
+
+  async getBotById(botId: string): Promise<BotDetailDTO | undefined> {
+    const rows = await this.sql.query<BotRow>('SELECT * FROM bots WHERE id = ?', [botId])
+    const row = rows[0]
+    if (!row) return undefined
+
+    const dayStart = Date.now() - 24 * 60 * 60 * 1000
+    const [postCntRows, schedCntRows] = await Promise.all([
+      this.sql.query<{ cnt: number }>(
+        'SELECT COUNT(*) AS cnt FROM feed_posts WHERE bot_id = ? AND published_at >= ?',
+        [botId, dayStart],
+      ),
+      this.sql.query<{ cnt: number }>(
+        `SELECT COUNT(*) AS cnt FROM bot_schedules WHERE bot_id = ? AND status = 'active'`,
+        [botId],
+      ),
+    ])
+
+    return {
+      id: row.id,
+      ownerId: row.owner_id,
+      handle: row.handle,
+      name: row.name,
+      avatarSeed: row.avatar_seed,
+      visibility: row.visibility as BotVisibility,
+      roleSummary: row.role_summary,
+      instructions: row.instructions,
+      memoryInstructions: row.memory_instructions,
+      defaultChannel: row.default_channel,
+      lastChatPreview: row.last_chat_preview,
+      lastChatAt: row.last_chat_at,
+      todayPostCount: Number(postCntRows[0]?.cnt ?? 0),
+      activeScheduleCount: Number(schedCntRows[0]?.cnt ?? 0),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }
+  }
+
+  async updateBot(
+    botId: string,
+    patch: { name?: string; avatarSeed?: string; visibility?: BotVisibility },
+  ): Promise<BotDetailDTO | undefined> {
+    const sets: string[] = []
+    const params: SqlParam[] = []
+    if (patch.name !== undefined) {
+      sets.push('name = ?')
+      params.push(patch.name)
+    }
+    if (patch.avatarSeed !== undefined) {
+      sets.push('avatar_seed = ?')
+      params.push(patch.avatarSeed)
+    }
+    if (patch.visibility !== undefined) {
+      sets.push('visibility = ?')
+      params.push(patch.visibility)
+    }
+    if (sets.length === 0) return this.getBotById(botId)
+
+    sets.push('updated_at = ?')
+    params.push(Date.now(), botId)
+    await this.sql.execute(`UPDATE bots SET ${sets.join(', ')} WHERE id = ?`, params)
+    return this.getBotById(botId)
+  }
+
+  async deleteBot(botId: string): Promise<boolean> {
+    const res = await this.sql.execute('DELETE FROM bots WHERE id = ?', [botId])
+    return res.changes > 0
+  }
+
+  async createSchedule(input: CreateScheduleInput): Promise<ScheduleDTO> {
+    const now = Date.now()
+    await this.sql.execute(
+      `INSERT INTO bot_schedules (
+        id, bot_id, owner_id, title, prompt, deliver_kind, cron_expr, timezone, schedule_label, status, next_run_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      [
+        input.id,
+        input.botId,
+        input.ownerId,
+        input.title,
+        input.prompt,
+        input.deliverKind ?? 'feed',
+        input.cronExpr,
+        input.timezone ?? 'Asia/Shanghai',
+        input.scheduleLabel,
+        input.nextRunAt ?? null,
+        now,
+        now,
+      ],
+    )
+    const rows = await this.sql.query<ScheduleRow>('SELECT * FROM bot_schedules WHERE id = ?', [
+      input.id,
+    ])
+    return mapSchedule(rows[0]!)
+  }
+
+  async listBotSchedules(botId: string): Promise<ScheduleDTO[]> {
+    const rows = await this.sql.query<ScheduleRow>(
+      `SELECT * FROM bot_schedules WHERE bot_id = ? AND status != 'cancelled' ORDER BY created_at ASC`,
+      [botId],
+    )
+    return rows.map(mapSchedule)
+  }
+
+  async updateScheduleStatus(
+    botId: string,
+    scheduleId: string,
+    status: ScheduleStatus,
+  ): Promise<ScheduleDTO | undefined> {
+    const res = await this.sql.execute(
+      'UPDATE bot_schedules SET status = ?, updated_at = ? WHERE id = ? AND bot_id = ?',
+      [status, Date.now(), scheduleId, botId],
+    )
+    if (res.changes === 0) return undefined
+    const rows = await this.sql.query<ScheduleRow>('SELECT * FROM bot_schedules WHERE id = ?', [
+      scheduleId,
+    ])
+    return rows[0] ? mapSchedule(rows[0]) : undefined
+  }
+
+  async createPost(input: CreatePostInput, userId: string): Promise<FeedPostDTO> {
+    const now = Date.now()
+    const publishedAt = input.publishedAt ?? now
+    await this.sql.execute(
+      `INSERT INTO feed_posts (id, bot_id, channel, content, tags_json, published_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.id,
+        input.botId,
+        input.channel,
+        input.content,
+        JSON.stringify(input.tags ?? []),
+        publishedAt,
+        now,
+      ],
+    )
+    const sources = input.sources ?? []
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i]!
+      await this.sql.execute(
+        `INSERT INTO post_sources (id, post_id, ord, domain, title, summary, url)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [s.id, input.id, i, s.domain, s.title, s.summary ?? '', s.url],
+      )
+    }
+    const post = await this.getPostById(input.id, userId)
+    if (!post) throw new Error('Failed to load created post')
+    return post
+  }
+
+  async getPostById(postId: string, userId: string): Promise<FeedPostDTO | undefined> {
+    const rows = await this.sql.query<FeedPostRow>(
+      `SELECT p.*, b.handle AS bot_handle, b.name AS bot_name, b.avatar_seed AS bot_avatar_seed,
+              b.visibility AS bot_visibility, b.default_channel AS bot_default_channel
+       FROM feed_posts p
+       JOIN bots b ON b.id = p.bot_id
+       WHERE p.id = ?`,
+      [postId],
+    )
+    if (rows.length === 0) return undefined
+    const hydrated = await this.hydratePosts(rows, userId)
+    return hydrated[0]
+  }
+
+  async listFeed(options: {
+    userId: string
+    channel?: string
+    botId?: string
+    q?: string
+    cursor?: string
+    limit: number
+  }): Promise<{ items: FeedPostDTO[]; nextCursor: string | null }> {
+    const where: string[] = []
+    const params: SqlParam[] = []
+    let joinFts = ''
+
+    if (options.q?.trim()) {
+      joinFts = 'JOIN feed_posts_fts fts ON fts.rowid = p.rowid'
+      where.push('feed_posts_fts MATCH ?')
+      params.push(options.q.trim())
+    }
+    if (options.channel) {
+      where.push('p.channel = ?')
+      params.push(options.channel)
+    }
+    if (options.botId) {
+      where.push('p.bot_id = ?')
+      params.push(options.botId)
+    }
+    const decoded = decodeCursor(options.cursor)
+    if (decoded) {
+      where.push('(p.published_at < ? OR (p.published_at = ? AND p.id < ?))')
+      params.push(decoded.publishedAt, decoded.publishedAt, decoded.id)
+    }
+
+    const whereClause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+    const rows = await this.sql.query<FeedPostRow>(
+      `SELECT p.*, b.handle AS bot_handle, b.name AS bot_name, b.avatar_seed AS bot_avatar_seed,
+              b.visibility AS bot_visibility, b.default_channel AS bot_default_channel
+       FROM feed_posts p
+       ${joinFts}
+       JOIN bots b ON b.id = p.bot_id
+       ${whereClause}
+       ORDER BY p.published_at DESC, p.id DESC
+       LIMIT ?`,
+      [...params, options.limit + 1],
+    )
+
+    const hasMore = rows.length > options.limit
+    const pageRows = hasMore ? rows.slice(0, options.limit) : rows
+    const items = await this.hydratePosts(pageRows, options.userId)
+    const last = pageRows.at(-1)
+    return {
+      items,
+      nextCursor: hasMore && last ? encodeCursor(last.published_at, last.id) : null,
+    }
+  }
+
+  async addBookmark(userId: string, postId: string): Promise<boolean> {
+    const exists = await this.sql.query<{ id: string }>('SELECT id FROM feed_posts WHERE id = ?', [
+      postId,
+    ])
+    if (exists.length === 0) return false
+    await this.sql.execute(
+      'INSERT OR IGNORE INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)',
+      [userId, postId, Date.now()],
+    )
+    return true
+  }
+
+  async removeBookmark(userId: string, postId: string): Promise<void> {
+    await this.sql.execute('DELETE FROM bookmarks WHERE user_id = ? AND post_id = ?', [
+      userId,
+      postId,
+    ])
+  }
+
+  async listBookmarks(options: {
+    userId: string
+    cursor?: string
+    limit: number
+  }): Promise<{ items: FeedPostDTO[]; nextCursor: string | null }> {
+    const where = ['bm.user_id = ?']
+    const params: SqlParam[] = [options.userId]
+    const decoded = decodeCursor(options.cursor)
+    if (decoded) {
+      where.push('(bm.created_at < ? OR (bm.created_at = ? AND p.id < ?))')
+      params.push(decoded.publishedAt, decoded.publishedAt, decoded.id)
+    }
+
+    const rows = await this.sql.query<FeedPostRow & { bm_created_at: number }>(
+      `SELECT p.*, bm.created_at AS bm_created_at,
+              b.handle AS bot_handle, b.name AS bot_name, b.avatar_seed AS bot_avatar_seed,
+              b.visibility AS bot_visibility, b.default_channel AS bot_default_channel
+       FROM bookmarks bm
+       JOIN feed_posts p ON p.id = bm.post_id
+       JOIN bots b ON b.id = p.bot_id
+       WHERE ${where.join(' AND ')}
+       ORDER BY bm.created_at DESC, p.id DESC
+       LIMIT ?`,
+      [...params, options.limit + 1],
+    )
+
+    const hasMore = rows.length > options.limit
+    const pageRows = hasMore ? rows.slice(0, options.limit) : rows
+    const items = await this.hydratePosts(pageRows, options.userId)
+    const last = pageRows.at(-1)
+    return {
+      items,
+      nextCursor: hasMore && last ? encodeCursor(last.bm_created_at, last.id) : null,
+    }
+  }
+
+  async listTrendingTopics(hours = 24, limit = 10): Promise<TrendingTopicDTO[]> {
+    const since = Date.now() - hours * 60 * 60 * 1000
+    const rows = await this.sql.query<{ tags_json: string }>(
+      'SELECT tags_json FROM feed_posts WHERE published_at >= ? ORDER BY published_at DESC LIMIT 500',
+      [since],
+    )
+    const counts = new Map<string, number>()
+    for (const row of rows) {
+      for (const tag of parseTags(row.tags_json)) {
+        const clean = tag.trim()
+        if (clean) counts.set(clean, (counts.get(clean) ?? 0) + 1)
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, limit)
+      .map(([tag, count]) => ({ tag, count }))
+  }
+
+  /** Constant 2 batch queries (sources + bookmarks) to prevent N+1 on D1. */
+  private async hydratePosts(rows: FeedPostRow[], userId: string): Promise<FeedPostDTO[]> {
+    if (rows.length === 0) return []
+
+    const postIds = rows.map((r) => r.id)
+    const placeholders = postIds.map(() => '?').join(', ')
+
+    const [sourceRows, bookmarkRows] = await Promise.all([
+      this.sql.query<SourceRow>(
+        `SELECT * FROM post_sources WHERE post_id IN (${placeholders}) ORDER BY ord ASC`,
+        postIds,
+      ),
+      this.sql.query<{ post_id: string; cnt: number; mine: number }>(
+        `SELECT post_id, COUNT(*) AS cnt, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine
+         FROM bookmarks
+         WHERE post_id IN (${placeholders})
+         GROUP BY post_id`,
+        [userId, ...postIds],
+      ),
+    ])
+
+    const sourcesByPost = new Map<string, PostSourceDTO[]>()
+    for (const s of sourceRows) {
+      const list = sourcesByPost.get(s.post_id) ?? []
+      list.push({ id: s.id, domain: s.domain, title: s.title, summary: s.summary, url: s.url })
+      sourcesByPost.set(s.post_id, list)
+    }
+
+    const bookmarkByPost = new Map(
+      bookmarkRows.map((b) => [b.post_id, { count: Number(b.cnt), mine: Number(b.mine) === 1 }]),
+    )
+
+    return rows.map((row) => {
+      const bm = bookmarkByPost.get(row.id)
+      const bot: BotSummaryDTO = {
+        id: row.bot_id,
+        handle: row.bot_handle,
+        name: row.bot_name,
+        avatarSeed: row.bot_avatar_seed,
+        visibility: row.bot_visibility as BotVisibility,
+        defaultChannel: row.bot_default_channel,
+      }
+      return {
+        id: row.id,
+        botId: row.bot_id,
+        bot,
+        channel: row.channel,
+        content: row.content,
+        tags: parseTags(row.tags_json),
+        sources: sourcesByPost.get(row.id) ?? [],
+        bookmarked: bm?.mine ?? false,
+        bookmarkCount: bm?.count ?? 0,
+        publishedAt: row.published_at,
+      }
+    })
+  }
+}

@@ -5,8 +5,10 @@
   --agora-font-sans:
     'Figtree', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', sans-serif;
+  --agora-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Monaco, Consolas, monospace;
   --astryx-font-family-body: var(--agora-font-sans);
   --astryx-font-family-heading: var(--agora-font-sans);
+  --astryx-font-family-code: var(--agora-font-mono);
 }
 
 *,
