@@ -23,6 +23,7 @@ export default defineConfig({
     env: {
       DB: bindings.d1({ name: 'agora-db' }),
       BOT_ACTOR: bindings.durableObject({ worker: 'agora', exportName: 'BotDurableObject' }),
+      EMAIL: bindings.sendEmail(),
     },
   },
 })

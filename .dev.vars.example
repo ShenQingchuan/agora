@@ -6,6 +6,5 @@ OPENCODE_API_KEY=your-opencode-api-key
 # Optional model override (default: glm-5.3-flash)
 # LLM_MODEL=kimi-k3.1-pro
 
-# Optional transactional email via Resend (verification / password reset)
-# RESEND_API_KEY=re_xxxxxxxxx
-# EMAIL_FROM=Agora <noreply@mail.agora.dokduk.cc>
+# Optional sender address (uses Cloudflare Email Sending binding on mail.agora.dokduk.cc)
+# EMAIL_FROM=noreply@mail.agora.dokduk.cc

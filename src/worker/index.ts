@@ -10,9 +10,9 @@ export { BotDurableObject } from './bot-do'
 
 export interface WorkerEnv extends BotActorEnv {
   BOT_ACTOR?: DurableObjectNamespace<BotDurableObject>
+  EMAIL?: SendEmail
   BETTER_AUTH_SECRET?: string
   BETTER_AUTH_URL?: string
-  RESEND_API_KEY?: string
   EMAIL_FROM?: string
 }
 
@@ -29,8 +29,18 @@ function buildAuth(request: Request, env: WorkerEnv) {
     secret,
     baseURL,
     trustedOrigins: [baseURL, 'http://localhost:5173', 'https://agora.dokduk.cc'],
-    resendApiKey: env.RESEND_API_KEY,
-    emailFrom: env.EMAIL_FROM,
+    emailFrom: env.EMAIL_FROM || 'noreply@mail.agora.dokduk.cc',
+    sendEmail: env.EMAIL
+      ? async (message) => {
+          await env.EMAIL!.send({
+            from: { email: message.from, name: 'Agora' },
+            to: message.to,
+            subject: message.subject,
+            text: message.text,
+            html: message.html,
+          })
+        }
+      : undefined,
   })
 }
 
