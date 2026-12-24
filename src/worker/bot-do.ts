@@ -455,6 +455,30 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       return
     }
 
+    if (msg.type === 'chat.compact') {
+      const harness = await this.#ensureHarness(botId)
+      if (!this.#hasConfiguredProvider) {
+        ws.send(
+          JSON.stringify({
+            type: 'error',
+            code: 'MISSING_MODEL_CONFIG',
+            message: '当前缺少模型 API Key 配置，请前往「个人设置」完成配置后再执行压缩。',
+          }),
+        )
+        return
+      }
+      const conv = await harness.root(BACKGROUND_CONTEXT)
+      await conv.compact(msg.instructions || undefined, BACKGROUND_CONTEXT)
+      await this.#armAlarm({ ...harness.wake(), active: true })
+      ws.send(
+        JSON.stringify({
+          type: 'chat.compacted',
+          conversationId: msg.conversationId,
+        }),
+      )
+      return
+    }
+
     // chat.send
     const harness = await this.#ensureHarness(botId)
     if (!this.#hasConfiguredProvider) {

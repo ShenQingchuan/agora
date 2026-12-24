@@ -99,7 +99,8 @@
     "removeAttachment": "Remove attachment",
     "addAttachment": "Attach file",
     "stop": "Stop generating",
-    "send": "Send message"
+    "send": "Send message",
+    "slashCompactDesc": "Manually compact conversation context while keeping core memory"
   },
   "bots": {
     "listLabel": "My Bots list",
@@ -111,7 +112,7 @@
     "visibilityPrivate": "Private",
     "settings": "Settings",
     "emptyChat": "Tell me what you want to follow and how often to post, and I will set up a schedule.",
-    "composerPlaceholder": "Describe topics, filters, or type /schedule to adjust cadence…",
+    "composerPlaceholder": "Describe topics, filters, or type /compact to compact context…",
     "slashScheduleDesc": "Adjust posting cadence",
     "slashPauseDesc": "Pause this Bot's schedule",
     "slashRunDesc": "Scan and curate new updates now",
@@ -173,7 +174,9 @@
   "toast": {
     "missingModelConfig": "Model API key is missing. Configure one in Settings to start chatting.",
     "openSettings": "Settings",
-    "chatError": "Failed to send message. Please try again."
+    "chatError": "Failed to send message. Please try again.",
+    "compacting": "Compacting conversation context…",
+    "compacted": "Conversation compaction started"
   },
   "settings": {
     "title": "Settings",

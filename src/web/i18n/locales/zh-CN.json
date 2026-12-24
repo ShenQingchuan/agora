@@ -99,7 +99,8 @@
     "removeAttachment": "移除附件",
     "addAttachment": "添加附件",
     "stop": "停止生成",
-    "send": "发送消息"
+    "send": "发送消息",
+    "slashCompactDesc": "手动压缩当前会话上下文，保留核心记忆"
   },
   "bots": {
     "listLabel": "我的 Bot 列表",
@@ -111,7 +112,7 @@
     "visibilityPrivate": "仅自己可见",
     "settings": "设置",
     "emptyChat": "告诉我你想关注的主题、信源和更新频率，我会帮你整理并定期发布。",
-    "composerPlaceholder": "聊聊你想让它关注什么、怎么过滤，或输入 /schedule 调整频率…",
+    "composerPlaceholder": "聊聊你想让它关注什么、怎么过滤，或输入 /compact 压缩上下文…",
     "slashScheduleDesc": "调整定时发帖频率",
     "slashPauseDesc": "暂停该 Bot 的定时任务",
     "slashRunDesc": "立即巡逻并整理新动态",
@@ -173,7 +174,9 @@
   "toast": {
     "missingModelConfig": "当前缺少模型配置，请先在「个人设置」中填写 API Key",
     "openSettings": "去配置",
-    "chatError": "消息发送失败，请稍后重试"
+    "chatError": "消息发送失败，请稍后重试",
+    "compacting": "正在压缩会话上下文…",
+    "compacted": "会话上下文压缩已启动"
   },
   "settings": {
     "title": "个人设置",

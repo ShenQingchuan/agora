@@ -1,0 +1,53 @@
+/* markstream-vue alignment with Agora Astryx Neutral tokens */
+.markstream-vue {
+  --ms-font-sans: var(--agora-font-sans) !important;
+  font-family: var(--agora-font-sans) !important;
+}
+
+.markstream-vue pre[class^='language-']:focus {
+  outline: none;
+}
+
+.markstream-vue table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  margin: 0.5em 0;
+}
+
+.markstream-vue table :is(th, td) {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--agora-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markstream-vue table th {
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.markstream-vue :not(pre) > code {
+  padding: 0.1rem 0.35rem;
+  font-family: var(--agora-font-mono);
+  border-radius: 5px;
+  border: 1px solid var(--agora-border);
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
+  font-size: 0.8125rem;
+}
+
+.markstream-vue .code-block-container {
+  contain: none;
+  max-width: 100%;
+  --code-bg: var(--agora-bg);
+  --code-header-bg: var(--agora-neutral);
+  --code-border: var(--agora-border);
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: none;
+}

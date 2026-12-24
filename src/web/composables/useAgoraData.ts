@@ -299,6 +299,12 @@ export function useAgoraActions() {
           return
         }
 
+        if (msg.type === 'chat.compacted') {
+          const { t } = i18n.global
+          pushToast({ message: t('toast.compacted'), tone: 'success' })
+          return
+        }
+
         if (msg.type === 'error') {
           streamingBots.value = { ...streamingBots.value, [botId]: false }
           const pendingId = activeStreamingMsgId.get(botId)
@@ -351,6 +357,31 @@ export function useAgoraActions() {
   }
 
   function sendBotMessage(bot: BotListItemDTO, text: string, quotePostId?: string) {
+    const trimmed = text.trim()
+    const compactMatch = /^\/compact(?:\s+([\s\S]+))?$/i.exec(trimmed)
+    if (compactMatch) {
+      const instructions = compactMatch[1]?.trim()
+      const sendCompact = (socket: WebSocket) => {
+        const { t } = i18n.global
+        pushToast({ message: t('toast.compacting'), tone: 'info' })
+        socket.send(
+          JSON.stringify({
+            type: 'chat.compact',
+            conversationId: 'primary',
+            ...(instructions ? { instructions } : {}),
+          }),
+        )
+      }
+      const ws = activeSockets.get(bot.id) ?? connectBotSocket(bot.id)
+      if (!ws) return
+      if (ws.readyState === WebSocket.OPEN) {
+        sendCompact(ws)
+      } else if (ws.readyState === WebSocket.CONNECTING) {
+        ws.addEventListener('open', () => sendCompact(ws), { once: true })
+      }
+      return
+    }
+
     const now = Date.now()
     const existing = liveChats.value[bot.id] ?? []
     const userMsg: BotChatMessage = {

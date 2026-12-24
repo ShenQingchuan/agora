@@ -1,5 +1,7 @@
 @import '@fontsource-variable/figtree';
 @import '@astryx-vue/themes/neutral.css';
+@import 'markstream-vue/index.css';
+@import './markstream.css';
 
 :root {
   --agora-font-sans:

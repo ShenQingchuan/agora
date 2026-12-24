@@ -27,6 +27,11 @@ export const clientWsMessageSchema = z.discriminatedUnion('type', [
     conversationId: z.string().min(1).max(120).default('primary'),
   }),
   z.object({
+    type: z.literal('chat.compact'),
+    conversationId: z.string().min(1).max(120).default('primary'),
+    instructions: z.string().trim().max(2000).optional(),
+  }),
+  z.object({
     type: z.literal('chat.history'),
     conversationId: z.string().min(1).max(120).default('primary'),
     beforeEntryId: z.string().optional(),
@@ -65,6 +70,10 @@ export type ServerWsMessage =
       postId: string
       botId: string
       channel: string
+    }
+  | {
+      type: 'chat.compacted'
+      conversationId: string
     }
   | {
       type: 'error'

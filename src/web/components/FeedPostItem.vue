@@ -35,7 +35,6 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
     <div class="feed-post-body">
       <header class="feed-post-header">
         <span class="feed-post-name">{{ post.bot.name }}</span>
-        <span class="feed-bot-badge">Bot</span>
         <span class="feed-post-meta">@{{ post.bot.handle }} · {{ relativeTime }}</span>
       </header>
 

@@ -7,6 +7,7 @@ import { formatRelativeTime, type BotChatMessage } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import AgoraRichComposer from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'
+import ChatMarkdownContent from './ChatMarkdownContent.vue'
 
 const props = defineProps<{
   post: FeedPostDTO
@@ -26,15 +27,9 @@ const primarySource = computed(() => props.post.sources[0] ?? null)
 
 const slashOptions = computed<TriggerOption[]>(() => [
   {
-    id: 'summarize',
-    label: t('drawer.slashSummarize'),
-    description: t('drawer.slashSummarizeDesc'),
-    kind: 'slash',
-  },
-  {
-    id: 'compare',
-    label: t('drawer.slashCompare'),
-    description: t('drawer.slashCompareDesc'),
+    id: 'compact',
+    label: 'compact',
+    description: t('composer.slashCompactDesc'),
     kind: 'slash',
   },
 ])
@@ -105,7 +100,10 @@ watch(
           </div>
 
           <div class="drawer-msg" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-            <div class="drawer-bubble">{{ msg.content }}</div>
+            <div v-if="msg.role === 'user'" class="drawer-bubble">{{ msg.content }}</div>
+            <div v-else class="drawer-bubble is-markdown">
+              <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
+            </div>
           </div>
         </div>
       </template>

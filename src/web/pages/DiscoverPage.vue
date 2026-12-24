@@ -64,7 +64,6 @@ const filteredBots = computed(() => {
               <div class="discover-title-col">
                 <div class="discover-title-row">
                   <span class="discover-name">{{ bot.name }}</span>
-                  <span class="discover-badge">Bot</span>
                 </div>
                 <span class="discover-handle">@{{ bot.handle }}</span>
               </div>

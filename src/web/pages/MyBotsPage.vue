@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
+import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
@@ -126,9 +127,7 @@ const schedules = computed(() => detail.value?.schedules ?? [])
 const recentPosts = computed(() => detail.value?.recentPosts ?? [])
 
 const slashOptions = computed<TriggerOption[]>(() => [
-  { id: 'schedule', label: 'schedule', description: t('bots.slashScheduleDesc'), kind: 'slash' },
-  { id: 'pause', label: 'pause', description: t('bots.slashPauseDesc'), kind: 'slash' },
-  { id: 'run', label: 'run', description: t('bots.slashRunDesc'), kind: 'slash' },
+  { id: 'compact', label: 'compact', description: t('composer.slashCompactDesc'), kind: 'slash' },
 ])
 
 function selectBot(botId: string) {
@@ -265,7 +264,14 @@ watch(
               </div>
 
               <div class="chat-bubble-row" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-                <div class="chat-bubble">{{ msg.content }}</div>
+                <div v-if="msg.role === 'user'" class="chat-bubble">{{ msg.content }}</div>
+                <div v-else class="chat-bubble is-markdown">
+                  <ChatMarkdownContent
+                    :content="msg.content"
+                    :custom-id="msg.id"
+                    :streaming="isBotStreaming(activeBot.id) && idx === messages.length - 1"
+                  />
+                </div>
               </div>
             </div>
           </template>
@@ -670,6 +676,8 @@ watch(
   background: var(--agora-surface-subtle);
   color: var(--astryx-color-text-primary);
   border-radius: 18px 18px 18px 4px;
+  white-space: normal;
+  max-width: min(82%, 620px);
 }
 
 .chat-composer-wrap {
