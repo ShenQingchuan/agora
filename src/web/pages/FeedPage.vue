@@ -119,7 +119,7 @@ function applyTopicSearch(tag: string) {
       <aside v-else class="feed-right-rail" aria-label="搜索与活跃 Bot">
         <div class="rail-sticky">
           <label class="rail-search">
-            <Search :size="16" color="currentColor" variant="soft" trigger="none" />
+            <Search :size="18" color="currentColor" variant="soft" trigger="none" />
             <input
               v-model="searchText"
               type="search"

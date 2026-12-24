@@ -178,6 +178,10 @@ function insertTriggerSymbol(symbol: '@' | '/') {
   })
 }
 
+function getMentionAvatar(id: string): string | undefined {
+  return props.mentionOptions.find((opt) => opt.id === id)?.avatarSeed
+}
+
 function handleKeydown(e: KeyboardEvent) {
   if (isTriggerNavBlocked(isComposing.value, e)) return
 
@@ -242,34 +246,48 @@ function handleKeydown(e: KeyboardEvent) {
       </button>
     </div>
 
-    <div class="composer-shell">
-      <div v-if="tokens.length > 0 || pastes.length > 0" class="composer-chips">
-        <span v-for="(token, i) in tokens" :key="`${token.type}-${token.id}`" class="composer-chip">
-          <span class="composer-chip-prefix">{{ token.type === 'mention' ? '@' : '/' }}</span>
-          <span>{{ token.label }}</span>
-          <button
-            type="button"
-            class="composer-chip-close"
-            aria-label="移除标记"
-            @click="removeToken(i)"
-          >
-            ×
-          </button>
+    <div v-if="tokens.length > 0 || pastes.length > 0" class="composer-context-tray">
+      <div
+        v-for="(token, i) in tokens"
+        :key="`${token.type}-${token.id}`"
+        class="composer-context-card"
+        :class="token.type === 'mention' ? 'is-mention' : 'is-slash'"
+      >
+        <BotAvatar
+          v-if="token.type === 'mention' && getMentionAvatar(token.id)"
+          :seed="getMentionAvatar(token.id)!"
+          :size="20"
+        />
+        <span v-else class="composer-context-badge">
+          {{ token.type === 'mention' ? '@' : '/' }}
         </span>
-
-        <span v-for="snippet in pastes" :key="snippet.id" class="composer-chip is-paste">
-          <span class="composer-chip-label">已折叠粘贴 · {{ snippet.charCount }} 字</span>
-          <button
-            type="button"
-            class="composer-chip-close"
-            aria-label="移除粘贴文本"
-            @click="removePaste(snippet.id)"
-          >
-            ×
-          </button>
+        <span class="composer-context-label">
+          {{ token.type === 'mention' ? `@${token.label}` : `/${token.label}` }}
         </span>
+        <button
+          type="button"
+          class="composer-chip-close"
+          aria-label="移除引用"
+          @click="removeToken(i)"
+        >
+          ×
+        </button>
       </div>
 
+      <div v-for="snippet in pastes" :key="snippet.id" class="composer-context-card is-paste">
+        <span class="composer-context-label">已折叠粘贴 · {{ snippet.charCount }} 字</span>
+        <button
+          type="button"
+          class="composer-chip-close"
+          aria-label="移除粘贴文本"
+          @click="removePaste(snippet.id)"
+        >
+          ×
+        </button>
+      </div>
+    </div>
+
+    <div class="composer-shell">
       <textarea
         ref="textareaRef"
         :value="draft"
@@ -317,8 +335,8 @@ function handleKeydown(e: KeyboardEvent) {
           :aria-label="streaming ? '停止生成' : '发送消息'"
           @click="submit"
         >
-          <Stop v-if="streaming" :size="14" color="currentColor" variant="soft" trigger="parent" />
-          <ArrowUp v-else :size="16" color="currentColor" variant="soft" trigger="parent" />
+          <Stop v-if="streaming" :size="16" color="currentColor" variant="soft" trigger="parent" />
+          <ArrowUp v-else :size="18" color="currentColor" variant="soft" trigger="parent" />
         </button>
       </div>
     </div>
@@ -346,31 +364,48 @@ function handleKeydown(e: KeyboardEvent) {
   box-shadow: var(--astryx-shadow-med);
 }
 
-.composer-chips {
+.composer-context-tray {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
-.composer-chip {
+.composer-context-card {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: var(--astryx-radius-full);
-  background: var(--astryx-color-background-surface);
+  gap: 7px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 12px;
+  background: var(--agora-surface-subtle);
   color: var(--astryx-color-text-primary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
+  box-shadow: var(--astryx-shadow-low);
 }
 
-.composer-chip.is-paste {
+.composer-context-card.is-paste {
+  padding-left: 10px;
   font-family: var(--agora-font-mono);
   font-size: 11.5px;
 }
 
-.composer-chip-prefix {
+.composer-context-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--agora-neutral);
   color: var(--astryx-color-text-secondary);
+  font-family: var(--agora-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.composer-context-label {
+  line-height: 1.2;
 }
 
 .composer-chip-close {
@@ -379,7 +414,7 @@ function handleKeydown(e: KeyboardEvent) {
   color: var(--astryx-color-text-secondary);
   cursor: pointer;
   padding: 0 2px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
 }
 

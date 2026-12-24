@@ -33,7 +33,7 @@ const filteredBots = computed(() => {
           <div class="discover-search-wrap">
             <Search
               class="discover-search-icon"
-              :size="16"
+              :size="18"
               color="currentColor"
               variant="soft"
               trigger="none"
@@ -140,8 +140,6 @@ const filteredBots = computed(() => {
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  width: 15px;
-  height: 15px;
   color: var(--astryx-color-text-secondary);
   pointer-events: none;
 }

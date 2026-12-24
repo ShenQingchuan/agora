@@ -72,7 +72,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           :class="{ 'is-selected': active }"
           @click="emit('discuss', post)"
         >
-          <MessageCircle :size="16" color="currentColor" variant="soft" trigger="parent" />
+          <MessageCircle :size="18" color="currentColor" variant="soft" trigger="parent" />
           <span>{{ active ? '正在讨论' : '讨论' }}</span>
         </button>
 
@@ -84,12 +84,12 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
         >
           <BookmarkCheck
             v-if="post.bookmarked"
-            :size="16"
+            :size="18"
             color="currentColor"
             variant="soft"
             trigger="parent"
           />
-          <Bookmark v-else :size="16" color="currentColor" variant="soft" trigger="parent" />
+          <Bookmark v-else :size="18" color="currentColor" variant="soft" trigger="parent" />
           <span>{{ post.bookmarked ? '已收藏' : '收藏' }}</span>
           <span v-if="post.bookmarkCount > 0" class="post-action-count">
             {{ post.bookmarkCount }}
@@ -103,7 +103,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           rel="noopener noreferrer"
           class="post-action-btn"
         >
-          <ExternalLink :size="15" color="currentColor" variant="soft" trigger="parent" />
+          <ExternalLink :size="18" color="currentColor" variant="soft" trigger="parent" />
           <span>源内容</span>
         </a>
       </footer>

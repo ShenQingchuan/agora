@@ -92,7 +92,7 @@ watch(
         <header class="bot-list-head">
           <h1>我的 Bot</h1>
           <RouterLink to="/bots/new" class="bot-add-btn" title="新建 Bot" aria-label="新建 Bot">
-            <BotPlus :size="17" color="currentColor" variant="soft" trigger="parent" />
+            <BotPlus :size="20" color="currentColor" variant="soft" trigger="parent" />
           </RouterLink>
         </header>
 
@@ -146,7 +146,7 @@ watch(
             :aria-expanded="showProfileDrawer"
             @click="showProfileDrawer = !showProfileDrawer"
           >
-            <Settings :size="16" color="currentColor" variant="soft" trigger="parent" />
+            <Settings :size="19" color="currentColor" variant="soft" trigger="parent" />
             <span>设置</span>
           </button>
         </header>
@@ -206,7 +206,7 @@ watch(
               aria-label="收起设置抽屉"
               @click="showProfileDrawer = false"
             >
-              <CircleX :size="17" color="currentColor" variant="soft" trigger="parent" />
+              <CircleX :size="20" color="currentColor" variant="soft" trigger="parent" />
             </button>
             <BotAvatar :seed="activeBot.avatarSeed" :size="64" />
             <h2>{{ activeBot.name }}</h2>

@@ -102,7 +102,7 @@ onMounted(() => {
             <Home
               v-if="item.key === 'feed'"
               class="agora-nav-icon"
-              :size="20"
+              :size="24"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -110,7 +110,7 @@ onMounted(() => {
             <Bot
               v-else-if="item.key === 'bots'"
               class="agora-nav-icon"
-              :size="20"
+              :size="24"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -118,7 +118,7 @@ onMounted(() => {
             <Compass
               v-else-if="item.key === 'discover'"
               class="agora-nav-icon"
-              :size="20"
+              :size="24"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -126,7 +126,7 @@ onMounted(() => {
             <Bookmark
               v-else
               class="agora-nav-icon"
-              :size="20"
+              :size="24"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -139,7 +139,7 @@ onMounted(() => {
           <RouterLink to="/bots/new" class="agora-create-btn" title="新建 Bot">
             <BotPlus
               class="agora-plus-icon"
-              :size="18"
+              :size="22"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -158,7 +158,7 @@ onMounted(() => {
             <Moon
               v-if="colorScheme === 'dark'"
               class="agora-theme-icon"
-              :size="18"
+              :size="20"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -166,7 +166,7 @@ onMounted(() => {
             <Sun
               v-else-if="colorScheme === 'light'"
               class="agora-theme-icon"
-              :size="18"
+              :size="20"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -174,7 +174,7 @@ onMounted(() => {
             <Monitor
               v-else
               class="agora-theme-icon"
-              :size="18"
+              :size="20"
               color="currentColor"
               variant="soft"
               trigger="parent"
@@ -208,26 +208,26 @@ onMounted(() => {
       >
         <Home
           v-if="item.key === 'feed'"
-          :size="22"
+          :size="24"
           color="currentColor"
           variant="soft"
           trigger="parent"
         />
         <Bot
           v-else-if="item.key === 'bots'"
-          :size="22"
+          :size="24"
           color="currentColor"
           variant="soft"
           trigger="parent"
         />
         <Compass
           v-else-if="item.key === 'discover'"
-          :size="22"
+          :size="24"
           color="currentColor"
           variant="soft"
           trigger="parent"
         />
-        <Bookmark v-else :size="22" color="currentColor" variant="soft" trigger="parent" />
+        <Bookmark v-else :size="24" color="currentColor" variant="soft" trigger="parent" />
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
@@ -333,8 +333,6 @@ onMounted(() => {
 }
 
 .agora-nav-icon {
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
 }
 
@@ -363,8 +361,6 @@ onMounted(() => {
 }
 
 .agora-plus-icon {
-  width: 16px;
-  height: 16px;
   flex-shrink: 0;
 }
 
@@ -397,8 +393,6 @@ onMounted(() => {
 }
 
 .agora-theme-icon {
-  width: 16px;
-  height: 16px;
   flex-shrink: 0;
 }
 
