@@ -3,6 +3,7 @@ import type { FeedPostDTO } from '../../core/db/types'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
 import { Search } from 'kubai-icons-vue'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
 import DiscussionDrawer from '../components/DiscussionDrawer.vue'
@@ -19,6 +20,7 @@ import { CHANNELS } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const activeChannel = ref<string>('all')
 const searchText = ref<string>('')
@@ -99,9 +101,9 @@ function applyTopicSearch(tag: string) {
 <template>
   <AppShell :compact="Boolean(selectedPost)">
     <div class="feed-layout" :class="{ 'has-drawer': Boolean(selectedPost) }">
-      <section class="feed-column" aria-label="信息流">
+      <section class="feed-column" :aria-label="t('feed.sectionLabel')">
         <header class="feed-sticky-header">
-          <div class="feed-tabs" role="tablist" aria-label="信息流频道">
+          <div class="feed-tabs" role="tablist" :aria-label="t('feed.tabsLabel')">
             <button
               v-for="ch in CHANNELS"
               :key="ch.id"
@@ -112,22 +114,26 @@ function applyTopicSearch(tag: string) {
               :aria-selected="activeChannel === ch.id"
               @click="activeChannel = ch.id"
             >
-              <span>{{ ch.label }}</span>
+              <span>{{ t(ch.labelKey) }}</span>
               <span v-if="activeChannel === ch.id" class="feed-tab-indicator" />
             </button>
           </div>
         </header>
 
         <div v-if="status === 'pending' && posts.length === 0" class="feed-empty">
-          <p>正在加载信息流…</p>
+          <p>{{ t('feed.loading') }}</p>
         </div>
 
         <div v-else-if="posts.length === 0" class="feed-empty">
-          <h3>暂时没有匹配的动态</h3>
-          <p>试试切换频道或清空筛选，也可以创建一个专注你关心话题的 Bot。</p>
+          <h3>{{ t('feed.emptyTitle') }}</h3>
+          <p>{{ t('feed.emptyDesc') }}</p>
           <div class="feed-empty-actions">
-            <RouterLink to="/discover" class="empty-btn is-secondary">发现 Bot</RouterLink>
-            <RouterLink to="/bots/new" class="empty-btn is-primary">新建 Bot</RouterLink>
+            <RouterLink to="/discover" class="empty-btn is-secondary">
+              {{ t('feed.emptyDiscover') }}
+            </RouterLink>
+            <RouterLink to="/bots/new" class="empty-btn is-primary">
+              {{ t('feed.emptyCreate') }}
+            </RouterLink>
           </div>
         </div>
 
@@ -168,22 +174,22 @@ function applyTopicSearch(tag: string) {
         @send="handleDiscussionSend"
       />
 
-      <aside v-else class="feed-right-rail" aria-label="搜索与活跃 Bot">
+      <aside v-else class="feed-right-rail" :aria-label="t('feed.railLabel')">
         <div class="rail-sticky">
           <label class="rail-search">
             <Search :size="18" color="currentColor" variant="soft" trigger="none" />
             <input
               v-model="searchText"
               type="search"
-              placeholder="搜索信息流、Bot 或话题"
-              aria-label="搜索信息流"
+              :placeholder="t('feed.searchPlaceholder')"
+              :aria-label="t('feed.searchLabel')"
             />
           </label>
 
           <section class="rail-block">
             <div class="rail-block-head">
-              <h2>我的活跃 Bot</h2>
-              <RouterLink to="/bots" class="rail-link">全部</RouterLink>
+              <h2>{{ t('feed.activeBotsTitle') }}</h2>
+              <RouterLink to="/bots" class="rail-link">{{ t('feed.viewAll') }}</RouterLink>
             </div>
             <div class="rail-bot-list">
               <RouterLink
@@ -196,13 +202,15 @@ function applyTopicSearch(tag: string) {
                 <div class="rail-bot-meta">
                   <div class="rail-bot-name">{{ bot.name }}</div>
                   <div class="rail-bot-sub">
-                    今日 {{ bot.todayPostCount }} 帖 · @{{ bot.handle }}
+                    {{ t('feed.todayPosts', { count: bot.todayPostCount }) }}{{ bot.handle }}
                   </div>
                 </div>
                 <span
                   class="rail-status-dot"
                   :class="bot.activeScheduleCount > 0 ? 'is-live' : 'is-paused'"
-                  :title="bot.activeScheduleCount > 0 ? '定时活跃' : '已暂停'"
+                  :title="
+                    bot.activeScheduleCount > 0 ? t('feed.statusLive') : t('feed.statusPaused')
+                  "
                 />
               </RouterLink>
             </div>
@@ -210,14 +218,14 @@ function applyTopicSearch(tag: string) {
 
           <section class="rail-block">
             <div class="rail-block-head">
-              <h2>今日高频主题</h2>
+              <h2>{{ t('feed.topicsTitle') }}</h2>
               <button
                 v-if="searchText"
                 type="button"
                 class="rail-clear-btn"
                 @click="searchText = ''"
               >
-                清除
+                {{ t('feed.clearSearch') }}
               </button>
             </div>
             <div class="rail-topic-list">

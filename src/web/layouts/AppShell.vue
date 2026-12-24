@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Bookmark, Bot, BotPlus, Compass, Home, Monitor, Moon, Sun } from 'kubai-icons-vue'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
 import { authClient, useAuthSession } from '../composables/useAuth'
+import { useLocale } from '../i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -21,6 +23,8 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const session = useAuthSession()
+const { t } = useI18n()
+const { toggleLocale } = useLocale()
 const colorScheme = ref<'system' | 'light' | 'dark'>('system')
 
 const userName = computed(() => session.value.data?.user?.name || 'Agora')
@@ -32,14 +36,17 @@ async function handleSignOut() {
   router.replace('/login')
 }
 
-const navItems = [
-  { key: 'feed', label: '信息流', to: '/' },
-  { key: 'bots', label: '我的 Bot', to: '/bots' },
-  { key: 'discover', label: '发现 Bot', to: '/discover' },
-  { key: 'bookmarks', label: '收藏夹', to: '/bookmarks' },
-] as const
+const navItems = computed(
+  () =>
+    [
+      { key: 'feed', label: t('nav.feed'), to: '/' },
+      { key: 'bots', label: t('nav.bots'), to: '/bots' },
+      { key: 'discover', label: t('nav.discover'), to: '/discover' },
+      { key: 'bookmarks', label: t('nav.bookmarks'), to: '/bookmarks' },
+    ] as const,
+)
 
-function isActive(key: (typeof navItems)[number]['key']): boolean {
+function isActive(key: 'feed' | 'bots' | 'discover' | 'bookmarks'): boolean {
   if (key === 'feed') return route.path === '/'
   if (key === 'bots') return route.path.startsWith('/bots')
   if (key === 'discover') return route.path.startsWith('/discover')
@@ -75,9 +82,9 @@ function cycleColorScheme() {
 }
 
 const schemeLabel = computed(() => {
-  if (colorScheme.value === 'light') return '浅色'
-  if (colorScheme.value === 'dark') return '深色'
-  return '跟随系统'
+  if (colorScheme.value === 'light') return t('nav.themeLight')
+  if (colorScheme.value === 'dark') return t('nav.themeDark')
+  return t('nav.themeSystem')
 })
 
 onMounted(() => {
@@ -94,7 +101,7 @@ onMounted(() => {
 
 <template>
   <div class="agora-shell" :data-nav-mode="navMode" :data-flush="flushMain ? 'true' : 'false'">
-    <aside class="agora-sidenav" aria-label="主导航">
+    <aside class="agora-sidenav" :aria-label="t('nav.mainLabel')">
       <div class="agora-sidenav-inner">
         <RouterLink to="/" class="agora-brand-link" title="Agora">
           <AgoraLogo :size="28" />
@@ -152,7 +159,7 @@ onMounted(() => {
         </nav>
 
         <div class="agora-nav-actions">
-          <RouterLink to="/bots/new" class="agora-create-btn" title="新建 Bot">
+          <RouterLink to="/bots/new" class="agora-create-btn" :title="t('nav.createBot')">
             <BotPlus
               class="agora-plus-icon"
               :size="22"
@@ -161,52 +168,69 @@ onMounted(() => {
               :active="false"
               trigger="parent"
             />
-            <span class="agora-create-label">新建 Bot</span>
+            <span class="agora-create-label">{{ t('nav.createBot') }}</span>
           </RouterLink>
         </div>
 
         <div class="agora-sidenav-footer">
+          <div class="agora-footer-controls">
+            <button
+              type="button"
+              class="agora-theme-btn"
+              :title="t('nav.themeTitle', { scheme: schemeLabel })"
+              @click="cycleColorScheme"
+            >
+              <Moon
+                v-if="colorScheme === 'dark'"
+                class="agora-theme-icon"
+                :size="20"
+                color="var(--agora-icon-ink)"
+                variant="soft"
+                :active="false"
+                trigger="parent"
+              />
+              <Sun
+                v-else-if="colorScheme === 'light'"
+                class="agora-theme-icon"
+                :size="20"
+                color="var(--agora-icon-ink)"
+                variant="soft"
+                :active="false"
+                trigger="parent"
+              />
+              <Monitor
+                v-else
+                class="agora-theme-icon"
+                :size="20"
+                color="var(--agora-icon-ink)"
+                variant="soft"
+                :active="false"
+                trigger="parent"
+              />
+              <span class="agora-theme-label">{{ schemeLabel }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="agora-lang-btn"
+              :title="t('nav.languageToggleTitle')"
+              :aria-label="t('nav.languageToggleTitle')"
+              @click="toggleLocale"
+            >
+              {{ t('nav.languageToggle') }}
+            </button>
+          </div>
+
           <button
             type="button"
-            class="agora-theme-btn"
-            :title="`外观：${schemeLabel}`"
-            @click="cycleColorScheme"
+            class="agora-user-chip"
+            :title="t('nav.signOutTitle')"
+            @click="handleSignOut"
           >
-            <Moon
-              v-if="colorScheme === 'dark'"
-              class="agora-theme-icon"
-              :size="20"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
-            <Sun
-              v-else-if="colorScheme === 'light'"
-              class="agora-theme-icon"
-              :size="20"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
-            <Monitor
-              v-else
-              class="agora-theme-icon"
-              :size="20"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
-            <span class="agora-theme-label">{{ schemeLabel }}</span>
-          </button>
-
-          <button type="button" class="agora-user-chip" title="点击退出登录" @click="handleSignOut">
             <span class="agora-user-avatar" aria-hidden="true">{{ userInitial }}</span>
             <div class="agora-user-meta">
               <span class="agora-user-name">{{ userName }}</span>
-              <span class="agora-user-handle">{{ userEmail || '退出登录' }}</span>
+              <span class="agora-user-handle">{{ userEmail || t('nav.signOut') }}</span>
             </div>
           </button>
         </div>
@@ -217,7 +241,7 @@ onMounted(() => {
       <slot />
     </main>
 
-    <nav class="agora-mobile-nav" aria-label="底部导航">
+    <nav class="agora-mobile-nav" :aria-label="t('nav.mobileLabel')">
       <RouterLink
         v-for="item in navItems"
         :key="item.key"
@@ -410,6 +434,13 @@ onMounted(() => {
   gap: 8px;
 }
 
+.agora-footer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
 .agora-theme-btn {
   display: inline-flex;
   align-items: center;
@@ -424,6 +455,8 @@ onMounted(() => {
   font-size: 13px;
   cursor: pointer;
   transition: background 125ms ease;
+  flex: 1;
+  min-width: 0;
 }
 
 .agora-theme-btn:hover {
@@ -433,6 +466,29 @@ onMounted(() => {
 
 .agora-theme-icon {
   flex-shrink: 0;
+}
+
+.agora-lang-btn {
+  height: 30px;
+  min-width: 38px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--astryx-radius-element);
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font-family: var(--agora-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 125ms ease,
+    color 125ms ease;
+}
+
+.agora-lang-btn:hover {
+  background: var(--agora-overlay-hover);
+  color: var(--astryx-color-text-primary);
 }
 
 .agora-user-chip {
@@ -493,8 +549,14 @@ onMounted(() => {
   display: none;
 }
 
+.agora-shell[data-nav-mode='rail'] .agora-footer-controls {
+  flex-direction: column;
+  gap: 4px;
+}
+
 .agora-shell[data-nav-mode='rail'] .agora-nav-item,
 .agora-shell[data-nav-mode='rail'] .agora-theme-btn,
+.agora-shell[data-nav-mode='rail'] .agora-lang-btn,
 .agora-shell[data-nav-mode='rail'] .agora-user-chip {
   justify-content: center;
   padding: 0;
@@ -542,8 +604,14 @@ onMounted(() => {
     display: none;
   }
 
+  .agora-footer-controls {
+    flex-direction: column;
+    gap: 4px;
+  }
+
   .agora-nav-item,
   .agora-theme-btn,
+  .agora-lang-btn,
   .agora-user-chip {
     justify-content: center;
     padding: 0;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import DiscussionDrawer from '../components/DiscussionDrawer.vue'
 import FeedPostItem from '../components/FeedPostItem.vue'
@@ -8,6 +9,7 @@ import type { ComposerSubmitPayload } from '../composables/rich-composer'
 import { useAgoraActions, useBookmarksQuery, useBotsQuery } from '../composables/useAgoraData'
 import AppShell from '../layouts/AppShell.vue'
 
+const { t } = useI18n()
 const { bookmarks } = useBookmarksQuery()
 const { bots: myBots } = useBotsQuery('mine')
 const { toggleBookmark, getBotChat, sendBotMessage } = useAgoraActions()
@@ -52,15 +54,17 @@ function handleSend(payload: ComposerSubmitPayload) {
       <section class="bookmarks-column">
         <header class="bookmarks-head">
           <div class="bookmarks-head-copy">
-            <h1>收藏夹</h1>
-            <p>你随手沉淀的高价值动态与信源，随时可以继续点开追问。</p>
+            <h1>{{ t('bookmarks.title') }}</h1>
+            <p>{{ t('bookmarks.subtitle') }}</p>
           </div>
-          <span class="bookmarks-count">{{ bookmarks.length }} 条内容</span>
+          <span class="bookmarks-count">{{
+            t('bookmarks.count', { count: bookmarks.length })
+          }}</span>
         </header>
 
         <div v-if="bookmarks.length === 0" class="bookmarks-empty">
-          <p>还没有收藏任何动态，在信息流中点击「收藏」即可沉淀到这里。</p>
-          <RouterLink to="/" class="go-feed-btn">去信息流看看</RouterLink>
+          <p>{{ t('bookmarks.empty') }}</p>
+          <RouterLink to="/" class="go-feed-btn">{{ t('bookmarks.goToFeed') }}</RouterLink>
         </div>
 
         <div v-else class="bookmarks-stream">

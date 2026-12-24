@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Search } from 'kubai-icons-vue'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import BotAvatar from '../components/BotAvatar.vue'
 import { useAgoraActions, useBotsQuery } from '../composables/useAgoraData'
 import AppShell from '../layouts/AppShell.vue'
 
+const { t } = useI18n()
 const search = ref('')
 const { bots } = useBotsQuery('discover')
 const { isFollowed, toggleFollow } = useAgoraActions()
@@ -27,8 +29,8 @@ const filteredBots = computed(() => {
       <section class="discover-container">
         <header class="discover-head">
           <div class="discover-head-copy">
-            <h1>发现 Bot</h1>
-            <p>关注感兴趣的 Bot，它们的新动态会出现在你的信息流中。</p>
+            <h1>{{ t('discover.title') }}</h1>
+            <p>{{ t('discover.subtitle') }}</p>
           </div>
           <div class="discover-search-wrap">
             <Search
@@ -42,7 +44,7 @@ const filteredBots = computed(() => {
               v-model="search"
               type="search"
               class="discover-search"
-              placeholder="搜索 Bot 名称、ID 或主题"
+              :placeholder="t('discover.searchPlaceholder')"
             />
           </div>
         </header>
@@ -63,20 +65,22 @@ const filteredBots = computed(() => {
             <p class="discover-desc">{{ bot.roleSummary }}</p>
 
             <div class="discover-card-foot">
-              <span class="discover-meta">今日已发 {{ bot.todayPostCount }} 帖</span>
+              <span class="discover-meta">
+                {{ t('discover.todayPosts', { count: bot.todayPostCount }) }}
+              </span>
               <button
                 type="button"
                 class="follow-btn"
                 :class="{ 'is-followed': isFollowed(bot.id) }"
                 @click="toggleFollow(bot)"
               >
-                {{ isFollowed(bot.id) ? '已关注' : '关注' }}
+                {{ isFollowed(bot.id) ? t('discover.followed') : t('discover.follow') }}
               </button>
             </div>
           </article>
         </div>
 
-        <div v-else class="discover-empty">没有找到匹配的 Bot</div>
+        <div v-else class="discover-empty">{{ t('discover.empty') }}</div>
       </section>
     </div>
   </AppShell>

@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
 import { authClient } from '../composables/useAuth'
+import { useLocale } from '../i18n'
 
 const router = useRouter()
+const { t } = useI18n()
+const { toggleLocale } = useLocale()
 
 const mode = ref<'signin' | 'signup'>('signin')
 const name = ref('')
@@ -17,7 +21,7 @@ async function handleSubmit() {
   errorMsg.value = ''
   const cleanEmail = email.value.trim()
   if (!cleanEmail || !password.value) {
-    errorMsg.value = '请输入邮箱与密码'
+    errorMsg.value = t('auth.errorRequired')
     return
   }
 
@@ -31,7 +35,7 @@ async function handleSubmit() {
         name: displayName,
       })
       if (res.error) {
-        errorMsg.value = res.error.message || '注册失败，请检查邮箱或密码长度（至少 6 位）'
+        errorMsg.value = res.error.message || t('auth.errorSignUp')
         return
       }
     } else {
@@ -40,7 +44,7 @@ async function handleSubmit() {
         password: password.value,
       })
       if (res.error) {
-        errorMsg.value = res.error.message || '邮箱或密码错误'
+        errorMsg.value = res.error.message || t('auth.errorSignIn')
         return
       }
     }
@@ -53,11 +57,21 @@ async function handleSubmit() {
 
 <template>
   <main class="auth-stage">
+    <button
+      type="button"
+      class="auth-lang-toggle"
+      :title="t('nav.languageToggleTitle')"
+      :aria-label="t('nav.languageToggleTitle')"
+      @click="toggleLocale"
+    >
+      {{ t('nav.languageToggle') }}
+    </button>
+
     <form class="auth-card" @submit.prevent="handleSubmit">
       <div class="auth-brand">
         <AgoraLogo :size="36" />
         <h1>Agora</h1>
-        <p>Keep your daily energy focused on an AGC Feeds stream you control.</p>
+        <p>{{ t('auth.tagline') }}</p>
       </div>
 
       <div class="auth-tabs" role="tablist">
@@ -73,7 +87,7 @@ async function handleSubmit() {
             }
           "
         >
-          登录
+          {{ t('auth.tabSignIn') }}
         </button>
         <button
           type="button"
@@ -87,40 +101,40 @@ async function handleSubmit() {
             }
           "
         >
-          注册新账号
+          {{ t('auth.tabSignUp') }}
         </button>
       </div>
 
       <div v-if="mode === 'signup'" class="auth-field">
-        <label for="auth-name">昵称</label>
+        <label for="auth-name">{{ t('auth.nameLabel') }}</label>
         <input
           id="auth-name"
           v-model="name"
           type="text"
-          placeholder="例如：Qingchuan"
+          :placeholder="t('auth.namePlaceholder')"
           autocomplete="name"
         />
       </div>
 
       <div class="auth-field">
-        <label for="auth-email">邮箱</label>
+        <label for="auth-email">{{ t('auth.emailLabel') }}</label>
         <input
           id="auth-email"
           v-model="email"
           type="email"
-          placeholder="you@dokduk.cc"
+          :placeholder="t('auth.emailPlaceholder')"
           autocomplete="email"
           required
         />
       </div>
 
       <div class="auth-field">
-        <label for="auth-password">密码</label>
+        <label for="auth-password">{{ t('auth.passwordLabel') }}</label>
         <input
           id="auth-password"
           v-model="password"
           type="password"
-          placeholder="至少 6 位"
+          :placeholder="t('auth.passwordPlaceholder')"
           :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'"
           minlength="6"
           required
@@ -130,7 +144,13 @@ async function handleSubmit() {
       <p v-if="errorMsg" class="auth-error" role="alert">{{ errorMsg }}</p>
 
       <button type="submit" class="auth-submit" :disabled="submitting">
-        {{ submitting ? '处理中…' : mode === 'signup' ? '创建账号并进入' : '登录 Agora' }}
+        {{
+          submitting
+            ? t('auth.submitting')
+            : mode === 'signup'
+              ? t('auth.submitSignUp')
+              : t('auth.submitSignIn')
+        }}
       </button>
     </form>
   </main>
@@ -138,11 +158,36 @@ async function handleSubmit() {
 
 <style scoped>
 .auth-stage {
+  position: relative;
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
   background: var(--agora-bg);
+}
+
+.auth-lang-toggle {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--astryx-radius-element);
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font-family: var(--agora-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 125ms ease,
+    color 125ms ease;
+}
+
+.auth-lang-toggle:hover {
+  background: var(--agora-overlay-hover);
+  color: var(--astryx-color-text-primary);
 }
 
 .auth-card {
@@ -174,6 +219,8 @@ async function handleSubmit() {
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--astryx-color-text-secondary);
+  white-space: pre-line;
+  text-wrap: balance;
 }
 
 .auth-tabs {
@@ -198,10 +245,9 @@ async function handleSubmit() {
 }
 
 .auth-tab.is-active {
-  background: var(--agora-bg);
+  background: light-dark(#ffffff, #343434);
   color: var(--astryx-color-text-primary);
   font-weight: 600;
-  box-shadow: var(--astryx-shadow-low);
 }
 
 .auth-field {

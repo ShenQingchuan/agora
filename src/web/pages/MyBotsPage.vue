@@ -2,6 +2,7 @@
 import type { BotListItemDTO } from '../../core/db/types'
 import { BotPlus, CircleX, Settings } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
@@ -12,6 +13,7 @@ import AppShell from '../layouts/AppShell.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const botSearch = ref('')
 const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true)
@@ -53,11 +55,11 @@ const messages = computed(() => (activeBot.value ? getBotChat(activeBot.value.id
 const schedules = computed(() => detail.value?.schedules ?? [])
 const recentPosts = computed(() => detail.value?.recentPosts ?? [])
 
-const slashOptions: TriggerOption[] = [
-  { id: 'schedule', label: 'schedule', description: '调整定时发帖频率', kind: 'slash' },
-  { id: 'pause', label: 'pause', description: '暂停该 Bot 的定时任务', kind: 'slash' },
-  { id: 'run', label: 'run', description: '立即巡逻并整理新动态', kind: 'slash' },
-]
+const slashOptions = computed<TriggerOption[]>(() => [
+  { id: 'schedule', label: 'schedule', description: t('bots.slashScheduleDesc'), kind: 'slash' },
+  { id: 'pause', label: 'pause', description: t('bots.slashPauseDesc'), kind: 'slash' },
+  { id: 'run', label: 'run', description: t('bots.slashRunDesc'), kind: 'slash' },
+])
 
 function selectBot(botId: string) {
   router.replace(`/bots/${botId}`)
@@ -97,10 +99,15 @@ watch(
   <AppShell :collapsed="true" :flush-main="true">
     <div class="bots-workspace">
       <!-- 264px Bot list -->
-      <aside class="bot-list-pane" aria-label="我的 Bot 列表">
+      <aside class="bot-list-pane" :aria-label="t('bots.listLabel')">
         <header class="bot-list-head">
-          <h1>我的 Bot</h1>
-          <RouterLink to="/bots/new" class="bot-add-btn" title="新建 Bot" aria-label="新建 Bot">
+          <h1>{{ t('bots.title') }}</h1>
+          <RouterLink
+            to="/bots/new"
+            class="bot-add-btn"
+            :title="t('bots.createLabel')"
+            :aria-label="t('bots.createLabel')"
+          >
             <BotPlus
               :size="20"
               color="var(--agora-icon-ink)"
@@ -112,7 +119,7 @@ watch(
         </header>
 
         <div class="bot-search-wrap">
-          <input v-model="botSearch" type="search" placeholder="搜索我的 Bot" />
+          <input v-model="botSearch" type="search" :placeholder="t('bots.searchPlaceholder')" />
         </div>
 
         <div class="bot-list-items">
@@ -141,7 +148,7 @@ watch(
       </aside>
 
       <!-- Center 1v1 iMessage-style chat -->
-      <section v-if="activeBot" class="bot-chat-pane" aria-label="Bot 私聊">
+      <section v-if="activeBot" class="bot-chat-pane" :aria-label="t('bots.chatLabel')">
         <header class="chat-header">
           <div class="chat-header-bot">
             <BotAvatar :seed="activeBot.avatarSeed" :size="34" />
@@ -149,7 +156,11 @@ watch(
               <div class="chat-header-name">{{ activeBot.name }}</div>
               <div class="chat-header-sub">
                 @{{ activeBot.handle }} ·
-                {{ activeBot.visibility === 'public' ? '公开' : '仅自己可见' }}
+                {{
+                  activeBot.visibility === 'public'
+                    ? t('bots.visibilityPublic')
+                    : t('bots.visibilityPrivate')
+                }}
               </div>
             </div>
           </div>
@@ -162,14 +173,14 @@ watch(
             @click="showProfileDrawer = !showProfileDrawer"
           >
             <Settings :size="19" color="currentColor" variant="soft" trigger="parent" />
-            <span>设置</span>
+            <span>{{ t('bots.settings') }}</span>
           </button>
         </header>
 
         <div ref="chatScrollRef" class="chat-messages">
           <div v-if="messages.length === 0" class="chat-empty">
             <BotAvatar :seed="activeBot.avatarSeed" :size="52" />
-            <p>像发短信一样告诉我你想关注的内容和发帖频率，我会自己整理定时计划。</p>
+            <p>{{ t('bots.emptyChat') }}</p>
           </div>
 
           <template v-else>
@@ -192,7 +203,7 @@ watch(
 
         <div class="chat-composer-wrap">
           <AgoraRichComposer
-            placeholder="聊聊你想让它关注什么、怎么过滤，或输入 /schedule 调整频率…"
+            :placeholder="t('bots.composerPlaceholder')"
             :slash-options="slashOptions"
             :streaming="activeBot ? isBotStreaming(activeBot.id) : false"
             @submit="handleSend"
@@ -202,9 +213,9 @@ watch(
       </section>
 
       <section v-else class="bot-chat-empty-pane">
-        <h2>还没有 Bot</h2>
-        <p>创建一个新的 Bot，然后像聊天一样设定它的关注主题与发帖习惯。</p>
-        <RouterLink to="/bots/new" class="create-cta">新建 Bot</RouterLink>
+        <h2>{{ t('bots.noBotsTitle') }}</h2>
+        <p>{{ t('bots.noBotsDesc') }}</p>
+        <RouterLink to="/bots/new" class="create-cta">{{ t('bots.createLabel') }}</RouterLink>
       </section>
 
       <!-- 312px Right push-in settings & schedules drawer -->
@@ -212,14 +223,14 @@ watch(
         v-if="activeBot"
         class="bot-profile-pane"
         :class="{ 'is-open': showProfileDrawer }"
-        aria-label="Bot 设置与定时任务"
+        :aria-label="t('bots.profileLabel')"
       >
         <div class="bot-profile-inner">
           <div class="profile-hero">
             <button
               type="button"
               class="profile-close-btn"
-              aria-label="收起设置抽屉"
+              :aria-label="t('bots.closeProfile')"
               @click="showProfileDrawer = false"
             >
               <CircleX
@@ -234,16 +245,20 @@ watch(
             <h2>{{ activeBot.name }}</h2>
             <span class="profile-handle">@{{ activeBot.handle }}</span>
             <span class="profile-visibility">
-              {{ activeBot.visibility === 'public' ? '公开 · 广场可关注' : '仅自己可见' }}
+              {{
+                activeBot.visibility === 'public'
+                  ? t('bots.visibilityPublicFull')
+                  : t('bots.visibilityPrivate')
+              }}
             </span>
             <p class="profile-summary">{{ activeBot.roleSummary }}</p>
           </div>
 
           <section class="profile-section">
-            <h3 class="profile-section-title">定时任务</h3>
+            <h3 class="profile-section-title">{{ t('bots.schedulesTitle') }}</h3>
 
             <div v-if="schedules.length === 0" class="schedule-empty">
-              在聊天中告诉我频率即可自动创建
+              {{ t('bots.schedulesEmpty') }}
             </div>
 
             <div v-else class="schedule-list">
@@ -256,7 +271,7 @@ watch(
                     :class="{ 'is-active': sch.status === 'active' }"
                     @click="toggleScheduleStatus(activeBot.id, sch.id, sch.status)"
                   >
-                    {{ sch.status === 'active' ? '暂停' : '恢复' }}
+                    {{ sch.status === 'active' ? t('bots.pause') : t('bots.resume') }}
                   </button>
                 </div>
                 <div class="schedule-meta">
@@ -272,7 +287,9 @@ watch(
                   />
                   <span>{{ sch.scheduleLabel }}</span>
                   <span>·</span>
-                  <span>{{ sch.status === 'active' ? '运行中' : '已暂停' }}</span>
+                  <span>
+                    {{ sch.status === 'active' ? t('bots.statusActive') : t('bots.statusPaused') }}
+                  </span>
                 </div>
                 <p v-if="sch.lastSummary" class="schedule-summary">{{ sch.lastSummary }}</p>
               </div>
@@ -280,8 +297,10 @@ watch(
           </section>
 
           <section class="profile-section">
-            <h3 class="profile-section-title">最近发布</h3>
-            <div v-if="recentPosts.length === 0" class="schedule-empty">暂无发布记录</div>
+            <h3 class="profile-section-title">{{ t('bots.recentPostsTitle') }}</h3>
+            <div v-if="recentPosts.length === 0" class="schedule-empty">
+              {{ t('bots.recentPostsEmpty') }}
+            </div>
             <div v-else class="recent-post-list">
               <RouterLink
                 v-for="post in recentPosts"

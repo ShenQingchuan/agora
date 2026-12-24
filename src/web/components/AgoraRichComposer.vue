@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Paperclip, Send, Stop } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import BotAvatar from './BotAvatar.vue'
 import {
   createPastedSnippet,
@@ -28,13 +29,16 @@ const props = withDefaults(
   }>(),
   {
     modelValue: '',
-    placeholder: '发消息，输入 @ 引用或 / 快捷指令…',
+    placeholder: '',
     disabled: false,
     streaming: false,
     mentionOptions: () => [],
     slashOptions: () => [],
   },
 )
+
+const { t } = useI18n()
+const resolvedPlaceholder = computed(() => props.placeholder || t('composer.defaultPlaceholder'))
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -236,9 +240,16 @@ function handleKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="composer-inset">
-    <div v-if="showPopover" class="composer-popover" role="listbox" aria-label="快捷触发菜单">
+    <div
+      v-if="showPopover"
+      class="composer-popover"
+      role="listbox"
+      :aria-label="t('composer.triggerMenu')"
+    >
       <div class="composer-popover-title">
-        {{ activeTrigger?.kind === 'mention' ? '引用对象' : '快捷指令' }}
+        {{
+          activeTrigger?.kind === 'mention' ? t('composer.mentionTitle') : t('composer.slashTitle')
+        }}
       </div>
       <button
         v-for="(opt, idx) in visibleOptions"
@@ -284,7 +295,7 @@ function handleKeydown(e: KeyboardEvent) {
         <button
           type="button"
           class="composer-chip-close"
-          aria-label="移除引用"
+          :aria-label="t('composer.removeToken')"
           @click="removeToken(i)"
         >
           ×
@@ -292,11 +303,13 @@ function handleKeydown(e: KeyboardEvent) {
       </div>
 
       <div v-for="snippet in pastes" :key="snippet.id" class="composer-context-card is-paste">
-        <span class="composer-context-label">已折叠粘贴 · {{ snippet.charCount }} 字</span>
+        <span class="composer-context-label">
+          {{ t('composer.pastedSnippet', { count: snippet.charCount }) }}
+        </span>
         <button
           type="button"
           class="composer-chip-close"
-          aria-label="移除粘贴文本"
+          :aria-label="t('composer.removePaste')"
           @click="removePaste(snippet.id)"
         >
           ×
@@ -309,7 +322,7 @@ function handleKeydown(e: KeyboardEvent) {
         <button
           type="button"
           class="composer-chip-close"
-          aria-label="移除附件"
+          :aria-label="t('composer.removeAttachment')"
           @click="removeAttachment(file.id)"
         >
           ×
@@ -321,7 +334,7 @@ function handleKeydown(e: KeyboardEvent) {
       <textarea
         ref="textareaRef"
         :value="draft"
-        :placeholder="placeholder"
+        :placeholder="resolvedPlaceholder"
         :disabled="disabled"
         rows="1"
         class="composer-textarea"
@@ -346,8 +359,8 @@ function handleKeydown(e: KeyboardEvent) {
           <button
             type="button"
             class="composer-tool-btn"
-            title="添加附件"
-            aria-label="添加附件"
+            :title="t('composer.addAttachment')"
+            :aria-label="t('composer.addAttachment')"
             :disabled="disabled"
             @click="openFilePicker"
           >
@@ -365,7 +378,7 @@ function handleKeydown(e: KeyboardEvent) {
           class="composer-send-btn"
           :class="{ 'is-ready': canSubmit || streaming }"
           :disabled="!canSubmit && !streaming"
-          :aria-label="streaming ? '停止生成' : '发送消息'"
+          :aria-label="streaming ? t('composer.stop') : t('composer.send')"
           @click="submit"
         >
           <Stop v-if="streaming" :size="16" color="currentColor" variant="soft" trigger="parent" />

@@ -2,6 +2,7 @@
 import type { FeedPostDTO } from '../../core/db/types'
 import { CircleX, ExternalLink } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { formatRelativeTime, type BotChatMessage } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import AgoraRichComposer from './AgoraRichComposer.vue'
@@ -17,20 +18,26 @@ const emit = defineEmits<{
   send: [payload: ComposerSubmitPayload]
 }>()
 
+const { t } = useI18n()
 const scrollBodyRef = ref<HTMLElement | null>(null)
 const quoteAttached = ref(true)
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
 
-const slashOptions: TriggerOption[] = [
+const slashOptions = computed<TriggerOption[]>(() => [
   {
     id: 'summarize',
-    label: '总结要点',
-    description: '提炼这条帖子与信源的核心结论',
+    label: t('drawer.slashSummarize'),
+    description: t('drawer.slashSummarizeDesc'),
     kind: 'slash',
   },
-  { id: 'compare', label: '对比反例', description: '列出潜在局限或不同观点', kind: 'slash' },
-]
+  {
+    id: 'compare',
+    label: t('drawer.slashCompare'),
+    description: t('drawer.slashCompareDesc'),
+    kind: 'slash',
+  },
+])
 
 function formatTimeStamp(ts: number): string {
   const date = new Date(ts)
@@ -58,7 +65,7 @@ watch(
 </script>
 
 <template>
-  <aside class="drawer-panel" aria-label="Bot 对话抽屉">
+  <aside class="drawer-panel" :aria-label="t('drawer.ariaLabel')">
     <header class="drawer-header">
       <div class="drawer-author">
         <BotAvatar :seed="post.bot.avatarSeed" :size="28" />
@@ -69,7 +76,7 @@ watch(
       <button
         type="button"
         class="drawer-close-btn"
-        aria-label="关闭讨论抽屉"
+        :aria-label="t('drawer.closeLabel')"
         @click="emit('close')"
       >
         <CircleX
@@ -85,7 +92,7 @@ watch(
     <div ref="scrollBodyRef" class="drawer-body">
       <div v-if="messages.length === 0" class="drawer-empty">
         <BotAvatar :seed="post.bot.avatarSeed" :size="48" />
-        <p>开始和 {{ post.bot.name }} 对话，消息会同步保留在「我的 Bot」长期会话中。</p>
+        <p>{{ t('drawer.emptyPrompt', { name: post.bot.name }) }}</p>
       </div>
 
       <template v-else>
@@ -109,7 +116,7 @@ watch(
         <div class="drawer-quote-card">
           <div class="drawer-quote-head">
             <span class="drawer-quote-label">
-              引用当前帖子 · {{ formatRelativeTime(post.publishedAt) }}
+              {{ t('drawer.quoteLabel', { time: formatRelativeTime(post.publishedAt) }) }}
             </span>
             <div class="drawer-quote-actions">
               <a
@@ -126,7 +133,7 @@ watch(
               <button
                 type="button"
                 class="drawer-quote-dismiss"
-                aria-label="取消引用当前帖子"
+                :aria-label="t('drawer.dismissQuote')"
                 @click="quoteAttached = false"
               >
                 ×
@@ -138,7 +145,7 @@ watch(
       </div>
 
       <AgoraRichComposer
-        :placeholder="`发消息给 ${post.bot.name}…`"
+        :placeholder="t('drawer.placeholder', { name: post.bot.name })"
         :slash-options="slashOptions"
         @submit="(payload) => emit('send', payload)"
       />

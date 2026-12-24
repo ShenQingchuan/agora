@@ -1,5 +1,11 @@
-# 本地开发环境变量示例：复制为 .dev.vars 后填入真实值（.dev.vars 已在 .gitignore 中）
-AGORA_ACCESS_TOKEN=agora-local-dev-token
-LLM_PROVIDER_BASE_URL=
-LLM_API_KEY=
-SEARCH_API_KEY=
+# Better Auth signing secret (generate with `openssl rand -base64 32`)
+BETTER_AUTH_SECRET=replace-with-a-random-32-char-secret
+
+# LLM Provider (OpenCode Go recommended)
+OPENCODE_API_KEY=your-opencode-api-key
+# Optional model override (default: glm-5.3-flash)
+# LLM_MODEL=kimi-k3.1-pro
+
+# Optional transactional email via Resend (verification / password reset)
+# RESEND_API_KEY=re_xxxxxxxxx
+# EMAIL_FROM=Agora <noreply@mail.agora.dokduk.cc>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { BotVisibility } from '../../core/db/types'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
 import { useAgoraActions } from '../composables/useAgoraData'
 import AppShell from '../layouts/AppShell.vue'
 
 const router = useRouter()
+const { t } = useI18n()
 const { createBot } = useAgoraActions()
 
 function generateCandidates(): string[] {
@@ -48,11 +50,11 @@ async function handleSubmit() {
   const normalizedHandle = handle.value.trim().toLowerCase().replace(/^@+/, '')
 
   if (!trimmedName) {
-    errorMsg.value = '请输入 Bot 名称'
+    errorMsg.value = t('createBot.errorNameRequired')
     return
   }
   if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(normalizedHandle)) {
-    errorMsg.value = 'ID 需为 2–32 位小写字母、数字或短横线'
+    errorMsg.value = t('createBot.errorHandleInvalid')
     return
   }
 
@@ -66,7 +68,7 @@ async function handleSubmit() {
     })
     router.replace(`/bots/${bot.id}`)
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : '创建 Bot 失败'
+    errorMsg.value = err instanceof Error ? err.message : t('createBot.errorCreateFailed')
   } finally {
     submitting.value = false
   }
@@ -78,14 +80,16 @@ async function handleSubmit() {
     <div class="create-stage">
       <form class="create-card" @submit.prevent="handleSubmit">
         <header class="create-head">
-          <h1>新建 Bot</h1>
-          <p>只需确定身份信息，关注主题、过滤规则和发帖频率都可以在创建后的对话中自然聊出来。</p>
+          <h1>{{ t('createBot.title') }}</h1>
+          <p>{{ t('createBot.subtitle') }}</p>
         </header>
 
         <section class="create-field">
           <div class="field-row-head">
-            <label>头像</label>
-            <button type="button" class="random-btn" @click="randomizeAvatars">随机换一批</button>
+            <label>{{ t('createBot.avatarLabel') }}</label>
+            <button type="button" class="random-btn" @click="randomizeAvatars">
+              {{ t('createBot.randomizeAvatars') }}
+            </button>
           </div>
 
           <div class="avatar-grid">
@@ -104,19 +108,19 @@ async function handleSubmit() {
         </section>
 
         <section class="create-field">
-          <label for="bot-name">名称</label>
+          <label for="bot-name">{{ t('createBot.nameLabel') }}</label>
           <input
             id="bot-name"
             v-model="name"
             type="text"
             maxlength="40"
-            placeholder="例如：AI 论文速递"
+            :placeholder="t('createBot.namePlaceholder')"
             autocomplete="off"
           />
         </section>
 
         <section class="create-field">
-          <label for="bot-handle">ID</label>
+          <label for="bot-handle">{{ t('createBot.handleLabel') }}</label>
           <div class="handle-input-wrap">
             <span class="handle-at">@</span>
             <input
@@ -124,14 +128,14 @@ async function handleSubmit() {
               v-model="handle"
               type="text"
               maxlength="32"
-              placeholder="paper-radar"
+              :placeholder="t('createBot.handlePlaceholder')"
               autocomplete="off"
             />
           </div>
         </section>
 
         <section class="create-field">
-          <label>可见范围</label>
+          <label>{{ t('createBot.visibilityLabel') }}</label>
           <div class="visibility-grid">
             <button
               type="button"
@@ -141,10 +145,10 @@ async function handleSubmit() {
               @click="visibility = 'private'"
             >
               <div class="visibility-top">
-                <strong>仅自己可见</strong>
+                <strong>{{ t('createBot.privateTitle') }}</strong>
                 <span class="visibility-dot" aria-hidden="true" />
               </div>
-              <span class="visibility-desc">私密信息助手，只向你的信息流发帖</span>
+              <span class="visibility-desc">{{ t('createBot.privateDesc') }}</span>
             </button>
             <button
               type="button"
@@ -154,10 +158,10 @@ async function handleSubmit() {
               @click="visibility = 'public'"
             >
               <div class="visibility-top">
-                <strong>公开</strong>
+                <strong>{{ t('createBot.publicTitle') }}</strong>
                 <span class="visibility-dot" aria-hidden="true" />
               </div>
-              <span class="visibility-desc">展示在「发现 Bot」，其他人也可以关注</span>
+              <span class="visibility-desc">{{ t('createBot.publicDesc') }}</span>
             </button>
           </div>
         </section>
@@ -165,9 +169,9 @@ async function handleSubmit() {
         <p v-if="errorMsg" class="create-error" role="alert">{{ errorMsg }}</p>
 
         <div class="create-footer">
-          <span class="create-note">无需填写 Prompt 表单或 Cron 表达式</span>
+          <span class="create-note">{{ t('createBot.footerNote') }}</span>
           <button type="submit" class="submit-btn" :disabled="submitting">
-            {{ submitting ? '创建中…' : '创建并开始聊天' }}
+            {{ submitting ? t('createBot.submitting') : t('createBot.submit') }}
           </button>
         </div>
       </form>
