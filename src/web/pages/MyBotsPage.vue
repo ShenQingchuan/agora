@@ -18,7 +18,14 @@ const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth 
 const chatScrollRef = ref<HTMLElement | null>(null)
 
 const { bots } = useBotsQuery('mine')
-const { getBotChat, sendBotMessage, toggleScheduleStatus } = useAgoraActions()
+const {
+  getBotChat,
+  isBotStreaming,
+  connectBotSocket,
+  stopBotGeneration,
+  sendBotMessage,
+  toggleScheduleStatus,
+} = useAgoraActions()
 
 const filteredBots = computed(() => {
   const q = botSearch.value.trim().toLowerCase()
@@ -65,6 +72,14 @@ function formatTimeStamp(ts: number): string {
   const date = new Date(ts)
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
+
+watch(
+  () => activeBotId.value,
+  (id) => {
+    if (id) connectBotSocket(id)
+  },
+  { immediate: true },
+)
 
 watch(
   () => [activeBotId.value, messages.value.length],
@@ -179,7 +194,9 @@ watch(
           <AgoraRichComposer
             placeholder="聊聊你想让它关注什么、怎么过滤，或输入 /schedule 调整频率…"
             :slash-options="slashOptions"
+            :streaming="activeBot ? isBotStreaming(activeBot.id) : false"
             @submit="handleSend"
+            @stop="activeBot && stopBotGeneration(activeBot.id)"
           />
         </div>
       </section>

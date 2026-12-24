@@ -56,8 +56,44 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
     })
   })
 
+  app.get('/api/auth/status', (c) => {
+    const expected = deps.getAccessToken()
+    const authenticated = verifyAccessToken(
+      expected,
+      c.req.header('authorization'),
+      c.req.header('cookie'),
+    )
+    return c.json({
+      authenticated,
+      tokenConfigured: Boolean(expected),
+    })
+  })
+
+  app.post('/api/auth/login', async (c) => {
+    const body = await c.req.json<{ token?: string }>().catch(() => ({ token: undefined }))
+    const expected = deps.getAccessToken()
+    if (
+      !expected ||
+      !body.token ||
+      !verifyAccessToken(expected, `Bearer ${body.token}`, undefined)
+    ) {
+      return c.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid access token.' } }, 401)
+    }
+    c.header(
+      'Set-Cookie',
+      `agora_session=${encodeURIComponent(body.token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
+    )
+    return c.json({ authenticated: true })
+  })
+
   app.use('/api/*', async (c, next) => {
-    if (c.req.path === '/api/health') return next()
+    if (
+      c.req.path === '/api/health' ||
+      c.req.path === '/api/auth/status' ||
+      c.req.path === '/api/auth/login'
+    ) {
+      return next()
+    }
     const authorized = verifyAccessToken(
       deps.getAccessToken(),
       c.req.header('authorization'),

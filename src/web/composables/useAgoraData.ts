@@ -1,3 +1,4 @@
+import type { ServerWsMessage } from '../../core/actor/protocol'
 import type {
   BotDetailDTO,
   BotListItemDTO,
@@ -41,6 +42,15 @@ const localChats = ref<Record<string, BotChatMessage[]>>(
 )
 
 export const isDemoMode = ref(false)
+export const streamingBots = ref<Record<string, boolean>>({})
+
+const activeSockets = new Map<string, WebSocket>()
+const activeStreamingMsgId = new Map<string, string>()
+
+function buildWsUrl(botId: string): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${window.location.host}/ws/bots/${encodeURIComponent(botId)}?conv=primary`
+}
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T | null> {
   try {
@@ -360,7 +370,137 @@ export function useAgoraActions() {
     return localChats.value[botId] ?? []
   }
 
-  function sendBotMessage(bot: BotListItemDTO, text: string) {
+  function isBotStreaming(botId: string): boolean {
+    return Boolean(streamingBots.value[botId])
+  }
+
+  function connectBotSocket(botId: string): WebSocket | null {
+    if (typeof window === 'undefined' || !botId) return null
+    const existing = activeSockets.get(botId)
+    if (
+      existing &&
+      (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)
+    ) {
+      return existing
+    }
+
+    try {
+      const ws = new WebSocket(buildWsUrl(botId))
+      activeSockets.set(botId, ws)
+
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify({ type: 'chat.history', conversationId: 'primary', limit: 50 }))
+      })
+
+      ws.addEventListener('message', (event) => {
+        let msg: ServerWsMessage
+        try {
+          msg = JSON.parse(String(event.data)) as ServerWsMessage
+        } catch {
+          return
+        }
+
+        if (msg.type === 'chat.history_page') {
+          if (msg.messages.length > 0) {
+            localChats.value = {
+              ...localChats.value,
+              [botId]: msg.messages,
+            }
+          }
+          return
+        }
+
+        if (msg.type === 'message.delta') {
+          streamingBots.value = { ...streamingBots.value, [botId]: true }
+          const list = localChats.value[botId] ?? []
+          const currentId = activeStreamingMsgId.get(botId) ?? msg.messageId
+          activeStreamingMsgId.set(botId, currentId)
+          const idx = list.findIndex((m) => m.id === currentId)
+          if (idx >= 0) {
+            const existingMsg = list[idx]!
+            const nextList = [...list]
+            nextList[idx] = { ...existingMsg, content: existingMsg.content + msg.delta }
+            localChats.value = { ...localChats.value, [botId]: nextList }
+          } else {
+            localChats.value = {
+              ...localChats.value,
+              [botId]: [
+                ...list,
+                { id: currentId, role: 'bot', content: msg.delta, createdAt: Date.now() },
+              ],
+            }
+          }
+          return
+        }
+
+        if (msg.type === 'message.done') {
+          streamingBots.value = { ...streamingBots.value, [botId]: false }
+          const list = localChats.value[botId] ?? []
+          const currentId = activeStreamingMsgId.get(botId)
+          activeStreamingMsgId.delete(botId)
+          const idx = currentId ? list.findIndex((m) => m.id === currentId) : -1
+          if (idx >= 0) {
+            const nextList = [...list]
+            nextList[idx] = {
+              id: msg.messageId,
+              role: 'bot',
+              content: msg.content || list[idx]!.content,
+              createdAt: msg.createdAt,
+            }
+            localChats.value = { ...localChats.value, [botId]: nextList }
+          } else if (msg.content) {
+            localChats.value = {
+              ...localChats.value,
+              [botId]: [
+                ...list,
+                { id: msg.messageId, role: 'bot', content: msg.content, createdAt: msg.createdAt },
+              ],
+            }
+          }
+          void queryCache.invalidateQueries({ key: ['bots', 'mine'] })
+          void queryCache.invalidateQueries({ key: ['bot-detail', botId] })
+          return
+        }
+
+        if (msg.type === 'bot.state_changed') {
+          void queryCache.invalidateQueries({ key: ['bot-detail', msg.botId] })
+          void queryCache.invalidateQueries({ key: ['bots', 'mine'] })
+          return
+        }
+
+        if (msg.type === 'feed.post_published') {
+          void queryCache.invalidateQueries({ key: ['feed'] })
+          void queryCache.invalidateQueries({ key: ['bot-detail', msg.botId] })
+          return
+        }
+
+        if (msg.type === 'error') {
+          streamingBots.value = { ...streamingBots.value, [botId]: false }
+        }
+      })
+
+      ws.addEventListener('close', () => {
+        if (activeSockets.get(botId) === ws) {
+          activeSockets.delete(botId)
+        }
+        streamingBots.value = { ...streamingBots.value, [botId]: false }
+      })
+
+      return ws
+    } catch {
+      return null
+    }
+  }
+
+  function stopBotGeneration(botId: string) {
+    const ws = activeSockets.get(botId)
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'chat.stop', conversationId: 'primary' }))
+    }
+    streamingBots.value = { ...streamingBots.value, [botId]: false }
+  }
+
+  function sendBotMessage(bot: BotListItemDTO, text: string, quotePostId?: string) {
     const now = Date.now()
     const existing = localChats.value[bot.id] ?? []
     const userMsg: BotChatMessage = {
@@ -368,6 +508,31 @@ export function useAgoraActions() {
       role: 'user',
       content: text,
       createdAt: now,
+    }
+
+    const ws = activeSockets.get(bot.id) ?? connectBotSocket(bot.id)
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      const pendingId = `stream-${now}`
+      activeStreamingMsgId.set(bot.id, pendingId)
+      streamingBots.value = { ...streamingBots.value, [bot.id]: true }
+      localChats.value = {
+        ...localChats.value,
+        [bot.id]: [
+          ...existing,
+          userMsg,
+          { id: pendingId, role: 'bot', content: '', createdAt: now + 1 },
+        ],
+      }
+      ws.send(
+        JSON.stringify({
+          type: 'chat.send',
+          conversationId: 'primary',
+          requestId: `req-${crypto.randomUUID()}`,
+          text,
+          ...(quotePostId ? { quotePostId } : {}),
+        }),
+      )
+      return
     }
 
     const wantsSchedule = /每天|每周|早上|晚上|定时|频率|\/schedule/.test(text)
@@ -448,6 +613,9 @@ export function useAgoraActions() {
     getDiscussion,
     addDiscussionReply,
     getBotChat,
+    isBotStreaming,
+    connectBotSocket,
+    stopBotGeneration,
     sendBotMessage,
   }
 }

@@ -25,7 +25,7 @@ const searchText = ref<string>('')
 const { posts, status } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots } = useBotsQuery('mine')
 const { topics } = useTrendingTopicsQuery()
-const { toggleBookmark, getBotChat, sendBotMessage } = useAgoraActions()
+const { toggleBookmark, getBotChat, connectBotSocket, sendBotMessage } = useAgoraActions()
 
 const selectedPostId = computed(() =>
   typeof route.query.post === 'string' ? route.query.post : null,
@@ -41,6 +41,7 @@ const drawerMessages = computed(() =>
 )
 
 function openDiscussion(post: FeedPostDTO) {
+  connectBotSocket(post.bot.id)
   router.replace({ query: { ...route.query, post: post.id } })
 }
 
@@ -71,7 +72,7 @@ function handleDiscussionSend(payload: ComposerSubmitPayload) {
       lastChatPreview: '',
       lastChatAt: null,
     } as const)
-  sendBotMessage(targetBot, payload.text)
+  sendBotMessage(targetBot, payload.text, selectedPost.value.id)
 }
 
 function applyTopicSearch(tag: string) {
