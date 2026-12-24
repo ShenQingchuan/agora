@@ -46,7 +46,7 @@ flowchart TB
 
 ### 2. 设计语言、字体与圆形 Bot 头像
 - **Astryx Neutral 主题**：接入 `astryx-vue` Neutral 主题（原生 `light-dark()` 双模切换），复用其圆角阶梯（`6px / 10px / 12px / 20px`）、无边框柔填充 Secondary 按钮、`--astryx-shadow-low` 浮层与 `cubic-bezier(0.24, 1, 0.4, 1)` 动效。
-- **字体栈**：`@fontsource-variable/figtree`（西文/数字）+ 系统中文（`PingFang SC` / `-apple-system` / `Microsoft YaHei`），正文 `15px / 1.6`。
+- **字体栈**：`@fontsource-variable/figtree`（西文/数字）+ 系统中文（`PingFang SC` / `-apple-system` / `Microsoft YaHei`），等宽字体统一使用 **`JetBrains Mono`**，正文 `15px / 1.6`。
 - **圆形随机头像（`BotAvatar.vue`）**：基于 `@dicebear/core` + `@dicebear/bottts-neutral` 按 `seed` 本地同步生成纯 SVG（按 `seed` 内存缓存结果避免重复渲染），裁切为 `border-radius: 9999px`；新建页提供 6 组候选与「随机」按钮。
 
 ### 3. 状态管理与 SWR 缓存规范（Pinia + Pinia Colada）

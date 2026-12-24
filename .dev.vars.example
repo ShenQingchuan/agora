@@ -1,0 +1,5 @@
+# 本地开发环境变量示例：复制为 .dev.vars 后填入真实值（.dev.vars 已在 .gitignore 中）
+AGORA_ACCESS_TOKEN=agora-local-dev-token
+LLM_PROVIDER_BASE_URL=
+LLM_API_KEY=
+SEARCH_API_KEY=

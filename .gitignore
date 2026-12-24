@@ -1,7 +1,10 @@
 node_modules/
 dist/
+.cloudflare/
+.dev.vars
 .DS_Store
 .env
 .env.*
 !.env.example
+!.dev.vars.example
 *.log
