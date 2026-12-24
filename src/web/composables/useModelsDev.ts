@@ -5,7 +5,8 @@ import type {
   UserModelSettingsDTO,
 } from '../../core/db/types'
 import { useQuery, useQueryCache } from '@pinia/colada'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { router } from '../router'
 
 const MODELS_DEV_URL = 'https://models.dev/api.json?type=all'
 const MODELS_DEV_TTL_MS = 6 * 60 * 60 * 1000
@@ -31,17 +32,14 @@ interface CachedSnapshot {
 
 const SUPPORTED_SET = new Set<string>(['opencode-go', 'anthropic', 'openai', 'google'])
 
-// Shared modal open state so AppShell, MyBotsPage, and Toast actions can open Personal Settings
-export const personalSettingsOpen = ref(false)
-export const personalSettingsInitialProvider = ref<SupportedModelProvider | null>(null)
-
 export function openPersonalSettings(provider?: SupportedModelProvider) {
-  personalSettingsInitialProvider.value = provider ?? null
-  personalSettingsOpen.value = true
-}
-
-export function closePersonalSettings() {
-  personalSettingsOpen.value = false
+  void router.push({
+    name: 'settings',
+    query: {
+      tab: 'models',
+      ...(provider ? { provider } : {}),
+    },
+  })
 }
 
 let memorySnapshot: CachedSnapshot | null = null

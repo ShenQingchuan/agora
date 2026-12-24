@@ -176,7 +176,12 @@
     "chatError": "消息发送失败，请稍后重试"
   },
   "settings": {
-    "title": "个人设置与模型库",
+    "title": "个人设置",
+    "navGeneral": "通用",
+    "navAccount": "账户",
+    "navModels": "模型与凭证",
+    "profileSection": "个人资料",
+    "accountPersonal": "个人",
     "subtitle": "配置个人模型凭证，按 Provider 从 models.dev 动态选择可用模型。",
     "providerSection": "模型服务商与 API Key",
     "refreshCatalog": "刷新目录",

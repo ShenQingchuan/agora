@@ -176,7 +176,12 @@
     "chatError": "Failed to send message. Please try again."
   },
   "settings": {
-    "title": "Settings & Model Library",
+    "title": "Settings",
+    "navGeneral": "General",
+    "navAccount": "Account",
+    "navModels": "Models & Keys",
+    "profileSection": "Profile",
+    "accountPersonal": "Personal",
     "subtitle": "Configure encrypted API keys and browse live provider models via models.dev.",
     "providerSection": "Providers & API Keys",
     "refreshCatalog": "Refresh catalog",

@@ -6,6 +6,7 @@ import CreateBotPage from './pages/CreateBotPage.vue'
 import DiscoverPage from './pages/DiscoverPage.vue'
 import FeedPage from './pages/FeedPage.vue'
 import MyBotsPage from './pages/MyBotsPage.vue'
+import SettingsPage from './pages/SettingsPage.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -45,6 +46,11 @@ export const router = createRouter({
       path: '/bookmarks',
       name: 'bookmarks',
       component: BookmarksPage,
+    },
+    {
+      path: '/settings',
+      name: 'settings',
+      component: SettingsPage,
     },
     {
       path: '/:pathMatch(.*)*',
