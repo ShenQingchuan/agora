@@ -135,19 +135,27 @@ async function handleSubmit() {
               type="button"
               class="visibility-card"
               :class="{ 'is-selected': visibility === 'private' }"
+              :aria-pressed="visibility === 'private'"
               @click="visibility = 'private'"
             >
-              <strong>仅自己可见</strong>
-              <span>私密信息助手，只向你的信息流发帖</span>
+              <div class="visibility-top">
+                <strong>仅自己可见</strong>
+                <span class="visibility-dot" aria-hidden="true" />
+              </div>
+              <span class="visibility-desc">私密信息助手，只向你的信息流发帖</span>
             </button>
             <button
               type="button"
               class="visibility-card"
               :class="{ 'is-selected': visibility === 'public' }"
+              :aria-pressed="visibility === 'public'"
               @click="visibility = 'public'"
             >
-              <strong>公开</strong>
-              <span>展示在「发现 Bot」，其他人也可以关注</span>
+              <div class="visibility-top">
+                <strong>公开</strong>
+                <span class="visibility-dot" aria-hidden="true" />
+              </div>
+              <span class="visibility-desc">展示在「发现 Bot」，其他人也可以关注</span>
             </button>
           </div>
         </section>
@@ -311,32 +319,69 @@ async function handleSubmit() {
 }
 
 .visibility-card {
-  border: 1px solid var(--astryx-color-border);
+  border: none;
   border-radius: var(--astryx-radius-container);
-  background: var(--astryx-color-background-surface);
+  background: var(--agora-surface-subtle);
   color: inherit;
-  padding: 12px;
+  padding: 14px 15px;
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   cursor: pointer;
   font: inherit;
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.visibility-card:hover {
+  background: var(--agora-overlay-hover);
+}
+
+.visibility-card:focus-visible {
+  outline: 2px solid var(--astryx-color-accent);
+  outline-offset: 2px;
+}
+
+.visibility-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .visibility-card strong {
   font-size: 13.5px;
+  font-weight: 600;
 }
 
-.visibility-card span {
+.visibility-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--agora-bg);
+  box-shadow: inset 0 0 0 1.5px var(--agora-border);
+  flex-shrink: 0;
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.visibility-desc {
   font-size: 12px;
   color: var(--astryx-color-text-secondary);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .visibility-card.is-selected {
-  border-color: var(--astryx-color-accent);
-  background: var(--astryx-color-accent-muted);
+  background: var(--agora-overlay-hover);
+  box-shadow: var(--astryx-shadow-low);
+}
+
+.visibility-card.is-selected .visibility-dot {
+  background: var(--astryx-color-on-accent);
+  box-shadow: inset 0 0 0 5px var(--astryx-color-accent);
 }
 
 .create-error {
