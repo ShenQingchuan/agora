@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import {
-  Bookmark,
-  Bot,
-  BotPlus,
-  Compass,
-  Home,
-  Monitor,
-  Moon,
-  Settings,
-  Sun,
-} from 'kubai-icons-vue'
+import { Bookmark, Bot, BotPlus, Compass, Home, Monitor, Moon, Sun } from 'kubai-icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -289,13 +279,6 @@ onBeforeUnmount(() => {
             </button>
 
             <button type="button" class="popover-item" role="menuitem" @click="handleOpenSettings">
-              <Settings
-                :size="18"
-                color="var(--agora-icon-ink)"
-                variant="soft"
-                :active="false"
-                trigger="parent"
-              />
               <span class="popover-item-label">{{ t('nav.settings') }}</span>
             </button>
 
@@ -766,14 +749,19 @@ onBeforeUnmount(() => {
   gap: 4px;
 }
 
-.agora-shell[data-nav-mode='rail'] .agora-nav-item,
-.agora-shell[data-nav-mode='rail'] .agora-theme-btn,
-.agora-shell[data-nav-mode='rail'] .agora-lang-btn,
-.agora-shell[data-nav-mode='rail'] .agora-user-chip {
+.agora-shell[data-nav-mode='rail'] .agora-nav-item {
   justify-content: center;
   padding: 0;
   width: 40px;
   height: 40px;
+}
+
+.agora-shell[data-nav-mode='rail'] .agora-user-chip {
+  justify-content: center;
+  padding: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
 }
 
 .agora-shell[data-nav-mode='rail'] .agora-create-btn {
@@ -821,13 +809,18 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 
-  .agora-nav-item,
-  .agora-theme-btn,
-  .agora-lang-btn,
-  .agora-user-chip {
+  .agora-nav-item {
     justify-content: center;
     padding: 0;
     width: 44px;
+  }
+
+  .agora-user-chip {
+    justify-content: center;
+    padding: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 9999px;
   }
 
   .agora-create-btn {
