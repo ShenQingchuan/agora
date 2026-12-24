@@ -13,6 +13,9 @@
     "themeDark": "Dark",
     "languageToggle": "中文",
     "languageToggleTitle": "Switch language to 中文",
+    "accountMenu": "Account & preferences",
+    "appearance": "Appearance",
+    "language": "Language",
     "settings": "Settings",
     "signOutTitle": "Click to sign out",
     "signOut": "Sign out"

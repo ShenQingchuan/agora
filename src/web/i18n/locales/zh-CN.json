@@ -13,6 +13,9 @@
     "themeDark": "深色",
     "languageToggle": "EN",
     "languageToggleTitle": "切换语言为 English",
+    "accountMenu": "账号与外观菜单",
+    "appearance": "色彩模式",
+    "language": "语言",
     "settings": "个人设置",
     "signOutTitle": "点击退出登录",
     "signOut": "退出登录"

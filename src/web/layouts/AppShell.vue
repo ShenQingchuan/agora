@@ -10,7 +10,7 @@ import {
   Settings,
   Sun,
 } from 'kubai-icons-vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
@@ -35,16 +35,42 @@ const route = useRoute()
 const router = useRouter()
 const session = useAuthSession()
 const { t } = useI18n()
-const { toggleLocale } = useLocale()
+const { toggleLocale, currentLocale } = useLocale()
 const colorScheme = ref<'system' | 'light' | 'dark'>('system')
+const userMenuOpen = ref(false)
+const userMenuRef = ref<HTMLElement | null>(null)
 
 const userName = computed(() => session.value.data?.user?.name || 'Agora')
 const userEmail = computed(() => session.value.data?.user?.email || '')
 const userInitial = computed(() => userName.value.trim().slice(0, 1).toUpperCase() || 'A')
 
+function toggleUserMenu() {
+  userMenuOpen.value = !userMenuOpen.value
+}
+
+function handleOpenSettings() {
+  userMenuOpen.value = false
+  openPersonalSettings()
+}
+
 async function handleSignOut() {
+  userMenuOpen.value = false
   await authClient.signOut()
   router.replace('/login')
+}
+
+function handleDocumentClick(event: MouseEvent) {
+  if (!userMenuOpen.value) return
+  const target = event.target as Node | null
+  if (userMenuRef.value && target && !userMenuRef.value.contains(target)) {
+    userMenuOpen.value = false
+  }
+}
+
+function handleDocumentKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && userMenuOpen.value) {
+    userMenuOpen.value = false
+  }
 }
 
 const navItems = computed(
@@ -107,6 +133,13 @@ onMounted(() => {
   } catch {
     // ignore
   }
+  document.addEventListener('click', handleDocumentClick)
+  document.addEventListener('keydown', handleDocumentKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick)
+  document.removeEventListener('keydown', handleDocumentKeydown)
 })
 </script>
 
@@ -183,82 +216,114 @@ onMounted(() => {
           </RouterLink>
         </div>
 
-        <div class="agora-sidenav-footer">
-          <div class="agora-footer-controls">
-            <button
-              type="button"
-              class="agora-theme-btn"
-              :title="t('nav.themeTitle', { scheme: schemeLabel })"
-              @click="cycleColorScheme"
-            >
-              <Moon
-                v-if="colorScheme === 'dark'"
-                class="agora-theme-icon"
-                :size="20"
-                color="var(--agora-icon-ink)"
-                variant="soft"
-                :active="false"
-                trigger="parent"
-              />
-              <Sun
-                v-else-if="colorScheme === 'light'"
-                class="agora-theme-icon"
-                :size="20"
-                color="var(--agora-icon-ink)"
-                variant="soft"
-                :active="false"
-                trigger="parent"
-              />
-              <Monitor
-                v-else
-                class="agora-theme-icon"
-                :size="20"
-                color="var(--agora-icon-ink)"
-                variant="soft"
-                :active="false"
-                trigger="parent"
-              />
-              <span class="agora-theme-label">{{ schemeLabel }}</span>
+        <div ref="userMenuRef" class="agora-sidenav-footer">
+          <div
+            v-if="userMenuOpen"
+            class="agora-user-popover"
+            role="menu"
+            :aria-label="t('nav.accountMenu')"
+          >
+            <div class="popover-user-head">
+              <div class="popover-user-name">{{ userName }}</div>
+              <div v-if="userEmail" class="popover-user-email">{{ userEmail }}</div>
+            </div>
+
+            <div class="popover-divider" />
+
+            <div class="popover-theme-block">
+              <span class="popover-section-label">{{ t('nav.appearance') }}</span>
+              <div class="popover-theme-segment" role="group" :aria-label="t('nav.appearance')">
+                <button
+                  type="button"
+                  class="popover-seg-btn"
+                  :class="{ 'is-active': colorScheme === 'system' }"
+                  :title="t('nav.themeSystem')"
+                  @click="applyColorScheme('system')"
+                >
+                  <Monitor
+                    :size="16"
+                    color="var(--agora-icon-ink)"
+                    variant="soft"
+                    :active="false"
+                    trigger="parent"
+                  />
+                </button>
+                <button
+                  type="button"
+                  class="popover-seg-btn"
+                  :class="{ 'is-active': colorScheme === 'light' }"
+                  :title="t('nav.themeLight')"
+                  @click="applyColorScheme('light')"
+                >
+                  <Sun
+                    :size="16"
+                    color="var(--agora-icon-ink)"
+                    variant="soft"
+                    :active="false"
+                    trigger="parent"
+                  />
+                </button>
+                <button
+                  type="button"
+                  class="popover-seg-btn"
+                  :class="{ 'is-active': colorScheme === 'dark' }"
+                  :title="t('nav.themeDark')"
+                  @click="applyColorScheme('dark')"
+                >
+                  <Moon
+                    :size="16"
+                    color="var(--agora-icon-ink)"
+                    variant="soft"
+                    :active="false"
+                    trigger="parent"
+                  />
+                </button>
+              </div>
+            </div>
+
+            <button type="button" class="popover-item" role="menuitem" @click="toggleLocale">
+              <span class="popover-item-label">{{ t('nav.language') }}</span>
+              <span class="popover-item-value">{{
+                currentLocale === 'zh-CN' ? '简体中文' : 'English'
+              }}</span>
             </button>
+
+            <button type="button" class="popover-item" role="menuitem" @click="handleOpenSettings">
+              <Settings
+                :size="18"
+                color="var(--agora-icon-ink)"
+                variant="soft"
+                :active="false"
+                trigger="parent"
+              />
+              <span class="popover-item-label">{{ t('nav.settings') }}</span>
+            </button>
+
+            <div class="popover-divider" />
 
             <button
               type="button"
-              class="agora-lang-btn"
-              :title="t('nav.languageToggleTitle')"
-              :aria-label="t('nav.languageToggleTitle')"
-              @click="toggleLocale"
+              class="popover-item is-danger"
+              role="menuitem"
+              @click="handleSignOut"
             >
-              {{ t('nav.languageToggle') }}
+              <span class="popover-item-label">{{ t('nav.signOut') }}</span>
             </button>
           </div>
 
           <button
             type="button"
-            class="agora-theme-btn"
-            :title="t('nav.settings')"
-            @click="openPersonalSettings()"
-          >
-            <Settings
-              class="agora-theme-icon"
-              :size="20"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
-            <span class="agora-theme-label">{{ t('nav.settings') }}</span>
-          </button>
-
-          <button
-            type="button"
             class="agora-user-chip"
-            :title="t('nav.signOutTitle')"
-            @click="handleSignOut"
+            :class="{ 'is-open': userMenuOpen }"
+            :aria-expanded="userMenuOpen"
+            aria-haspopup="menu"
+            :title="t('nav.accountMenu')"
+            @click="toggleUserMenu"
           >
             <span class="agora-user-avatar" aria-hidden="true">{{ userInitial }}</span>
             <div class="agora-user-meta">
               <span class="agora-user-name">{{ userName }}</span>
-              <span class="agora-user-handle">{{ userEmail || t('nav.signOut') }}</span>
+              <span class="agora-user-handle">{{ userEmail }}</span>
             </div>
           </button>
         </div>
@@ -535,8 +600,127 @@ onMounted(() => {
   transition: background-color 125ms ease;
 }
 
-.agora-user-chip:hover {
+.agora-user-chip:hover,
+.agora-user-chip.is-open {
   background: var(--agora-overlay-hover);
+}
+
+.agora-sidenav-footer {
+  position: relative;
+}
+
+.agora-user-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 232px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--agora-bg);
+  border: 1px solid var(--agora-border);
+  box-shadow: var(--astryx-shadow-high);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+
+.popover-user-head {
+  padding: 8px 10px 6px;
+}
+
+.popover-user-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--astryx-color-text-primary);
+}
+
+.popover-user-email {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popover-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--agora-border);
+}
+
+.popover-theme-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.popover-section-label {
+  font-size: 13px;
+  color: var(--astryx-color-text-secondary);
+}
+
+.popover-theme-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--agora-surface-subtle);
+}
+
+.popover-seg-btn {
+  width: 28px;
+  height: 26px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.popover-seg-btn.is-active {
+  background: var(--agora-bg);
+  box-shadow: var(--astryx-shadow-low);
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--astryx-radius-element);
+  background: transparent;
+  color: var(--astryx-color-text-primary);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.popover-item:hover {
+  background: var(--agora-overlay-hover);
+}
+
+.popover-item-label {
+  flex: 1;
+}
+
+.popover-item-value {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+}
+
+.popover-item.is-danger {
+  color: var(--astryx-color-text-error);
 }
 
 .agora-user-avatar {
