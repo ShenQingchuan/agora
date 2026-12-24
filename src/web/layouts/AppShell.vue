@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Bookmark, Bot, Compass, Home, Moon, Sun } from 'kubai-icons-vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
 
 const props = withDefaults(
@@ -98,56 +99,38 @@ onMounted(() => {
             :title="item.label"
             :aria-current="isActive(item.key) ? 'page' : undefined"
           >
-            <svg
+            <Home
               v-if="item.key === 'feed'"
               class="agora-nav-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M3 10.5 12 3l9 7.5" />
-              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-            </svg>
-            <svg
+              :size="20"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
+            <Bot
               v-else-if="item.key === 'bots'"
               class="agora-nav-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <svg
+              :size="20"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
+            <Compass
               v-else-if="item.key === 'discover'"
               class="agora-nav-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-            </svg>
-            <svg
+              :size="20"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
+            <Bookmark
               v-else
               class="agora-nav-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-            </svg>
+              :size="20"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
             <span class="agora-nav-label">{{ item.label }}</span>
           </RouterLink>
         </nav>
@@ -176,33 +159,22 @@ onMounted(() => {
             :title="`外观：${schemeLabel}`"
             @click="cycleColorScheme"
           >
-            <svg
+            <Moon
               v-if="colorScheme === 'dark'"
               class="agora-theme-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-            <svg
+              :size="18"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
+            <Sun
               v-else-if="colorScheme === 'light'"
               class="agora-theme-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="4" />
-              <path
-                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-              />
-            </svg>
+              :size="18"
+              color="currentColor"
+              variant="soft"
+              trigger="parent"
+            />
             <svg
               v-else
               class="agora-theme-icon"
@@ -243,52 +215,28 @@ onMounted(() => {
         :class="{ 'is-active': isActive(item.key) }"
         :aria-current="isActive(item.key) ? 'page' : undefined"
       >
-        <svg
+        <Home
           v-if="item.key === 'feed'"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M3 10.5 12 3l9 7.5" />
-          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-        </svg>
-        <svg
+          :size="22"
+          color="currentColor"
+          variant="soft"
+          trigger="parent"
+        />
+        <Bot
           v-else-if="item.key === 'bots'"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-        <svg
+          :size="22"
+          color="currentColor"
+          variant="soft"
+          trigger="parent"
+        />
+        <Compass
           v-else-if="item.key === 'discover'"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-        </svg>
-        <svg
-          v-else
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-        </svg>
+          :size="22"
+          color="currentColor"
+          variant="soft"
+          trigger="parent"
+        />
+        <Bookmark v-else :size="22" color="currentColor" variant="soft" trigger="parent" />
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
