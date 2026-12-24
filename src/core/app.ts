@@ -1,3 +1,4 @@
+import type { AgoraAuth } from './better-auth'
 import type { SqlExecutor } from './db/types'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -13,11 +14,16 @@ export interface BotActorGateway {
 export interface AgoraAppDeps {
   version: string
   getAccessToken: () => string | undefined
+  auth?: AgoraAuth
   sql?: SqlExecutor
   botActors?: BotActorGateway
 }
 
-const OWNER_USER_ID = 'owner'
+interface AuthUser {
+  id: string
+  name: string
+  email: string
+}
 
 const createBotSchema = z.object({
   name: z.string().trim().min(1).max(40),
@@ -44,8 +50,8 @@ function requireRepo(sql: SqlExecutor | undefined): AgoraRepository | undefined 
   return sql ? new AgoraRepository(sql) : undefined
 }
 
-export function createAgoraApp(deps: AgoraAppDeps): Hono {
-  const app = new Hono()
+export function createAgoraApp(deps: AgoraAppDeps): Hono<{ Variables: { user: AuthUser } }> {
+  const app = new Hono<{ Variables: { user: AuthUser } }>()
 
   app.get('/api/health', (c) => {
     return c.json({
@@ -56,62 +62,44 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
     })
   })
 
-  app.get('/api/auth/status', (c) => {
-    const expected = deps.getAccessToken()
-    const authenticated = verifyAccessToken(
-      expected,
-      c.req.header('authorization'),
-      c.req.header('cookie'),
-    )
-    return c.json({
-      authenticated,
-      tokenConfigured: Boolean(expected),
-    })
-  })
-
-  app.post('/api/auth/login', async (c) => {
-    const body = await c.req.json<{ token?: string }>().catch(() => ({ token: undefined }))
-    const expected = deps.getAccessToken()
-    if (
-      !expected ||
-      !body.token ||
-      !verifyAccessToken(expected, `Bearer ${body.token}`, undefined)
-    ) {
-      return c.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid access token.' } }, 401)
-    }
-    c.header(
-      'Set-Cookie',
-      `agora_session=${encodeURIComponent(body.token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
-    )
-    return c.json({ authenticated: true })
-  })
+  // Mount Better Auth endpoints (/api/auth/*)
+  if (deps.auth) {
+    app.on(['GET', 'POST'], '/api/auth/*', (c) => deps.auth!.handler(c.req.raw))
+  }
 
   app.use('/api/*', async (c, next) => {
-    if (
-      c.req.path === '/api/health' ||
-      c.req.path === '/api/auth/status' ||
-      c.req.path === '/api/auth/login'
-    ) {
+    if (c.req.path === '/api/health' || c.req.path.startsWith('/api/auth/')) {
       return next()
     }
-    const authorized = verifyAccessToken(
+
+    if (deps.auth) {
+      const session = await deps.auth.api.getSession({ headers: c.req.raw.headers })
+      if (session?.user) {
+        c.set('user', {
+          id: session.user.id,
+          name: session.user.name,
+          email: session.user.email,
+        })
+        return next()
+      }
+    }
+
+    const authorizedByToken = verifyAccessToken(
       deps.getAccessToken(),
       c.req.header('authorization'),
       c.req.header('cookie'),
     )
-    if (!authorized) {
-      return c.json(
-        { error: { code: 'UNAUTHORIZED', message: 'Missing or invalid access token.' } },
-        401,
-      )
+    if (authorizedByToken) {
+      c.set('user', { id: 'owner', name: 'Owner', email: 'owner@agora.local' })
+      return next()
     }
-    return next()
+
+    return c.json({ error: { code: 'UNAUTHORIZED', message: 'Authentication required.' } }, 401)
   })
 
   app.get('/api/me', (c) => {
-    return c.json({
-      user: { id: OWNER_USER_ID, handle: 'owner', name: 'Owner' },
-    })
+    const user = c.get('user')
+    return c.json({ user })
   })
 
   app.get('/api/bots/:botId/ping', async (c) => {
@@ -135,10 +123,11 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
+    const user = c.get('user')
     const limitRaw = Number(c.req.query('limit') ?? '20')
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(1, Math.trunc(limitRaw)), 50) : 20
     const result = await repo.listFeed({
-      userId: OWNER_USER_ID,
+      userId: user.id,
       channel: c.req.query('channel') || undefined,
       botId: c.req.query('botId') || undefined,
       q: c.req.query('q') || undefined,
@@ -156,7 +145,8 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
-    const post = await repo.getPostById(c.req.param('id'), OWNER_USER_ID)
+    const user = c.get('user')
+    const post = await repo.getPostById(c.req.param('id'), user.id)
     if (!post) return c.json({ error: { code: 'NOT_FOUND', message: 'Post not found.' } }, 404)
     return c.json({ post })
   })
@@ -169,7 +159,8 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
-    const ok = await repo.addBookmark(OWNER_USER_ID, c.req.param('id'))
+    const user = c.get('user')
+    const ok = await repo.addBookmark(user.id, c.req.param('id'))
     if (!ok) return c.json({ error: { code: 'NOT_FOUND', message: 'Post not found.' } }, 404)
     return c.json({ bookmarked: true })
   })
@@ -182,7 +173,8 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
-    await repo.removeBookmark(OWNER_USER_ID, c.req.param('id'))
+    const user = c.get('user')
+    await repo.removeBookmark(user.id, c.req.param('id'))
     return c.json({ bookmarked: false })
   })
 
@@ -194,10 +186,11 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
+    const user = c.get('user')
     const limitRaw = Number(c.req.query('limit') ?? '20')
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(1, Math.trunc(limitRaw)), 50) : 20
     const result = await repo.listBookmarks({
-      userId: OWNER_USER_ID,
+      userId: user.id,
       cursor: c.req.query('cursor') || undefined,
       limit,
     })
@@ -227,8 +220,9 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
+    const user = c.get('user')
     const scope = c.req.query('scope') === 'discover' ? 'discover' : 'mine'
-    const bots = await repo.listBots({ ownerId: OWNER_USER_ID, scope })
+    const bots = await repo.listBots({ ownerId: user.id, scope })
     return c.json({ bots })
   })
 
@@ -255,10 +249,11 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
       )
     }
 
+    const user = c.get('user')
     try {
       const bot = await repo.createBot({
         id: crypto.randomUUID(),
-        ownerId: OWNER_USER_ID,
+        ownerId: user.id,
         ...parsed.data,
       })
       return c.json({ bot }, 201)
@@ -282,13 +277,14 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono {
         503,
       )
 
+    const user = c.get('user')
     const botId = c.req.param('id')
     const bot = await repo.getBotById(botId)
     if (!bot) return c.json({ error: { code: 'NOT_FOUND', message: 'Bot not found.' } }, 404)
 
     const [schedules, recent] = await Promise.all([
       repo.listBotSchedules(botId),
-      repo.listFeed({ userId: OWNER_USER_ID, botId, limit: 3 }),
+      repo.listFeed({ userId: user.id, botId, limit: 3 }),
     ])
     return c.json({ bot, schedules, recentPosts: recent.items })
   })

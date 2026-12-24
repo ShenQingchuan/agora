@@ -65,6 +65,8 @@ async function handleSubmit() {
       visibility: visibility.value,
     })
     router.replace(`/bots/${bot.id}`)
+  } catch (err) {
+    errorMsg.value = err instanceof Error ? err.message : '创建 Bot 失败'
   } finally {
     submitting.value = false
   }

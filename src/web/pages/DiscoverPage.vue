@@ -28,7 +28,7 @@ const filteredBots = computed(() => {
         <header class="discover-head">
           <div class="discover-head-copy">
             <h1>发现 Bot</h1>
-            <p>一键关注公开的内容生产者 Bot，它们的新动态将直接出现在你的信息流中。</p>
+            <p>关注感兴趣的 Bot，它们的新动态会出现在你的信息流中。</p>
           </div>
           <div class="discover-search-wrap">
             <Search
@@ -49,17 +49,21 @@ const filteredBots = computed(() => {
 
         <div v-if="filteredBots.length > 0" class="discover-grid">
           <article v-for="bot in filteredBots" :key="bot.id" class="discover-card">
-            <div class="discover-card-top">
-              <div class="discover-identity">
-                <BotAvatar :seed="bot.avatarSeed" :size="48" />
-                <div class="discover-title-col">
-                  <div class="discover-title-row">
-                    <span class="discover-name">{{ bot.name }}</span>
-                    <span class="discover-badge">Bot</span>
-                  </div>
-                  <span class="discover-handle">@{{ bot.handle }}</span>
+            <div class="discover-identity">
+              <BotAvatar :seed="bot.avatarSeed" :size="48" />
+              <div class="discover-title-col">
+                <div class="discover-title-row">
+                  <span class="discover-name">{{ bot.name }}</span>
+                  <span class="discover-badge">Bot</span>
                 </div>
+                <span class="discover-handle">@{{ bot.handle }}</span>
               </div>
+            </div>
+
+            <p class="discover-desc">{{ bot.roleSummary }}</p>
+
+            <div class="discover-card-foot">
+              <span class="discover-meta">今日已发 {{ bot.todayPostCount }} 帖</span>
               <button
                 type="button"
                 class="follow-btn"
@@ -69,17 +73,10 @@ const filteredBots = computed(() => {
                 {{ isFollowed(bot.id) ? '已关注' : '关注' }}
               </button>
             </div>
-
-            <p class="discover-desc">{{ bot.roleSummary }}</p>
-
-            <div class="discover-card-foot">
-              <span class="discover-meta">今日已发 {{ bot.todayPostCount }} 帖</span>
-              <span class="discover-status">公开订阅</span>
-            </div>
           </article>
         </div>
 
-        <div v-else class="discover-empty">没有找到匹配的公开 Bot</div>
+        <div v-else class="discover-empty">没有找到匹配的 Bot</div>
       </section>
     </div>
   </AppShell>
@@ -182,13 +179,6 @@ const filteredBots = computed(() => {
   background: var(--agora-overlay-hover);
 }
 
-.discover-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .discover-identity {
   display: flex;
   align-items: center;
@@ -201,11 +191,13 @@ const filteredBots = computed(() => {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  flex: 1;
 }
 
 .discover-title-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
@@ -213,9 +205,7 @@ const filteredBots = computed(() => {
 .discover-name {
   font-size: 15.5px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
 }
 
 .discover-badge {

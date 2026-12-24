@@ -2,7 +2,7 @@
 import type { FeedPostDTO } from '../../core/db/types'
 import { CircleX, ExternalLink } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { formatRelativeTime, type BotChatMessage } from '../composables/demo-data'
+import { formatRelativeTime, type BotChatMessage } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import AgoraRichComposer from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'

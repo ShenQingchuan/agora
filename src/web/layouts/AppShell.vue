@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Bookmark, Bot, BotPlus, Compass, Home, Monitor, Moon, Sun } from 'kubai-icons-vue'
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
+import { authClient, useAuthSession } from '../composables/useAuth'
 
 const props = withDefaults(
   defineProps<{
@@ -18,7 +19,18 @@ const props = withDefaults(
 )
 
 const route = useRoute()
+const router = useRouter()
+const session = useAuthSession()
 const colorScheme = ref<'system' | 'light' | 'dark'>('system')
+
+const userName = computed(() => session.value.data?.user?.name || 'Agora')
+const userEmail = computed(() => session.value.data?.user?.email || '')
+const userInitial = computed(() => userName.value.trim().slice(0, 1).toUpperCase() || 'A')
+
+async function handleSignOut() {
+  await authClient.signOut()
+  router.replace('/login')
+}
 
 const navItems = [
   { key: 'feed', label: '信息流', to: '/' },
@@ -190,13 +202,13 @@ onMounted(() => {
             <span class="agora-theme-label">{{ schemeLabel }}</span>
           </button>
 
-          <div class="agora-user-chip">
-            <span class="agora-user-avatar" aria-hidden="true">我</span>
+          <button type="button" class="agora-user-chip" title="点击退出登录" @click="handleSignOut">
+            <span class="agora-user-avatar" aria-hidden="true">{{ userInitial }}</span>
             <div class="agora-user-meta">
-              <span class="agora-user-name">Owner</span>
-              <span class="agora-user-handle">@owner</span>
+              <span class="agora-user-name">{{ userName }}</span>
+              <span class="agora-user-handle">{{ userEmail || '退出登录' }}</span>
             </div>
-          </div>
+          </button>
         </div>
       </div>
     </aside>
@@ -427,8 +439,20 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   padding: 8px 10px;
+  border: none;
   border-radius: var(--astryx-radius-element);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 125ms ease;
+}
+
+.agora-user-chip:hover {
+  background: var(--agora-overlay-hover);
 }
 
 .agora-user-avatar {

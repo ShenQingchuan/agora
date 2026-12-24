@@ -1,29 +1,69 @@
 import type { BotActorEnv, BotDurableObject } from './bot-do'
+import { drizzle } from 'drizzle-orm/d1'
 import { createAgoraApp } from '../core/app'
 import { verifyAccessToken } from '../core/auth'
+import { createAgoraAuth } from '../core/better-auth'
+import { authSchema } from '../core/db/auth-schema'
 import { createD1Executor } from './d1-executor'
 
 export { BotDurableObject } from './bot-do'
 
 export interface WorkerEnv extends BotActorEnv {
   BOT_ACTOR?: DurableObjectNamespace<BotDurableObject>
+  BETTER_AUTH_SECRET?: string
+  BETTER_AUTH_URL?: string
+  RESEND_API_KEY?: string
+  EMAIL_FROM?: string
+}
+
+const LOCAL_FALLBACK_SECRET = 'agora-local-dev-better-auth-secret-32chars'
+
+function buildAuth(request: Request, env: WorkerEnv) {
+  if (!env.DB) return undefined
+  const url = new URL(request.url)
+  const baseURL = env.BETTER_AUTH_URL || `${url.protocol}//${url.host}`
+  const secret = env.BETTER_AUTH_SECRET || env.AGORA_ACCESS_TOKEN || LOCAL_FALLBACK_SECRET
+  const db = drizzle(env.DB, { schema: authSchema })
+  return createAgoraAuth({
+    db,
+    secret,
+    baseURL,
+    trustedOrigins: [baseURL, 'http://localhost:5173', 'https://agora.dokduk.cc'],
+    resendApiKey: env.RESEND_API_KEY,
+    emailFrom: env.EMAIL_FROM,
+  })
 }
 
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
+    const auth = buildAuth(request, env)
 
     // Route WebSocket upgrades directly to the target BotDurableObject
     const wsMatch = /^\/ws\/bots\/([^/]+)$/.exec(url.pathname)
     if (wsMatch) {
-      const authorized = verifyAccessToken(
-        env.AGORA_ACCESS_TOKEN,
-        request.headers.get('authorization') ?? undefined,
-        request.headers.get('cookie') ?? undefined,
-      )
+      let authorized = false
+      let userId = 'owner'
+
+      if (auth) {
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (session?.user) {
+          authorized = true
+          userId = session.user.id
+        }
+      }
+
+      if (!authorized) {
+        authorized = verifyAccessToken(
+          env.AGORA_ACCESS_TOKEN,
+          request.headers.get('authorization') ?? undefined,
+          request.headers.get('cookie') ?? undefined,
+        )
+      }
+
       if (!authorized) {
         return Response.json(
-          { error: { code: 'UNAUTHORIZED', message: 'Missing or invalid access token.' } },
+          { error: { code: 'UNAUTHORIZED', message: 'Authentication required.' } },
           { status: 401 },
         )
       }
@@ -38,12 +78,14 @@ export default {
       const stub = env.BOT_ACTOR.get(id)
       const forwardedUrl = new URL(request.url)
       forwardedUrl.searchParams.set('botId', botId)
+      forwardedUrl.searchParams.set('userId', userId)
       return stub.fetch(new Request(forwardedUrl.toString(), request))
     }
 
     const app = createAgoraApp({
       version: '0.1.0',
       getAccessToken: () => env.AGORA_ACCESS_TOKEN,
+      auth,
       sql: env.DB ? createD1Executor(env.DB) : undefined,
       botActors: env.BOT_ACTOR
         ? {

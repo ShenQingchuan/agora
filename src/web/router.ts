@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { authClient } from './composables/useAuth'
+import AuthPage from './pages/AuthPage.vue'
 import BookmarksPage from './pages/BookmarksPage.vue'
 import CreateBotPage from './pages/CreateBotPage.vue'
 import DiscoverPage from './pages/DiscoverPage.vue'
@@ -8,6 +10,12 @@ import MyBotsPage from './pages/MyBotsPage.vue'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: AuthPage,
+      meta: { public: true },
+    },
     {
       path: '/',
       name: 'feed',
@@ -43,4 +51,17 @@ export const router = createRouter({
       redirect: '/',
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const session = await authClient.getSession()
+  const signedIn = Boolean(session.data?.user)
+
+  if (!signedIn && !to.meta.public) {
+    return { name: 'login' }
+  }
+  if (signedIn && to.name === 'login') {
+    return { name: 'feed' }
+  }
+  return true
 })

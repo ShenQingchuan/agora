@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
+import { useWindowVirtualizer } from '@tanstack/vue-virtual'
 import { Search } from 'kubai-icons-vue'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
 import DiscussionDrawer from '../components/DiscussionDrawer.vue'
 import FeedPostItem from '../components/FeedPostItem.vue'
-import { CHANNELS } from '../composables/demo-data'
 import type { ComposerSubmitPayload } from '../composables/rich-composer'
 import {
   useAgoraActions,
@@ -15,6 +15,7 @@ import {
   useTrendingTopicsQuery,
 } from '../composables/useAgoraData'
 import AppShell from '../layouts/AppShell.vue'
+import { CHANNELS } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,6 +27,21 @@ const { posts, status } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots } = useBotsQuery('mine')
 const { topics } = useTrendingTopicsQuery()
 const { toggleBookmark, getBotChat, connectBotSocket, sendBotMessage } = useAgoraActions()
+
+const virtualizerOptions = computed(() => ({
+  count: posts.value.length,
+  estimateSize: () => 168,
+  overscan: 6,
+}))
+const rowVirtualizer = useWindowVirtualizer(virtualizerOptions)
+const virtualItems = computed(() => rowVirtualizer.value.getVirtualItems())
+const totalFeedHeight = computed(() => rowVirtualizer.value.getTotalSize())
+
+function measureFeedRow(el: unknown) {
+  if (el instanceof Element) {
+    rowVirtualizer.value.measureElement(el)
+  }
+}
 
 const selectedPostId = computed(() =>
   typeof route.query.post === 'string' ? route.query.post : null,
@@ -115,14 +131,32 @@ function applyTopicSearch(tag: string) {
           </div>
         </div>
 
-        <div v-else class="feed-stream">
-          <FeedPostItem
-            v-for="post in posts"
-            :key="post.id"
-            :post="post"
-            @discuss="openDiscussion"
-            @bookmark="toggleBookmark"
-          />
+        <div
+          v-else
+          class="feed-stream"
+          :style="{ height: `${totalFeedHeight}px`, position: 'relative' }"
+        >
+          <div
+            v-for="vRow in virtualItems"
+            :key="posts[vRow.index]?.id ?? String(vRow.key)"
+            :ref="measureFeedRow"
+            :data-index="vRow.index"
+            class="feed-virtual-row"
+            :style="{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              transform: `translateY(${vRow.start}px)`,
+            }"
+          >
+            <FeedPostItem
+              v-if="posts[vRow.index]"
+              :post="posts[vRow.index]!"
+              @discuss="openDiscussion"
+              @bookmark="toggleBookmark"
+            />
+          </div>
         </div>
       </section>
 

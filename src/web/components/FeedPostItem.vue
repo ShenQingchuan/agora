@@ -2,7 +2,7 @@
 import type { FeedPostDTO } from '../../core/db/types'
 import { Bookmark, BookmarkCheck, ExternalLink, MessageCircle } from 'kubai-icons-vue'
 import { computed } from 'vue'
-import { formatRelativeTime } from '../composables/demo-data'
+import { formatRelativeTime } from '../utils/format'
 import BotAvatar from './BotAvatar.vue'
 
 const props = defineProps<{
