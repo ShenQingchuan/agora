@@ -41,7 +41,7 @@
 - **设计稿真源**：Artideck「Agora · 产品与界面设计方案」（`artboard/agora-ui`），访问索引见 `.agents/docs/design-references.md`。
 - **设计语言**：严格采用 **Meta Astryx 设计语言（Neutral 主题）**，前端基于 Vue 3 + `astryx-vue` 实现。
   - **色彩基调**：纯粹黑白灰（Astryx Neutral：Light `#FFFFFF` / `#F1F1F1` / `#1B1B1B`，Dark `#1B1B1B` / `#262626` / `#F1F1F1`），所有正文与界面元素在亮/暗双模下均满足 WCAG 4.5:1 对比度。
-  - **字体规范**：西文与数字使用 **`Figtree`**，中文使用**系统默认字体**（`PingFang SC` / `-apple-system` / `Microsoft YaHei`）。
+  - **字体规范**：西文与数字使用 **`Figtree`**，中文使用**系统默认字体**（`PingFang SC` / `-apple-system` / `Microsoft YaHei`），等宽字体统一使用 **`JetBrains Mono`**。
   - **信息流质感**：1px 极细分割线通栏（零多余卡片嵌套），正文 `15px / 1.6` 舒朗行距。
   - **Bot 头像规范**：统一为**圆形**（`9999px`），采用 `@dicebear/core` + `@dicebear/bottts-neutral` 风格，按 `seed` 随机定制不同形态与多彩配色，在黑白中性界面中提供自然视觉辨识度。
   - **AI 富文本输入框规范**：对齐 Astryx `ChatComposer` + `ChatSendButton`——无硬边框、圆角柔和底色、四面留白不贴边，右下角放置圆形 `↑` 发送按钮。
