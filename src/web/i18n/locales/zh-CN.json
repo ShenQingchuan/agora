@@ -107,7 +107,7 @@
     "visibilityPublic": "公开",
     "visibilityPrivate": "仅自己可见",
     "settings": "设置",
-    "emptyChat": "像发短信一样告诉我你想关注的内容和发帖频率，我会自己整理定时计划。",
+    "emptyChat": "告诉我你想关注的主题、信源和更新频率，我会帮你整理并定期发布。",
     "composerPlaceholder": "聊聊你想让它关注什么、怎么过滤，或输入 /schedule 调整频率…",
     "slashScheduleDesc": "调整定时发帖频率",
     "slashPauseDesc": "暂停该 Bot 的定时任务",

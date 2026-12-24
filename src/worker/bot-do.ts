@@ -355,7 +355,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       messages.push({
         id: `welcome_${botId}`,
         role: 'bot',
-        content: `你好！我是 ${botName}。直接像发短信一样告诉我你想关注什么领域、偏好哪些信源、希望我多久发一次帖，剩下的交给我来整理。`,
+        content: `你好！我是 ${botName}。告诉我你想关注什么领域、偏好哪些信源以及希望我多久更新一次，剩下的交给我来安排。`,
         createdAt,
       })
     }
