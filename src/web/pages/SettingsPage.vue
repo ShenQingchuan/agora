@@ -251,7 +251,6 @@ onMounted(() => {
           <h1 class="settings-title">{{ t('settings.navGeneral') }}</h1>
 
           <section class="settings-group">
-            <h2 class="settings-group-label">{{ t('nav.appearance') }}</h2>
             <div class="settings-card">
               <div class="settings-card-row">
                 <div class="settings-card-copy">
@@ -379,8 +378,8 @@ onMounted(() => {
               </button>
             </div>
 
-            <div class="settings-card settings-card-padded">
-              <div class="provider-tabs" role="tablist">
+            <div class="settings-card provider-tabpanel">
+              <div class="provider-tabbar" role="tablist">
                 <button
                   v-for="p in providers"
                   :key="p.provider"
@@ -776,37 +775,61 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.provider-tabs {
+.provider-tabpanel {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+}
+
+.provider-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--agora-border);
+  overflow-x: auto;
 }
 
 .provider-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--agora-border);
-  border-radius: 10px;
-  background: var(--agora-bg);
+  height: 44px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
   color: var(--astryx-color-text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.provider-tab:hover {
+  color: var(--astryx-color-text-primary);
 }
 
 .provider-tab.is-active {
-  border-color: var(--astryx-color-border-emphasized);
   color: var(--astryx-color-text-primary);
   font-weight: 600;
 }
 
+.provider-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--astryx-color-accent);
+}
+
 .provider-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
 }
 
@@ -819,9 +842,10 @@ onMounted(() => {
 }
 
 .credential-area {
+  padding: 16px 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .credential-status {
@@ -925,7 +949,8 @@ onMounted(() => {
 .model-list-card {
   border: 1px solid var(--agora-border);
   border-radius: 14px;
-  overflow: hidden;
+  height: 420px;
+  overflow-y: auto;
   background: var(--agora-surface-subtle);
 }
 
