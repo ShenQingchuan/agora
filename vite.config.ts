@@ -3,8 +3,10 @@ import { cloudflare } from '@cloudflare/vite-plugin'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite-plus'
 
+const isVitest = Boolean(process.env.VITEST)
+
 export default defineConfig({
-  plugins: [vue(), cloudflare()],
+  plugins: isVitest ? [vue()] : [vue(), cloudflare()],
   resolve: {
     alias: {
       '@core': fileURLToPath(new URL('./src/core', import.meta.url)),

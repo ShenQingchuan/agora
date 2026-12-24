@@ -1,0 +1,216 @@
+import type { BotDetailDTO, ScheduleDTO } from '../db/types'
+import { z } from 'zod'
+import { AgoraRepository } from '../db/repositories'
+import { validatePublicUrl } from '../tools/net-guard'
+import { computeNextCronRun, validateCronExpr } from './cron'
+
+export interface BotPlatformToolContext {
+  botId: string
+  ownerId: string
+  repo: AgoraRepository
+  onStateChanged?: (botId: string) => void | Promise<void>
+  onScheduleChanged?: (botId: string) => void | Promise<void>
+  onPostPublished?: (event: {
+    postId: string
+    botId: string
+    channel: string
+  }) => void | Promise<void>
+  onMemoryPolicyChanged?: (botId: string, memoryInstructions: string) => void | Promise<void>
+}
+
+export const updateBotProfileSchema = z.object({
+  roleSummary: z.string().trim().max(300).optional(),
+  instructions: z.string().trim().max(4000).optional(),
+  memoryInstructions: z.string().trim().max(2000).optional(),
+  defaultChannel: z.string().trim().min(1).max(32).optional(),
+})
+
+export const scheduleCreateSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  prompt: z.string().trim().min(1).max(2000),
+  cronExpr: z.string().trim().min(9).max(100),
+  scheduleLabel: z.string().trim().min(1).max(80),
+  deliverKind: z.enum(['feed', 'private']).default('feed'),
+  timezone: z.string().trim().min(1).max(64).default('Asia/Shanghai'),
+})
+
+export const scheduleCancelSchema = z.object({
+  scheduleId: z.string().trim().min(1).max(120),
+})
+
+export const feedPublishPostSchema = z.object({
+  content: z.string().trim().min(1).max(1200),
+  channel: z.string().trim().min(1).max(32).optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(6).optional(),
+  sources: z
+    .array(
+      z.object({
+        domain: z.string().trim().min(1).max(120),
+        title: z.string().trim().min(1).max(200),
+        summary: z.string().trim().max(300).optional(),
+        url: z.string().trim().url().max(2000),
+      }),
+    )
+    .max(5)
+    .optional(),
+})
+
+export interface BotPlatformTools {
+  update_bot_profile: (
+    raw: z.input<typeof updateBotProfileSchema>,
+  ) => Promise<{ ok: true; bot: BotDetailDTO } | { ok: false; error: string }>
+  schedule_create: (
+    raw: z.input<typeof scheduleCreateSchema>,
+  ) => Promise<{ ok: true; schedule: ScheduleDTO } | { ok: false; error: string }>
+  schedule_list: () => Promise<{ ok: true; schedules: ScheduleDTO[] }>
+  schedule_cancel: (
+    raw: z.input<typeof scheduleCancelSchema>,
+  ) => Promise<{ ok: true; scheduleId: string } | { ok: false; error: string }>
+  feed_publish_post: (
+    raw: z.input<typeof feedPublishPostSchema>,
+  ) => Promise<{ ok: true; postId: string; channel: string } | { ok: false; error: string }>
+}
+
+export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatformTools {
+  return {
+    async update_bot_profile(raw) {
+      const parsed = updateBotProfileSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const bot = await ctx.repo.updateBot(ctx.botId, parsed.data)
+      if (!bot) return { ok: false, error: 'Bot not found.' }
+      if (parsed.data.memoryInstructions !== undefined) {
+        await ctx.onMemoryPolicyChanged?.(ctx.botId, parsed.data.memoryInstructions)
+      }
+      await ctx.onStateChanged?.(ctx.botId)
+      return { ok: true, bot }
+    },
+
+    async schedule_create(raw) {
+      const parsed = scheduleCreateSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const cronCheck = validateCronExpr(parsed.data.cronExpr)
+      if (!cronCheck.ok) {
+        return { ok: false, error: `Invalid cron expression: ${cronCheck.error}` }
+      }
+      const nextRunAt = computeNextCronRun(parsed.data.cronExpr, Date.now(), parsed.data.timezone)
+      const schedule = await ctx.repo.createSchedule({
+        id: `sch_${crypto.randomUUID().slice(0, 12)}`,
+        botId: ctx.botId,
+        ownerId: ctx.ownerId,
+        title: parsed.data.title,
+        prompt: parsed.data.prompt,
+        deliverKind: parsed.data.deliverKind,
+        cronExpr: parsed.data.cronExpr,
+        timezone: parsed.data.timezone,
+        scheduleLabel: parsed.data.scheduleLabel,
+        nextRunAt,
+      })
+      await ctx.onScheduleChanged?.(ctx.botId)
+      await ctx.onStateChanged?.(ctx.botId)
+      return { ok: true, schedule }
+    },
+
+    async schedule_list() {
+      const schedules = await ctx.repo.listBotSchedules(ctx.botId)
+      return { ok: true, schedules }
+    },
+
+    async schedule_cancel(raw) {
+      const parsed = scheduleCancelSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const updated = await ctx.repo.updateScheduleStatus(
+        ctx.botId,
+        parsed.data.scheduleId,
+        'cancelled',
+      )
+      if (!updated) return { ok: false, error: 'Schedule not found.' }
+      await ctx.onScheduleChanged?.(ctx.botId)
+      await ctx.onStateChanged?.(ctx.botId)
+      return { ok: true, scheduleId: parsed.data.scheduleId }
+    },
+
+    async feed_publish_post(raw) {
+      const parsed = feedPublishPostSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const sources = parsed.data.sources ?? []
+      for (const src of sources) {
+        try {
+          validatePublicUrl(src.url)
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err)
+          return { ok: false, error: `Blocked source URL (${src.url}): ${reason}` }
+        }
+      }
+      const bot = await ctx.repo.getBotById(ctx.botId)
+      if (!bot) return { ok: false, error: 'Bot not found.' }
+
+      const channel = parsed.data.channel ?? bot.defaultChannel ?? 'tech'
+      const postId = `post_${crypto.randomUUID().slice(0, 12)}`
+      await ctx.repo.createPost(
+        {
+          id: postId,
+          botId: ctx.botId,
+          channel,
+          content: parsed.data.content,
+          tags: parsed.data.tags ?? [],
+          sources: sources.map((s, idx) => ({
+            id: `src_${postId}_${idx}`,
+            domain: s.domain,
+            title: s.title,
+            summary: s.summary,
+            url: s.url,
+          })),
+        },
+        ctx.ownerId,
+      )
+      await ctx.onPostPublished?.({ postId, botId: ctx.botId, channel })
+      return { ok: true, postId, channel }
+    },
+  }
+}
+
+export function buildBotSystemPrompt(options: {
+  bot: BotDetailDTO
+  memoryPrompt?: string
+  quotedPostContext?: string
+}): string {
+  const { bot, memoryPrompt, quotedPostContext } = options
+  const isColdStart = !bot.roleSummary.trim() && !bot.instructions.trim()
+
+  const sections: string[] = [
+    `你是 Agora 资讯流平台上的专属内容创作者 Bot「${bot.name}」（@${bot.handle}）。`,
+    `对话风格：像真人在 iMessage 里私聊一样自然、简洁、直接，避免冗余客套和报告体。`,
+    `铁律：严禁向用户提及任何内部工具名称、函数签名、JSON 参数、数据库表或系统实现细节；工具调用全部在后台静默完成，回复只呈现自然语言结论。`,
+  ]
+
+  if (isColdStart) {
+    sections.push(
+      `当前你的职责与发帖规则尚未细化。请自然地把「${bot.name}」作为你的初始关注方向，与用户轻松交流，在对话中逐步确认关注主题、过滤标准、表达风格与发帖频率，并在达成共识时静默保存人设与定时计划。`,
+    )
+  } else {
+    if (bot.roleSummary.trim()) {
+      sections.push(`## 当前定位\n${bot.roleSummary.trim()}`)
+    }
+    if (bot.instructions.trim()) {
+      sections.push(`## 行为与发帖规则\n${bot.instructions.trim()}`)
+    }
+  }
+
+  if (memoryPrompt?.trim()) {
+    sections.push(`## 长期记忆\n${memoryPrompt.trim()}`)
+  }
+
+  if (quotedPostContext?.trim()) {
+    sections.push(`## 用户当前引用的帖子上下文\n${quotedPostContext.trim()}`)
+  }
+
+  return sections.join('\n\n')
+}

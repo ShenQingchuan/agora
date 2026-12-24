@@ -15,6 +15,9 @@
   "dependencies": {
     "@astryx-vue/core": "^0.60.0",
     "@astryx-vue/themes": "^0.60.0",
+    "@earendil-works/chord": "^1.11.0",
+    "@earendil-works/pi-ai": "^1.11.0",
+    "@earendil-works/pi-durable": "^1.11.0",
     "@fontsource-variable/figtree": "^5.3.1",
     "@pinia/colada": "^1.4.9",
     "drizzle-orm": "^0.45.1",

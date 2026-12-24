@@ -72,7 +72,13 @@ watch(
         aria-label="关闭讨论抽屉"
         @click="emit('close')"
       >
-        <CircleX :size="20" color="currentColor" variant="soft" trigger="parent" />
+        <CircleX
+          :size="20"
+          color="var(--agora-icon-subtle)"
+          variant="soft"
+          :active="false"
+          trigger="parent"
+        />
       </button>
     </header>
 

@@ -1,11 +1,257 @@
+import type { Conversation, Harness, Wake } from '@earendil-works/pi-durable'
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import {
+  AssistantEntry,
+  createRegistry,
+  Harness as PiHarness,
+  UserEntry,
+} from '@earendil-works/pi-durable'
+import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare'
 import { DurableObject } from 'cloudflare:workers'
+import {
+  clientWsMessageSchema,
+  computeNextCronRun,
+  createAgoraBotExtension,
+  createAgoraModels,
+  type AgoraModelEnv,
+  type ServerWsMessage,
+  type SimpleChatMessage,
+} from '../core/actor'
+import { AgoraRepository } from '../core/db/repositories'
+import { EpisodesStore } from '../core/memory/episodes-store'
+import { createD1Executor } from './d1-executor'
+
+export interface BotActorEnv extends AgoraModelEnv {
+  DB?: D1Database
+  AGORA_ACCESS_TOKEN?: string
+}
+
+const OWNER_USER_ID = 'owner'
+const ACTIVE_FALLBACK_ALARM_MS = 60_000
+
+function extractTextFromContent(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .filter(
+      (b): b is { type: 'text'; text: string } =>
+        Boolean(b) &&
+        typeof b === 'object' &&
+        (b as { type?: unknown }).type === 'text' &&
+        typeof (b as { text?: unknown }).text === 'string',
+    )
+    .map((b) => b.text)
+    .join('')
+}
 
 /**
- * Per-bot SQLite-backed Durable Object shell.
- * Full pi-durable + pi-ai runtime and DO Alarms will be wired in engineering 003.
+ * Per-bot SQLite-backed Durable Object running `@earendil-works/pi-durable` + `@earendil-works/pi-ai`
+ * with Hibernating WebSockets and idempotent DO Alarm scheduling.
  */
-export class BotDurableObject extends DurableObject {
+export class BotDurableObject extends DurableObject<BotActorEnv> {
+  #botId: string | null = null
+  #harness: Harness | null = null
+  #initPromise: Promise<Harness> | null = null
+  #quotedPostByConv = new Map<string, string>()
+
+  constructor(ctx: DurableObjectState, env: BotActorEnv) {
+    super(ctx, env)
+    this.#ensureAuxTables()
+  }
+
+  #ensureAuxTables(): void {
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS agora_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS agora_conv_meta (
+        conversation_id TEXT PRIMARY KEY,
+        episode_seen_seq INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS agora_alarm_runs (
+        run_key TEXT PRIMARY KEY,
+        executed_at INTEGER NOT NULL
+      );
+    `)
+    const row = this.ctx.storage.sql
+      .exec<{ value: string }>(`SELECT value FROM agora_meta WHERE key = 'bot_id'`)
+      .toArray()[0]
+    if (row?.value) {
+      this.#botId = row.value
+    }
+  }
+
+  #persistBotId(botId: string): void {
+    if (this.#botId === botId) return
+    this.#botId = botId
+    this.ctx.storage.sql.exec(
+      `INSERT INTO agora_meta (key, value) VALUES ('bot_id', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      botId,
+    )
+  }
+
+  async #armAlarm(wake?: Wake): Promise<void> {
+    const candidates: number[] = []
+    if (wake?.active) {
+      candidates.push(Date.now() + ACTIVE_FALLBACK_ALARM_MS)
+    }
+    if (wake?.at !== undefined && wake.at !== null) {
+      candidates.push(wake.at)
+    }
+
+    if (this.env.DB && this.#botId) {
+      const repo = new AgoraRepository(createD1Executor(this.env.DB))
+      const schedules = await repo.listBotSchedules(this.#botId)
+      for (const sch of schedules) {
+        if (sch.status === 'active' && sch.nextRunAt !== null) {
+          candidates.push(sch.nextRunAt)
+        }
+      }
+    }
+
+    if (candidates.length === 0) {
+      await this.ctx.storage.deleteAlarm()
+      return
+    }
+
+    const earliest = Math.min(...candidates)
+    const target = Math.max(Date.now() + 1000, earliest)
+    await this.ctx.storage.setAlarm(target)
+  }
+
+  #broadcast(msg: ServerWsMessage, conversationId?: string): void {
+    const payload = JSON.stringify(msg)
+    const sockets = conversationId
+      ? this.ctx.getWebSockets(conversationId)
+      : this.ctx.getWebSockets()
+    for (const ws of sockets) {
+      try {
+        ws.send(payload)
+      } catch {
+        // Ignore already-closed sockets
+      }
+    }
+  }
+
+  async #ensureHarness(botId: string): Promise<Harness> {
+    this.#persistBotId(botId)
+    if (this.#harness) return this.#harness
+    if (this.#initPromise) return this.#initPromise
+
+    this.#initPromise = (async () => {
+      const storage = await openDurableObjectSqliteStorage(this.ctx.storage, { prefix: 'pi_' })
+      const { models, defaultModel } = createAgoraModels(this.env)
+      const registry = createRegistry()
+
+      if (this.env.DB) {
+        const sql = createD1Executor(this.env.DB)
+        registry.install(
+          createAgoraBotExtension({
+            botId,
+            ownerId: OWNER_USER_ID,
+            sql,
+            getQuotedPostContext: (convId) => this.#quotedPostByConv.get(convId),
+            onStateChanged: (changedBotId) => {
+              this.#broadcast({ type: 'bot.state_changed', botId: changedBotId })
+            },
+            onScheduleChanged: async () => {
+              await this.#armAlarm(this.#harness?.wake())
+            },
+            onPostPublished: (event) => {
+              this.#broadcast({ type: 'feed.post_published', ...event })
+            },
+          }),
+        )
+      }
+
+      const onWake = (wake: Wake) => {
+        void this.#armAlarm(wake).catch(() => {
+          // Best-effort alarm update
+        })
+      }
+
+      const harness = await PiHarness.open(
+        storage,
+        {
+          models,
+          registry,
+          onWake,
+        },
+        BACKGROUND_CONTEXT,
+      )
+
+      await harness.root(BACKGROUND_CONTEXT, {
+        agent: { model: defaultModel },
+      })
+
+      this.#harness = harness
+      await this.#armAlarm(harness.wake())
+      harness.resume()
+      return harness
+    })()
+
+    return this.#initPromise
+  }
+
+  async #getPrimaryConversation(botId: string): Promise<Conversation> {
+    const harness = await this.#ensureHarness(botId)
+    return harness.root(BACKGROUND_CONTEXT)
+  }
+
+  async #loadSimpleHistory(botId: string, limit = 50): Promise<SimpleChatMessage[]> {
+    const conv = await this.#getPrimaryConversation(botId)
+    const page = await conv.entries(
+      { order: 'descending' },
+      limit * 2,
+      undefined,
+      BACKGROUND_CONTEXT,
+    )
+    const messages: SimpleChatMessage[] = []
+
+    for (const entry of [...page.items].reverse()) {
+      if (entry.kind === UserEntry.kind) {
+        const userEntry = entry as unknown as {
+          id: string | number
+          timestamp?: number
+          model?: { content?: unknown }
+        }
+        const text = extractTextFromContent(userEntry.model?.content)
+        if (text.trim()) {
+          messages.push({
+            id: String(userEntry.id),
+            role: 'user',
+            content: text,
+            createdAt: userEntry.timestamp ?? Date.now(),
+          })
+        }
+      } else if (entry.kind === AssistantEntry.kind) {
+        const assistantEntry = entry as unknown as {
+          id: string | number
+          timestamp?: number
+          model?: Array<{ content?: unknown }>
+        }
+        const text = (assistantEntry.model ?? [])
+          .map((m) => extractTextFromContent(m?.content))
+          .join('')
+          .trim()
+        if (text) {
+          messages.push({
+            id: String(assistantEntry.id),
+            role: 'bot',
+            content: text,
+            createdAt: assistantEntry.timestamp ?? Date.now(),
+          })
+        }
+      }
+    }
+
+    return messages.slice(-limit)
+  }
+
   async ping(botId: string): Promise<{ ok: true; botId: string; storageReady: boolean }> {
+    this.#persistBotId(botId)
     const cursor = this.ctx.storage.sql.exec<{ value: number }>('SELECT 1 AS value')
     const row = cursor.one()
     return {
@@ -13,5 +259,283 @@ export class BotDurableObject extends DurableObject {
       botId,
       storageReady: row.value === 1,
     }
+  }
+
+  async onScheduleChanged(botId: string): Promise<void> {
+    this.#persistBotId(botId)
+    await this.#armAlarm(this.#harness?.wake())
+  }
+
+  async onBotDeleted(_botId: string): Promise<void> {
+    if (this.#harness) {
+      await this.#harness.close(BACKGROUND_CONTEXT)
+      this.#harness = null
+      this.#initPromise = null
+    }
+    await this.ctx.storage.deleteAlarm()
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const botId = url.searchParams.get('botId') ?? this.#botId ?? 'default'
+    const conversationId = url.searchParams.get('conv') ?? 'primary'
+
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      this.#persistBotId(botId)
+      const pair = new WebSocketPair()
+      const [client, server] = Object.values(pair) as [WebSocket, WebSocket]
+      this.ctx.acceptWebSocket(server, [conversationId, `bot:${botId}`])
+      return new Response(null, { status: 101, webSocket: client })
+    }
+
+    if (url.pathname.endsWith('/history')) {
+      const messages = await this.#loadSimpleHistory(botId)
+      return Response.json({ conversationId, messages, hasMore: false })
+    }
+
+    return Response.json({ ok: true, botId })
+  }
+
+  override async webSocketMessage(ws: WebSocket, rawMessage: string | ArrayBuffer): Promise<void> {
+    const rawText =
+      typeof rawMessage === 'string' ? rawMessage : new TextDecoder().decode(rawMessage)
+    let json: unknown
+    try {
+      json = JSON.parse(rawText)
+    } catch {
+      ws.send(JSON.stringify({ type: 'error', code: 'INVALID_JSON', message: 'Invalid JSON.' }))
+      return
+    }
+
+    const parsed = clientWsMessageSchema.safeParse(json)
+    if (!parsed.success) {
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'INVALID_PAYLOAD',
+          message: parsed.error.issues.map((i) => i.message).join('; '),
+        }),
+      )
+      return
+    }
+
+    const tags = this.ctx.getTags(ws)
+    const botTag = tags.find((t) => t.startsWith('bot:'))
+    const botId = botTag ? botTag.slice(4) : (this.#botId ?? 'default')
+    const msg = parsed.data
+
+    if (msg.type === 'chat.history') {
+      const messages = await this.#loadSimpleHistory(botId, msg.limit ?? 50)
+      const reply: ServerWsMessage = {
+        type: 'chat.history_page',
+        conversationId: msg.conversationId,
+        messages,
+        hasMore: false,
+      }
+      ws.send(JSON.stringify(reply))
+      return
+    }
+
+    if (msg.type === 'chat.stop') {
+      const conv = await this.#getPrimaryConversation(botId)
+      await conv.abort(BACKGROUND_CONTEXT)
+      return
+    }
+
+    // chat.send
+    const harness = await this.#ensureHarness(botId)
+    const conv = await harness.root(BACKGROUND_CONTEXT)
+
+    if (msg.quotePostId && this.env.DB) {
+      const repo = new AgoraRepository(createD1Executor(this.env.DB))
+      const post = await repo.getPostById(msg.quotePostId, OWNER_USER_ID)
+      if (post) {
+        this.#quotedPostByConv.set(
+          String(conv.id),
+          `帖子正文：${post.content}\n来源：${post.sources.map((s) => `${s.title} (${s.url})`).join('; ') || '无'}`,
+        )
+      }
+    } else {
+      this.#quotedPostByConv.delete(String(conv.id))
+    }
+
+    await this.#armAlarm({ ...harness.wake(), active: true })
+    const submission = await conv.submit(
+      {
+        type: 'input',
+        content: msg.text,
+        requestId: msg.requestId,
+      },
+      BACKGROUND_CONTEXT,
+    )
+
+    const watch = await conv.watch(BACKGROUND_CONTEXT)
+    let streamedLen = 0
+    const pendingMessageId = `msg_${String(submission.id)}`
+
+    watch.start(async (call) => {
+      if (call.kind !== 'value') return
+      const live = call.value.docs['pi.live'] as
+        | { generation?: { partial?: { content?: unknown } } }
+        | undefined
+      const partialText = extractTextFromContent(live?.generation?.partial?.content)
+      if (partialText.length > streamedLen) {
+        const delta = partialText.slice(streamedLen)
+        streamedLen = partialText.length
+        this.#broadcast(
+          {
+            type: 'message.delta',
+            conversationId: msg.conversationId,
+            messageId: pendingMessageId,
+            delta,
+          },
+          msg.conversationId,
+        )
+      }
+    })
+
+    try {
+      const settled = await submission.wait(BACKGROUND_CONTEXT)
+      let finalText = ''
+      let answerId = pendingMessageId
+      let answerEntryNum = Date.now()
+      if (settled.status === 'done' && settled.type === 'input' && settled.answer) {
+        answerId = String(settled.answer)
+        const parsedNum = Number(settled.answer)
+        if (Number.isFinite(parsedNum) && parsedNum > 0) answerEntryNum = parsedNum
+        const answerEntry = await conv.commit(
+          (tx) => tx.entry(AssistantEntry, settled.answer),
+          BACKGROUND_CONTEXT,
+        )
+        const modelMsgs = (answerEntry as { model?: Array<{ content?: unknown }> } | undefined)
+          ?.model
+        finalText = (modelMsgs ?? [])
+          .map((m) => extractTextFromContent(m?.content))
+          .join('')
+          .trim()
+      }
+
+      if (finalText.length > streamedLen) {
+        this.#broadcast(
+          {
+            type: 'message.delta',
+            conversationId: msg.conversationId,
+            messageId: answerId,
+            delta: finalText.slice(streamedLen),
+          },
+          msg.conversationId,
+        )
+      }
+
+      const now = Date.now()
+      this.#broadcast(
+        {
+          type: 'message.done',
+          conversationId: msg.conversationId,
+          messageId: answerId,
+          content: finalText,
+          createdAt: now,
+        },
+        msg.conversationId,
+      )
+
+      if (this.env.DB && finalText) {
+        const sql = createD1Executor(this.env.DB)
+        const repo = new AgoraRepository(sql)
+        await repo.updateBotLastChat(botId, finalText, now)
+
+        const episodes = new EpisodesStore(sql)
+        await episodes.recordEpisode({
+          botId,
+          userId: OWNER_USER_ID,
+          conversationId: msg.conversationId,
+          firstEntryId: answerEntryNum,
+          answerEntryId: answerEntryNum,
+          topics: [msg.text.slice(0, 30)],
+          summary: `${msg.text.slice(0, 25)}：${finalText.slice(0, 32)}`.slice(0, 60),
+        })
+      }
+    } finally {
+      await watch.stop()
+      await this.#armAlarm(harness.wake())
+    }
+  }
+
+  override async alarm(): Promise<void> {
+    if (!this.#botId) return
+    const botId = this.#botId
+    const harness = await this.#ensureHarness(botId)
+    await this.#armAlarm({ ...harness.wake(), active: true })
+    harness.resume()
+
+    if (!this.env.DB) return
+    const repo = new AgoraRepository(createD1Executor(this.env.DB))
+    const schedules = await repo.listBotSchedules(botId)
+    const now = Date.now()
+
+    for (const sch of schedules) {
+      if (sch.status !== 'active' || sch.nextRunAt === null || sch.nextRunAt > now) continue
+
+      const runKey = `${sch.id}:${sch.nextRunAt}`
+      const alreadyRan = this.ctx.storage.sql
+        .exec<{ run_key: string }>('SELECT run_key FROM agora_alarm_runs WHERE run_key = ?', runKey)
+        .toArray()
+      if (alreadyRan.length > 0) continue
+
+      this.ctx.storage.sql.exec(
+        'INSERT INTO agora_alarm_runs (run_key, executed_at) VALUES (?, ?)',
+        runKey,
+        now,
+      )
+
+      const nextRunAt = computeNextCronRun(sch.cronExpr, now, sch.timezone)
+      await repo.advanceScheduleRun(botId, sch.id, { nextRunAt })
+
+      try {
+        const { defaultModel } = createAgoraModels(this.env)
+        const schedConv = await harness.createConversation(
+          { ownership: { kind: 'ownerless' }, agent: { model: defaultModel } },
+          BACKGROUND_CONTEXT,
+        )
+        const sub = await schedConv.submit(
+          {
+            type: 'input',
+            content: `[定时任务：${sch.title}]\n${sch.prompt}`,
+            requestId: `alarm:${runKey}`,
+          },
+          BACKGROUND_CONTEXT,
+        )
+        const settled = await sub.wait(BACKGROUND_CONTEXT)
+        let summary = '已完成巡逻执行。'
+        if (settled.status === 'done' && settled.type === 'input' && settled.answer) {
+          const entry = await schedConv.commit(
+            (tx) => tx.entry(AssistantEntry, settled.answer),
+            BACKGROUND_CONTEXT,
+          )
+          const modelMsgs = (entry as { model?: Array<{ content?: unknown }> } | undefined)?.model
+          const text = (modelMsgs ?? [])
+            .map((m) => extractTextFromContent(m?.content))
+            .join('')
+            .trim()
+          if (text) summary = text.slice(0, 200)
+        }
+        await repo.advanceScheduleRun(botId, sch.id, {
+          nextRunAt,
+          lastRunAt: Date.now(),
+          lastStatus: 'ok',
+          lastSummary: summary,
+        })
+        this.#broadcast({ type: 'bot.state_changed', botId })
+      } catch (err) {
+        await repo.advanceScheduleRun(botId, sch.id, {
+          nextRunAt,
+          lastRunAt: Date.now(),
+          lastStatus: 'error',
+          lastSummary: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
+
+    await this.#armAlarm(harness.wake())
   }
 }

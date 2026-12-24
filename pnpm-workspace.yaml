@@ -1,4 +1,5 @@
 allowBuilds:
+  protobufjs: false
   workerd: true
 minimumReleaseAgeExclude:
   - '@astryx-vue/core@0.60.0'

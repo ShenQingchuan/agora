@@ -278,7 +278,15 @@ export class AgoraRepository {
 
   async updateBot(
     botId: string,
-    patch: { name?: string; avatarSeed?: string; visibility?: BotVisibility },
+    patch: {
+      name?: string
+      avatarSeed?: string
+      visibility?: BotVisibility
+      roleSummary?: string
+      instructions?: string
+      memoryInstructions?: string
+      defaultChannel?: string
+    },
   ): Promise<BotDetailDTO | undefined> {
     const sets: string[] = []
     const params: SqlParam[] = []
@@ -294,12 +302,67 @@ export class AgoraRepository {
       sets.push('visibility = ?')
       params.push(patch.visibility)
     }
+    if (patch.roleSummary !== undefined) {
+      sets.push('role_summary = ?')
+      params.push(patch.roleSummary)
+    }
+    if (patch.instructions !== undefined) {
+      sets.push('instructions = ?')
+      params.push(patch.instructions)
+    }
+    if (patch.memoryInstructions !== undefined) {
+      sets.push('memory_instructions = ?')
+      params.push(patch.memoryInstructions)
+    }
+    if (patch.defaultChannel !== undefined) {
+      sets.push('default_channel = ?')
+      params.push(patch.defaultChannel)
+    }
     if (sets.length === 0) return this.getBotById(botId)
 
     sets.push('updated_at = ?')
     params.push(Date.now(), botId)
     await this.sql.execute(`UPDATE bots SET ${sets.join(', ')} WHERE id = ?`, params)
     return this.getBotById(botId)
+  }
+
+  async updateBotLastChat(botId: string, preview: string, at = Date.now()): Promise<void> {
+    const trimmed = preview.replace(/\s+/g, ' ').trim().slice(0, 140)
+    await this.sql.execute(
+      'UPDATE bots SET last_chat_preview = ?, last_chat_at = ?, updated_at = ? WHERE id = ?',
+      [trimmed, at, at, botId],
+    )
+  }
+
+  async advanceScheduleRun(
+    botId: string,
+    scheduleId: string,
+    update: {
+      nextRunAt: number | null
+      lastRunAt?: number
+      lastStatus?: 'ok' | 'error'
+      lastSummary?: string
+    },
+  ): Promise<void> {
+    const sets: string[] = ['next_run_at = ?', 'updated_at = ?']
+    const params: SqlParam[] = [update.nextRunAt, Date.now()]
+    if (update.lastRunAt !== undefined) {
+      sets.push('last_run_at = ?')
+      params.push(update.lastRunAt)
+    }
+    if (update.lastStatus !== undefined) {
+      sets.push('last_status = ?')
+      params.push(update.lastStatus)
+    }
+    if (update.lastSummary !== undefined) {
+      sets.push('last_summary = ?')
+      params.push(update.lastSummary.slice(0, 240))
+    }
+    params.push(scheduleId, botId)
+    await this.sql.execute(
+      `UPDATE bot_schedules SET ${sets.join(', ')} WHERE id = ? AND bot_id = ?`,
+      params,
+    )
   }
 
   async deleteBot(botId: string): Promise<boolean> {

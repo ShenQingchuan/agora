@@ -86,7 +86,13 @@ watch(
         <header class="bot-list-head">
           <h1>我的 Bot</h1>
           <RouterLink to="/bots/new" class="bot-add-btn" title="新建 Bot" aria-label="新建 Bot">
-            <BotPlus :size="20" color="currentColor" variant="soft" trigger="parent" />
+            <BotPlus
+              :size="20"
+              color="var(--agora-icon-ink)"
+              variant="soft"
+              :active="false"
+              trigger="parent"
+            />
           </RouterLink>
         </header>
 
@@ -199,7 +205,13 @@ watch(
               aria-label="收起设置抽屉"
               @click="showProfileDrawer = false"
             >
-              <CircleX :size="20" color="currentColor" variant="soft" trigger="parent" />
+              <CircleX
+                :size="20"
+                color="var(--agora-icon-subtle)"
+                variant="soft"
+                :active="false"
+                trigger="parent"
+              />
             </button>
             <BotAvatar :seed="activeBot.avatarSeed" :size="64" />
             <h2>{{ activeBot.name }}</h2>
@@ -306,18 +318,19 @@ watch(
 }
 
 .bot-add-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--astryx-radius-element);
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-primary);
   display: grid;
   place-items: center;
   text-decoration: none;
+  transition: background-color 140ms ease;
 }
 
 .bot-add-btn:hover {
-  opacity: 0.9;
+  background: var(--agora-overlay-hover);
 }
 
 .bot-search-wrap {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, Paperclip, Stop } from 'kubai-icons-vue'
+import { Paperclip, Send, Stop } from 'kubai-icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import BotAvatar from './BotAvatar.vue'
 import {
@@ -251,11 +251,10 @@ function handleKeydown(e: KeyboardEvent) {
         @mousedown.prevent="selectOption(opt)"
       >
         <BotAvatar v-if="opt.avatarSeed" :seed="opt.avatarSeed" :size="22" />
-        <span v-else class="composer-popover-badge">
-          {{ opt.kind === 'mention' ? '@' : '/' }}
-        </span>
         <span class="composer-popover-meta">
-          <span class="composer-popover-label">{{ opt.label }}</span>
+          <span class="composer-popover-label" :class="{ 'is-slash': opt.kind === 'slash' }">
+            {{ opt.avatarSeed ? opt.label : `${opt.kind === 'mention' ? '@' : '/'}${opt.label}` }}
+          </span>
           <span v-if="opt.description" class="composer-popover-desc">{{ opt.description }}</span>
         </span>
       </button>
@@ -370,7 +369,14 @@ function handleKeydown(e: KeyboardEvent) {
           @click="submit"
         >
           <Stop v-if="streaming" :size="16" color="currentColor" variant="soft" trigger="parent" />
-          <ArrowUp v-else :size="18" color="currentColor" variant="soft" trigger="parent" />
+          <Send
+            v-else
+            :size="18"
+            color="currentColor"
+            variant="soft"
+            :active="false"
+            trigger="parent"
+          />
         </button>
       </div>
     </div>
@@ -581,20 +587,6 @@ function handleKeydown(e: KeyboardEvent) {
   background: var(--astryx-color-overlay-hover);
 }
 
-.composer-popover-badge {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--astryx-radius-full);
-  background: var(--astryx-color-neutral);
-  color: var(--astryx-color-text-primary);
-  display: grid;
-  place-items: center;
-  font-family: var(--agora-font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
 .composer-popover-meta {
   display: flex;
   flex-direction: column;
@@ -604,6 +596,11 @@ function handleKeydown(e: KeyboardEvent) {
 .composer-popover-label {
   font-size: 13.5px;
   font-weight: 600;
+}
+
+.composer-popover-label.is-slash {
+  font-family: var(--agora-font-mono);
+  font-size: 13px;
 }
 
 .composer-popover-desc {
