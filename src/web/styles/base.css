@@ -9,6 +9,14 @@
   --astryx-font-family-body: var(--agora-font-sans);
   --astryx-font-family-heading: var(--agora-font-sans);
   --astryx-font-family-code: var(--agora-font-mono);
+
+  /* Semantic aliases aligned with Artideck agora-ui tokens.css (Light / Dark) */
+  --agora-bg: light-dark(#ffffff, #1b1b1b);
+  --agora-surface-subtle: light-dark(#f1f1f1, #262626);
+  --agora-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+  --agora-neutral: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+  --agora-overlay-hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06));
+  --agora-text-muted: light-dark(#737373, #8e8e8e);
 }
 
 *,
@@ -21,10 +29,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--astryx-color-background-surface);
+  background: var(--agora-bg);
   color: var(--astryx-color-text-primary);
   font-family: var(--agora-font-sans);
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }

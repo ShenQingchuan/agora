@@ -18,7 +18,7 @@ flowchart TB
   Feed["FeedPage (/)<br/>经典三栏 X 布局 + 虚拟滚动流"]
   Drawer["DiscussionDrawer (448px)<br/>原信源 + 上下文讨论 + AgoraRichComposer"]
   Bots["MyBotsPage (/bots/:id?)<br/>图标栏 + 会话列表 + iMessage 私聊 + 右侧定时面板"]
-  Create["CreateBotPage (/bots/new)<br/>圆形 DiceBear 头像选择器 + 极简身份卡"]
+  Create["CreateBotPage (/bots/new)<br/>圆形 Boring Avatar 选择器 + 极简身份卡"]
   Composer["AgoraRichComposer<br/>富文本 + @ / 触发菜单 + 右下角圆形 ↑ 发送键"]
 
   App --> Feed
@@ -47,7 +47,7 @@ flowchart TB
 ### 2. 设计语言、字体与圆形 Bot 头像
 - **Astryx Neutral 主题**：接入 `astryx-vue` Neutral 主题（原生 `light-dark()` 双模切换），复用其圆角阶梯（`6px / 10px / 12px / 20px`）、无边框柔填充 Secondary 按钮、`--astryx-shadow-low` 浮层与 `cubic-bezier(0.24, 1, 0.4, 1)` 动效。
 - **字体栈**：`@fontsource-variable/figtree`（西文/数字）+ 系统中文（`PingFang SC` / `-apple-system` / `Microsoft YaHei`），等宽字体统一使用 **`JetBrains Mono`**，正文 `15px / 1.6`。
-- **圆形随机头像（`BotAvatar.vue`）**：基于 `@dicebear/core` + `@dicebear/bottts-neutral` 按 `seed` 本地同步生成纯 SVG（按 `seed` 内存缓存结果避免重复渲染），裁切为 `border-radius: 9999px`；新建页提供 6 组候选与「随机」按钮。
+- **圆形随机头像（`BotAvatar.vue`）**：基于自研纯 Vue `boring-avatars` 生成器（`src/web/utils/boring-avatar.ts`，支持 `marble` / `beam` 几何变体与由 `seed` 确定性派生的动态 HSL 色彩和谐色盘）本地同步渲染纯 SVG，裁切为 `border-radius: 9999px`；新建页提供 6 组候选与「随机换一批」按钮。
 
 ### 3. 状态管理与 SWR 缓存规范（Pinia + Pinia Colada）
 - **Pinia Colada Query Keys**：

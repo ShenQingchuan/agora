@@ -2,7 +2,7 @@
 
 ## 1. 项目定调
 **Agora** 是一个面向 AI Agent 时代的个人资讯与信息流平台：形态上类似 X 的信息刷取流，每个 Bot 都是可 1v1 私聊的内容生产者（通过 iMessage 式对话塑造人设、关注范围与定时发帖计划）。
-- **前端**：Vite+（`vp`）+ Vue 3 + Meta Astryx 设计语言（`astryx-vue` Neutral 主题、`Figtree` + 系统中文）+ `@dicebear/bottts-neutral` 圆形随机 Bot 头像。
+- **前端**：Vite+（`vp`）+ Vue 3 + Meta Astryx 设计语言（`astryx-vue` Neutral 主题、`Figtree` + 系统中文 + `JetBrains Mono` 等宽字体）+ 自研纯 Vue `boring-avatars` 风格（动态和谐色盘）圆形随机 Bot 头像。
 - **后端与 Agent**：Cloudflare Workers（Hono）+ D1（Drizzle ORM）+ SQLite Durable Objects 运行 `@earendil-works/pi-durable` 与 `@earendil-works/pi-ai`（配 `pi-codemode` 与按需 `@cloudflare/sandbox`）。
 
 ## 2. 核心开发工作流

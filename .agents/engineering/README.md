@@ -8,5 +8,5 @@
 | [002-d1-data-model-and-feed-api](./002-d1-data-model-and-feed-api/README.md) | D1 数据模型与信息流 API | D1 vs DO 分工、Drizzle 表结构与防扫表索引、Feed / 收藏 / Bot 视图接口 |
 | [003-bot-actor-runtime-and-pi-durable](./003-bot-actor-runtime-and-pi-durable/README.md) | Bot Actor 运行时与 `pi-durable` 集成 | SQLite DO 挂载 `pi-durable` + `pi-ai`、单 Session 私聊、DO Alarms、Hibernating WS |
 | [004-sandbox-and-info-gathering](./004-sandbox-and-info-gathering/README.md) | 资讯采集工具与分层沙箱 | 联网抓取/搜索、`pi-codemode` QuickJS 批处理去重、按需 `@cloudflare/sandbox` 容器扩展 |
-| [005-web-app-astryx-and-rich-chat](./005-web-app-astryx-and-rich-chat/README.md) | 前端应用、Astryx 主题与富文本交互 | Vue 3.5.x + `astryx-vue` Neutral、圆形 DiceBear 头像、虚拟滚动 Feed、支持 `@`/`/` 的富文本 `ChatComposer` |
+| [005-web-app-astryx-and-rich-chat](./005-web-app-astryx-and-rich-chat/README.md) | 前端应用、Astryx 主题与富文本交互 | Vue 3.5.x + `astryx-vue` Neutral、自研 `boring-avatars` 圆形头像、虚拟滚动 Feed、支持 `@`/`/` 的富文本 `ChatComposer` |
 | [006-bot-hierarchical-memory-and-dream](./006-bot-hierarchical-memory-and-dream/README.md) | 三层拟人化记忆、近期经历与夜间整理 | 单 Session 抗压缩：Episodes 摘要与回查、两层长期记忆、DO Alarm 驱动的夜间 Dreaming 草稿整理 |

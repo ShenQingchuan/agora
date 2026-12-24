@@ -1,0 +1,565 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import BotAvatar from './BotAvatar.vue'
+import {
+  createPastedSnippet,
+  filterTriggerOptions,
+  insertTriggerToken,
+  isTriggerNavBlocked,
+  parseActiveTrigger,
+  shouldCollapsePaste,
+  shouldSubmitOnKeydown,
+  type ActiveTrigger,
+  type ComposerSubmitPayload,
+  type ComposerToken,
+  type PastedSnippet,
+  type TriggerOption,
+} from '../composables/rich-composer'
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: string
+    placeholder?: string
+    disabled?: boolean
+    streaming?: boolean
+    mentionOptions?: TriggerOption[]
+    slashOptions?: TriggerOption[]
+  }>(),
+  {
+    modelValue: '',
+    placeholder: '发消息，输入 @ 引用或 / 快捷指令…',
+    disabled: false,
+    streaming: false,
+    mentionOptions: () => [],
+    slashOptions: () => [],
+  },
+)
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  submit: [payload: ComposerSubmitPayload]
+  stop: []
+}>()
+
+const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const draft = ref(props.modelValue)
+const isComposing = ref(false)
+const activeTrigger = ref<ActiveTrigger | null>(null)
+const highlightedIndex = ref(0)
+const tokens = ref<ComposerToken[]>([])
+const pastes = ref<PastedSnippet[]>([])
+
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val !== draft.value) draft.value = val
+  },
+)
+
+const allOptions = computed<TriggerOption[]>(() => [...props.mentionOptions, ...props.slashOptions])
+
+const visibleOptions = computed<TriggerOption[]>(() => {
+  if (!activeTrigger.value) return []
+  return filterTriggerOptions(allOptions.value, activeTrigger.value.kind, activeTrigger.value.query)
+})
+
+const showPopover = computed(() => activeTrigger.value !== null && visibleOptions.value.length > 0)
+
+const canSubmit = computed(() => {
+  if (props.disabled) return false
+  return draft.value.trim().length > 0 || pastes.value.length > 0
+})
+
+function resizeTextarea() {
+  const el = textareaRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 180)}px`
+}
+
+function updateTriggerFromCaret() {
+  if (isComposing.value) return
+  const el = textareaRef.value
+  if (!el) {
+    activeTrigger.value = null
+    return
+  }
+  const trigger = parseActiveTrigger(draft.value, el.selectionStart ?? draft.value.length)
+  activeTrigger.value = trigger
+  highlightedIndex.value = 0
+}
+
+function handleInput(e: Event) {
+  const target = e.target as HTMLTextAreaElement
+  draft.value = target.value
+  emit('update:modelValue', draft.value)
+  resizeTextarea()
+  updateTriggerFromCaret()
+}
+
+function handleCompositionStart() {
+  isComposing.value = true
+}
+
+function handleCompositionEnd() {
+  isComposing.value = false
+  updateTriggerFromCaret()
+}
+
+function selectOption(option: TriggerOption) {
+  if (!activeTrigger.value) return
+  const result = insertTriggerToken(draft.value, activeTrigger.value, option)
+  draft.value = result.nextText
+  emit('update:modelValue', draft.value)
+
+  if (!tokens.value.some((t) => t.type === result.token.type && t.id === result.token.id)) {
+    tokens.value = [...tokens.value, result.token]
+  }
+  activeTrigger.value = null
+
+  nextTick(() => {
+    const el = textareaRef.value
+    if (el) {
+      el.focus()
+      el.setSelectionRange(result.nextCaret, result.nextCaret)
+      resizeTextarea()
+    }
+  })
+}
+
+function removeToken(index: number) {
+  tokens.value = tokens.value.filter((_, i) => i !== index)
+}
+
+function removePaste(id: string) {
+  pastes.value = pastes.value.filter((p) => p.id !== id)
+}
+
+function handlePaste(e: ClipboardEvent) {
+  const pasted = e.clipboardData?.getData('text/plain')
+  if (!pasted || !shouldCollapsePaste(pasted)) return
+  e.preventDefault()
+  pastes.value = [...pastes.value, createPastedSnippet(pasted)]
+}
+
+function submit() {
+  if (props.streaming) {
+    emit('stop')
+    return
+  }
+  if (!canSubmit.value) return
+  emit('submit', {
+    text: draft.value.trim(),
+    tokens: [...tokens.value],
+    pastes: [...pastes.value],
+  })
+  draft.value = ''
+  tokens.value = []
+  pastes.value = []
+  activeTrigger.value = null
+  emit('update:modelValue', '')
+  nextTick(() => resizeTextarea())
+}
+
+function insertTriggerSymbol(symbol: '@' | '/') {
+  const el = textareaRef.value
+  if (!el || props.disabled) return
+  const pos = el.selectionStart ?? draft.value.length
+  const prefix = pos > 0 && !/\s/.test(draft.value[pos - 1] ?? '') ? ' ' : ''
+  const insertion = `${prefix}${symbol}`
+  draft.value = draft.value.slice(0, pos) + insertion + draft.value.slice(pos)
+  emit('update:modelValue', draft.value)
+  nextTick(() => {
+    const nextPos = pos + insertion.length
+    el.focus()
+    el.setSelectionRange(nextPos, nextPos)
+    updateTriggerFromCaret()
+  })
+}
+
+function handleKeydown(e: KeyboardEvent) {
+  if (isTriggerNavBlocked(isComposing.value, e)) return
+
+  if (showPopover.value) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      highlightedIndex.value = (highlightedIndex.value + 1) % visibleOptions.value.length
+      return
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      highlightedIndex.value =
+        (highlightedIndex.value - 1 + visibleOptions.value.length) % visibleOptions.value.length
+      return
+    }
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      const selected = visibleOptions.value[highlightedIndex.value]
+      if (selected) {
+        e.preventDefault()
+        selectOption(selected)
+        return
+      }
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      activeTrigger.value = null
+      return
+    }
+  }
+
+  if (shouldSubmitOnKeydown(e, isComposing.value)) {
+    e.preventDefault()
+    submit()
+  }
+}
+</script>
+
+<template>
+  <div class="composer-inset">
+    <div v-if="showPopover" class="composer-popover" role="listbox" aria-label="快捷触发菜单">
+      <div class="composer-popover-title">
+        {{ activeTrigger?.kind === 'mention' ? '引用对象' : '快捷指令' }}
+      </div>
+      <button
+        v-for="(opt, idx) in visibleOptions"
+        :key="`${opt.kind}-${opt.id}`"
+        type="button"
+        class="composer-popover-item"
+        :class="{ 'is-highlighted': idx === highlightedIndex }"
+        role="option"
+        :aria-selected="idx === highlightedIndex"
+        @mousedown.prevent="selectOption(opt)"
+      >
+        <BotAvatar v-if="opt.avatarSeed" :seed="opt.avatarSeed" :size="22" />
+        <span v-else class="composer-popover-badge">
+          {{ opt.kind === 'mention' ? '@' : '/' }}
+        </span>
+        <span class="composer-popover-meta">
+          <span class="composer-popover-label">{{ opt.label }}</span>
+          <span v-if="opt.description" class="composer-popover-desc">{{ opt.description }}</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="composer-shell">
+      <div v-if="tokens.length > 0 || pastes.length > 0" class="composer-chips">
+        <span v-for="(token, i) in tokens" :key="`${token.type}-${token.id}`" class="composer-chip">
+          <span class="composer-chip-prefix">{{ token.type === 'mention' ? '@' : '/' }}</span>
+          <span>{{ token.label }}</span>
+          <button
+            type="button"
+            class="composer-chip-close"
+            aria-label="移除标记"
+            @click="removeToken(i)"
+          >
+            ×
+          </button>
+        </span>
+
+        <span v-for="snippet in pastes" :key="snippet.id" class="composer-chip is-paste">
+          <span class="composer-chip-label">已折叠粘贴 · {{ snippet.charCount }} 字</span>
+          <button
+            type="button"
+            class="composer-chip-close"
+            aria-label="移除粘贴文本"
+            @click="removePaste(snippet.id)"
+          >
+            ×
+          </button>
+        </span>
+      </div>
+
+      <textarea
+        ref="textareaRef"
+        :value="draft"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        rows="1"
+        class="composer-textarea"
+        @input="handleInput"
+        @click="updateTriggerFromCaret"
+        @keyup="updateTriggerFromCaret"
+        @keydown="handleKeydown"
+        @paste="handlePaste"
+        @compositionstart="handleCompositionStart"
+        @compositionend="handleCompositionEnd"
+      />
+
+      <div class="composer-toolbar">
+        <div class="composer-tools">
+          <button
+            v-if="mentionOptions.length > 0"
+            type="button"
+            class="composer-tool-btn"
+            title="引用 Bot 或频道 (@)"
+            aria-label="插入 @"
+            @click="insertTriggerSymbol('@')"
+          >
+            @
+          </button>
+          <button
+            v-if="slashOptions.length > 0"
+            type="button"
+            class="composer-tool-btn"
+            title="快捷指令 (/)"
+            aria-label="插入 /"
+            @click="insertTriggerSymbol('/')"
+          >
+            /
+          </button>
+        </div>
+        <button
+          type="button"
+          class="composer-send-btn"
+          :class="{ 'is-ready': canSubmit || streaming }"
+          :disabled="!canSubmit && !streaming"
+          :aria-label="streaming ? '停止生成' : '发送消息'"
+          @click="submit"
+        >
+          <svg
+            v-if="streaming"
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <rect x="2" y="2" width="8" height="8" rx="1.5" />
+          </svg>
+          <svg
+            v-else
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 19V5" />
+            <path d="m6 11 6-6 6 6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.composer-inset {
+  position: relative;
+  padding: 12px 16px 16px;
+}
+
+.composer-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 10px 16px;
+  border-radius: 20px;
+  background: var(--agora-surface-subtle);
+  box-shadow: var(--astryx-shadow-low);
+  transition: box-shadow 140ms cubic-bezier(0.24, 1, 0.4, 1);
+}
+
+.composer-shell:focus-within {
+  box-shadow: var(--astryx-shadow-med);
+}
+
+.composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.composer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--astryx-radius-full);
+  background: var(--astryx-color-background-surface);
+  color: var(--astryx-color-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.composer-chip.is-paste {
+  font-family: var(--agora-font-mono);
+  font-size: 11.5px;
+}
+
+.composer-chip-prefix {
+  color: var(--astryx-color-text-secondary);
+}
+
+.composer-chip-close {
+  border: none;
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.composer-chip-close:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.composer-textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--astryx-color-text-primary);
+  font-family: var(--agora-font-sans);
+  font-size: 14.5px;
+  line-height: 1.55;
+  min-height: 24px;
+  max-height: 180px;
+  padding: 0;
+}
+
+.composer-textarea::placeholder {
+  color: var(--astryx-color-text-secondary);
+}
+
+.composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.composer-tool-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--astryx-radius-full);
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font-family: var(--agora-font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.composer-tool-btn:hover {
+  background: var(--agora-overlay-hover);
+  color: var(--astryx-color-text-primary);
+}
+
+.composer-send-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--astryx-radius-full);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: not-allowed;
+  background: var(--astryx-color-neutral);
+  color: var(--astryx-color-text-disabled);
+  transition:
+    background 125ms cubic-bezier(0.24, 1, 0.4, 1),
+    color 125ms cubic-bezier(0.24, 1, 0.4, 1),
+    transform 125ms cubic-bezier(0.24, 1, 0.4, 1);
+}
+
+.composer-send-btn.is-ready {
+  cursor: pointer;
+  background: var(--astryx-color-accent);
+  color: var(--astryx-color-on-accent);
+}
+
+.composer-send-btn.is-ready:hover {
+  transform: scale(1.04);
+}
+
+.composer-popover {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(100% - 8px);
+  z-index: 30;
+  border-radius: var(--astryx-radius-container);
+  background: var(--astryx-color-background-popover);
+  border: 1px solid var(--astryx-color-border);
+  box-shadow: var(--astryx-shadow-med);
+  padding: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.composer-popover-title {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--astryx-color-text-secondary);
+}
+
+.composer-popover-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  color: var(--astryx-color-text-primary);
+  padding: 8px 10px;
+  border-radius: var(--astryx-radius-element);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.composer-popover-item.is-highlighted,
+.composer-popover-item:hover {
+  background: var(--astryx-color-overlay-hover);
+}
+
+.composer-popover-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--astryx-radius-full);
+  background: var(--astryx-color-neutral);
+  color: var(--astryx-color-text-primary);
+  display: grid;
+  place-items: center;
+  font-family: var(--agora-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.composer-popover-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.composer-popover-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.composer-popover-desc {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

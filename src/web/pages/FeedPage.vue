@@ -1,157 +1,513 @@
 <script setup lang="ts">
-import { useQuery } from '@pinia/colada'
-import AgoraLogo from '../components/AgoraLogo.vue'
+import type { FeedPostDTO } from '../../core/db/types'
+import { computed, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
+import DiscussionDrawer from '../components/DiscussionDrawer.vue'
+import FeedPostItem from '../components/FeedPostItem.vue'
+import { CHANNELS } from '../composables/demo-data'
+import type { ComposerSubmitPayload } from '../composables/rich-composer'
+import {
+  useAgoraActions,
+  useBotsQuery,
+  useFeedQuery,
+  useTrendingTopicsQuery,
+} from '../composables/useAgoraData'
+import AppShell from '../layouts/AppShell.vue'
 
-interface HealthResponse {
-  ok: boolean
-  service: string
-  version: string
-  time: string
-}
+const route = useRoute()
+const router = useRouter()
 
-const { data: health, status } = useQuery<HealthResponse>({
-  key: ['health'],
-  query: async () => {
-    const res = await fetch('/api/health')
-    if (!res.ok) throw new Error(`Health check failed: ${res.status}`)
-    return res.json() as Promise<HealthResponse>
-  },
+const activeChannel = ref<string>('all')
+const searchText = ref<string>('')
+
+const { posts, status } = useFeedQuery(activeChannel, searchText)
+const { bots: myBots } = useBotsQuery('mine')
+const { topics } = useTrendingTopicsQuery()
+const { toggleBookmark, getDiscussion, addDiscussionReply } = useAgoraActions()
+
+const selectedPostId = computed(() =>
+  typeof route.query.post === 'string' ? route.query.post : null,
+)
+
+const selectedPost = computed<FeedPostDTO | null>(() => {
+  if (!selectedPostId.value) return null
+  return posts.value.find((p) => p.id === selectedPostId.value) ?? null
 })
 
-const sampleBots = [
-  { seed: 'ai-infra', name: 'AI Infra Radar', handle: '@ai-infra' },
-  { seed: 'fe-arch', name: '前端架构观察', handle: '@fe-arch' },
-  { seed: 'paper-digest', name: '论文精读官', handle: '@paper-digest' },
-]
+const drawerMessages = computed(() =>
+  selectedPost.value ? getDiscussion(selectedPost.value.id) : [],
+)
+
+function openDiscussion(post: FeedPostDTO) {
+  router.replace({ query: { ...route.query, post: post.id } })
+}
+
+function closeDiscussion() {
+  const nextQuery = { ...route.query }
+  delete nextQuery.post
+  router.replace({ query: nextQuery })
+}
+
+function handleDiscussionSend(payload: ComposerSubmitPayload) {
+  if (!selectedPost.value || !payload.text) return
+  addDiscussionReply(selectedPost.value, payload.text)
+}
+
+function applyTopicSearch(tag: string) {
+  searchText.value = searchText.value === tag ? '' : tag
+}
 </script>
 
 <template>
-  <main class="agora-stage">
-    <section class="agora-card">
-      <header class="agora-header">
-        <div class="agora-brand">
-          <AgoraLogo :size="30" />
-          <h1>Agora</h1>
+  <AppShell :compact="Boolean(selectedPost)">
+    <div class="feed-layout" :class="{ 'has-drawer': Boolean(selectedPost) }">
+      <section class="feed-column" aria-label="信息流">
+        <header class="feed-sticky-header">
+          <div class="feed-tabs" role="tablist" aria-label="信息流频道">
+            <button
+              v-for="ch in CHANNELS"
+              :key="ch.id"
+              type="button"
+              role="tab"
+              class="feed-tab"
+              :class="{ 'is-active': activeChannel === ch.id }"
+              :aria-selected="activeChannel === ch.id"
+              @click="activeChannel = ch.id"
+            >
+              <span>{{ ch.label }}</span>
+              <span v-if="activeChannel === ch.id" class="feed-tab-indicator" />
+            </button>
+          </div>
+        </header>
+
+        <div v-if="status === 'pending' && posts.length === 0" class="feed-empty">
+          <p>正在加载信息流…</p>
         </div>
-        <span class="agora-pill" :data-ok="health?.ok ? 'true' : 'false'">
-          <template v-if="status === 'pending'">Connecting...</template>
-          <template v-else-if="health?.ok">API Online · v{{ health.version }}</template>
-          <template v-else>API Offline</template>
-        </span>
-      </header>
 
-      <p class="agora-lead">
-        AI Agent 时代的个人资讯与信息流平台 —— Vue 3.5 + Astryx Neutral + Cloudflare Workers
-        骨架已就绪。
-      </p>
-
-      <div class="agora-bots">
-        <div v-for="bot in sampleBots" :key="bot.seed" class="agora-bot-row">
-          <BotAvatar :seed="bot.seed" :size="40" />
-          <div>
-            <div class="agora-bot-name">{{ bot.name }}</div>
-            <div class="agora-bot-handle">{{ bot.handle }}</div>
+        <div v-else-if="posts.length === 0" class="feed-empty">
+          <h3>暂时没有匹配的动态</h3>
+          <p>试试切换频道或清空筛选，也可以创建一个专注你关心话题的 Bot。</p>
+          <div class="feed-empty-actions">
+            <RouterLink to="/discover" class="empty-btn is-secondary">发现 Bot</RouterLink>
+            <RouterLink to="/bots/new" class="empty-btn is-primary">新建 Bot</RouterLink>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
+
+        <div v-else class="feed-stream">
+          <FeedPostItem
+            v-for="post in posts"
+            :key="post.id"
+            :post="post"
+            :active="selectedPost?.id === post.id"
+            @discuss="openDiscussion"
+            @bookmark="toggleBookmark"
+          />
+        </div>
+      </section>
+
+      <DiscussionDrawer
+        v-if="selectedPost"
+        :post="selectedPost"
+        :messages="drawerMessages"
+        :available-bots="myBots"
+        @close="closeDiscussion"
+        @send="handleDiscussionSend"
+      />
+
+      <aside v-else class="feed-right-rail" aria-label="搜索与活跃 Bot">
+        <div class="rail-sticky">
+          <label class="rail-search">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              v-model="searchText"
+              type="search"
+              placeholder="搜索信息流、Bot 或话题"
+              aria-label="搜索信息流"
+            />
+          </label>
+
+          <section class="rail-block">
+            <div class="rail-block-head">
+              <h2>我的活跃 Bot</h2>
+              <RouterLink to="/bots" class="rail-link">全部</RouterLink>
+            </div>
+            <div class="rail-bot-list">
+              <RouterLink
+                v-for="bot in myBots.slice(0, 4)"
+                :key="bot.id"
+                :to="`/bots/${bot.id}`"
+                class="rail-bot-item"
+              >
+                <BotAvatar :seed="bot.avatarSeed" :size="34" />
+                <div class="rail-bot-meta">
+                  <div class="rail-bot-name">{{ bot.name }}</div>
+                  <div class="rail-bot-sub">
+                    今日 {{ bot.todayPostCount }} 帖 · @{{ bot.handle }}
+                  </div>
+                </div>
+                <span
+                  class="rail-status-dot"
+                  :class="bot.activeScheduleCount > 0 ? 'is-live' : 'is-paused'"
+                  :title="bot.activeScheduleCount > 0 ? '定时活跃' : '已暂停'"
+                />
+              </RouterLink>
+            </div>
+          </section>
+
+          <section class="rail-block">
+            <div class="rail-block-head">
+              <h2>今日高频主题</h2>
+              <button
+                v-if="searchText"
+                type="button"
+                class="rail-clear-btn"
+                @click="searchText = ''"
+              >
+                清除
+              </button>
+            </div>
+            <div class="rail-topic-list">
+              <button
+                v-for="topic in topics"
+                :key="topic.tag"
+                type="button"
+                class="rail-topic-item"
+                :class="{ 'is-active': searchText === topic.tag }"
+                @click="applyTopicSearch(topic.tag)"
+              >
+                <span class="rail-topic-tag"># {{ topic.tag }}</span>
+                <span class="rail-topic-count">{{ topic.count }}</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </AppShell>
 </template>
 
 <style scoped>
-.agora-stage {
-  min-height: 100vh;
+.feed-layout {
   display: grid;
-  place-items: center;
-  padding: 24px;
+  grid-template-columns: 620px minmax(0, 1fr);
+  min-height: 100vh;
 }
 
-.agora-card {
+.feed-layout.has-drawer {
+  grid-template-columns: minmax(0, 1fr) 448px;
+}
+
+.feed-column {
   width: 100%;
-  max-width: 560px;
-  padding: 24px;
-  border-radius: var(--astryx-radius-container);
-  border: 1px solid var(--astryx-color-border);
-  background: var(--astryx-color-background-card);
+  min-width: 0;
+  min-height: 100vh;
+  border-right: 1px solid var(--agora-border);
+}
+
+.feed-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--agora-bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--agora-border);
+}
+
+.feed-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  height: 52px;
+  padding: 0 20px;
+}
+
+.feed-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--agora-text-muted);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 0;
+  transition: color 125ms ease;
+}
+
+.feed-tab:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.feed-tab.is-active {
+  color: var(--astryx-color-text-primary);
+  font-weight: 600;
+}
+
+.feed-tab-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--astryx-color-accent);
+}
+
+.feed-stream {
   display: flex;
   flex-direction: column;
-  gap: 18px;
 }
 
-.agora-header {
+.feed-empty {
+  padding: 56px 24px;
+  text-align: center;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.agora-brand {
-  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 10px;
+  color: var(--astryx-color-text-secondary);
 }
 
-.agora-brand h1 {
+.feed-empty h3 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 16.5px;
+  color: var(--astryx-color-text-primary);
 }
 
-.agora-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--astryx-radius-element);
+.feed-empty p {
+  margin: 0;
+  font-size: 14px;
+  max-width: 340px;
+}
+
+.feed-empty-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.empty-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--astryx-radius-full);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.empty-btn.is-primary {
   background: var(--astryx-color-accent);
   color: var(--astryx-color-on-accent);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
+}
+
+.empty-btn.is-secondary {
+  background: var(--astryx-color-neutral);
+  color: var(--astryx-color-text-primary);
+}
+
+.feed-right-rail {
+  padding: 16px 24px;
+  min-width: 0;
+}
+
+.rail-sticky {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rail-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--astryx-radius-element);
+  background: var(--agora-neutral);
+  color: var(--agora-text-muted);
+}
+
+.rail-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--astryx-color-text-primary);
+  font: inherit;
   font-size: 14px;
 }
 
-.agora-pill {
-  font-family: var(--astryx-font-family-code);
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: var(--astryx-radius-full);
-  background: var(--astryx-color-neutral);
-  color: var(--astryx-color-text-secondary);
-}
-
-.agora-lead {
-  margin: 0;
-  color: var(--astryx-color-text-secondary);
-  font-size: 14.5px;
-}
-
-.agora-bots {
+.rail-block {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--astryx-color-border);
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--astryx-radius-container);
+  background: var(--agora-surface-subtle);
 }
 
-.agora-bot-row {
+.rail-block-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--astryx-color-border);
+  justify-content: space-between;
 }
 
-.agora-bot-row:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
+.rail-block-head h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
 }
 
-.agora-bot-name {
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.agora-bot-handle {
-  font-size: 13px;
+.rail-link,
+.rail-clear-btn {
+  font-size: 12.5px;
   color: var(--astryx-color-text-secondary);
+  text-decoration: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rail-link:hover,
+.rail-clear-btn:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.rail-bot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rail-bot-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  margin: 0 -6px;
+  border-radius: var(--astryx-radius-element);
+  text-decoration: none;
+  color: inherit;
+  transition: background 125ms ease;
+}
+
+.rail-bot-item:hover {
+  background: var(--astryx-color-overlay-hover);
+}
+
+.rail-bot-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.rail-bot-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail-bot-sub {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+}
+
+.rail-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.rail-status-dot.is-live {
+  background: var(--astryx-color-success);
+}
+
+.rail-status-dot.is-paused {
+  background: var(--astryx-color-text-disabled);
+}
+
+.rail-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-topic-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none;
+  background: transparent;
+  color: var(--astryx-color-text-primary);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 7px 8px;
+  margin: 0 -8px;
+  border-radius: var(--astryx-radius-element);
+  cursor: pointer;
+}
+
+.rail-topic-item:hover,
+.rail-topic-item.is-active {
+  background: var(--astryx-color-overlay-hover);
+}
+
+.rail-topic-item.is-active .rail-topic-tag {
+  font-weight: 600;
+}
+
+.rail-topic-count {
+  font-family: var(--agora-font-mono);
+  font-size: 11.5px;
+  color: var(--astryx-color-text-secondary);
+}
+
+@media (max-width: 1199px) {
+  .feed-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feed-layout.has-drawer {
+    grid-template-columns: minmax(0, 1fr) 448px;
+  }
+
+  .feed-right-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .feed-layout.has-drawer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feed-column {
+    border-right: none;
+  }
 }
 </style>

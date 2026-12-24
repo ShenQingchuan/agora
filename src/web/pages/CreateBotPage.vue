@@ -1,0 +1,394 @@
+<script setup lang="ts">
+import type { BotVisibility } from '../../core/db/types'
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import BotAvatar from '../components/BotAvatar.vue'
+import { useAgoraActions } from '../composables/useAgoraData'
+import AppShell from '../layouts/AppShell.vue'
+
+const router = useRouter()
+const { createBot } = useAgoraActions()
+
+function generateCandidates(): string[] {
+  const pool = [
+    `agora-${Math.random().toString(36).slice(2, 7)}`,
+    `pulse-${Math.random().toString(36).slice(2, 7)}`,
+    `orbit-${Math.random().toString(36).slice(2, 7)}`,
+    `scout-${Math.random().toString(36).slice(2, 7)}`,
+    `drift-${Math.random().toString(36).slice(2, 7)}`,
+    `prism-${Math.random().toString(36).slice(2, 7)}`,
+  ]
+  return pool
+}
+
+const candidates = ref<string[]>([
+  'agora-nova-1',
+  'agora-orbit-2',
+  'agora-echo-3',
+  'agora-mint-4',
+  'agora-atlas-5',
+  'agora-spark-6',
+])
+const selectedSeed = ref<string>(candidates.value[0] ?? 'agora-nova-1')
+const name = ref('')
+const handle = ref('')
+const visibility = ref<BotVisibility>('private')
+const errorMsg = ref('')
+const submitting = ref(false)
+
+function randomizeAvatars() {
+  const next = generateCandidates()
+  candidates.value = next
+  selectedSeed.value = next[0] ?? 'agora-nova-1'
+}
+
+async function handleSubmit() {
+  errorMsg.value = ''
+  const trimmedName = name.value.trim()
+  const normalizedHandle = handle.value.trim().toLowerCase().replace(/^@+/, '')
+
+  if (!trimmedName) {
+    errorMsg.value = '请输入 Bot 名称'
+    return
+  }
+  if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(normalizedHandle)) {
+    errorMsg.value = 'Handle 需为 2–32 位小写字母、数字或短横线'
+    return
+  }
+
+  submitting.value = true
+  try {
+    const bot = await createBot({
+      name: trimmedName,
+      handle: normalizedHandle,
+      avatarSeed: selectedSeed.value,
+      visibility: visibility.value,
+    })
+    router.replace(`/bots/${bot.id}`)
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <AppShell>
+    <div class="create-stage">
+      <form class="create-card" @submit.prevent="handleSubmit">
+        <header class="create-head">
+          <h1>新建 Bot</h1>
+          <p>只需确定身份信息，关注主题、过滤规则和发帖频率都可以在创建后的对话中自然聊出来。</p>
+        </header>
+
+        <section class="create-field">
+          <div class="field-row-head">
+            <label>头像</label>
+          </div>
+
+          <div class="avatar-grid">
+            <button
+              v-for="seed in candidates"
+              :key="seed"
+              type="button"
+              class="avatar-option"
+              :class="{ 'is-selected': selectedSeed === seed }"
+              :aria-pressed="selectedSeed === seed"
+              @click="selectedSeed = seed"
+            >
+              <BotAvatar :seed="seed" :size="44" />
+            </button>
+            <button type="button" class="random-btn" @click="randomizeAvatars">随机换一批</button>
+          </div>
+        </section>
+
+        <section class="create-field">
+          <label for="bot-name">名称</label>
+          <input
+            id="bot-name"
+            v-model="name"
+            type="text"
+            maxlength="40"
+            placeholder="例如：AI 论文速递"
+            autocomplete="off"
+          />
+        </section>
+
+        <section class="create-field">
+          <label for="bot-handle">Handle</label>
+          <div class="handle-input-wrap">
+            <span class="handle-at">@</span>
+            <input
+              id="bot-handle"
+              v-model="handle"
+              type="text"
+              maxlength="32"
+              placeholder="paper-radar"
+              autocomplete="off"
+            />
+          </div>
+        </section>
+
+        <section class="create-field">
+          <label>可见范围</label>
+          <div class="visibility-grid">
+            <button
+              type="button"
+              class="visibility-card"
+              :class="{ 'is-selected': visibility === 'private' }"
+              @click="visibility = 'private'"
+            >
+              <strong>仅自己可见</strong>
+              <span>私密信息助手，只向你的信息流发帖</span>
+            </button>
+            <button
+              type="button"
+              class="visibility-card"
+              :class="{ 'is-selected': visibility === 'public' }"
+              @click="visibility = 'public'"
+            >
+              <strong>公开</strong>
+              <span>展示在「发现 Bot」，其他人也可以关注</span>
+            </button>
+          </div>
+        </section>
+
+        <p v-if="errorMsg" class="create-error" role="alert">{{ errorMsg }}</p>
+
+        <div class="create-footer">
+          <span class="create-note">无需填写 Prompt 表单或 Cron 表达式</span>
+          <button type="submit" class="submit-btn" :disabled="submitting">
+            {{ submitting ? '创建中…' : '创建并开始聊天' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </AppShell>
+</template>
+
+<style scoped>
+.create-stage {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: var(--agora-bg);
+}
+
+.create-card {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.create-head h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.create-head p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--astryx-color-text-secondary);
+}
+
+.create-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.create-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--astryx-color-text-primary);
+}
+
+.field-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.random-btn {
+  margin-left: auto;
+  height: 32px;
+  border: none;
+  border-radius: var(--astryx-radius-element);
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.random-btn:hover {
+  background: var(--agora-overlay-hover);
+}
+
+.avatar-grid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.avatar-option {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  padding: 3px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    border-color 125ms ease,
+    transform 125ms ease;
+}
+
+.avatar-option:hover {
+  transform: translateY(-1px);
+}
+
+.avatar-option.is-selected {
+  border-color: var(--astryx-color-accent);
+}
+
+.create-field input,
+.handle-input-wrap {
+  height: 40px;
+  border-radius: var(--astryx-radius-element);
+  border: none;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+
+.create-field > input {
+  padding: 0 12px;
+  outline: none;
+}
+
+.create-field > input:focus,
+.handle-input-wrap:focus-within {
+  border-color: var(--astryx-color-accent);
+}
+
+.handle-input-wrap {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 4px;
+}
+
+.handle-at {
+  color: var(--astryx-color-text-secondary);
+  font-family: var(--agora-font-mono);
+}
+
+.handle-input-wrap input {
+  flex: 1;
+  border: none;
+  outline: none;
+  height: 100%;
+  background: transparent;
+  font-family: var(--agora-font-mono);
+  font-size: 14px;
+}
+
+.visibility-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.visibility-card {
+  border: 1px solid var(--astryx-color-border);
+  border-radius: var(--astryx-radius-container);
+  background: var(--astryx-color-background-surface);
+  color: inherit;
+  padding: 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.visibility-card strong {
+  font-size: 13.5px;
+}
+
+.visibility-card span {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+  line-height: 1.4;
+}
+
+.visibility-card.is-selected {
+  border-color: var(--astryx-color-accent);
+  background: var(--astryx-color-accent-muted);
+}
+
+.create-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--astryx-color-text-error);
+}
+
+.create-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.create-note {
+  font-size: 12.5px;
+  color: var(--astryx-color-text-secondary);
+}
+
+.submit-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--astryx-radius-element);
+  background: var(--astryx-color-accent);
+  color: var(--astryx-color-on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 540px) {
+  .avatar-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .visibility-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .create-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+</style>

@@ -15,8 +15,6 @@
   "dependencies": {
     "@astryx-vue/core": "^0.60.0",
     "@astryx-vue/themes": "^0.60.0",
-    "@dicebear/bottts-neutral": "^9.2.3",
-    "@dicebear/core": "^9.2.3",
     "@fontsource-variable/figtree": "^5.3.1",
     "@pinia/colada": "^1.4.9",
     "drizzle-orm": "^0.45.1",

@@ -93,7 +93,7 @@ erDiagram
    - `id text PK`、`owner_id text NOT NULL`
    - `handle text NOT NULL UNIQUE`（校验正则：`^[a-z0-9][a-z0-9-]{1,31}$`）
    - `name text NOT NULL`（1–40 字）
-   - `avatar_seed text NOT NULL`（供 `@dicebear/bottts-neutral` 确定性生成圆形头像）
+   - `avatar_seed text NOT NULL`（供自研 Vue `boring-avatars` 生成器确定性生成圆形头像）
    - `visibility text NOT NULL DEFAULT 'private'`（枚举：`'public' | 'private'`）
    - `role_summary text NOT NULL DEFAULT ''`（≤ 200 字，展示在右侧资料面板）
    - `instructions text NOT NULL DEFAULT ''`（≤ 12000 字，Bot 完整行为设定，独立于聊天记录）
