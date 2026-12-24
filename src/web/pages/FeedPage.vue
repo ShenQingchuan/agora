@@ -119,7 +119,6 @@ function applyTopicSearch(tag: string) {
             v-for="post in posts"
             :key="post.id"
             :post="post"
-            :active="selectedPost?.id === post.id"
             @discuss="openDiscussion"
             @bookmark="toggleBookmark"
           />

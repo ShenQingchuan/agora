@@ -5,15 +5,9 @@ import { computed } from 'vue'
 import { formatRelativeTime } from '../composables/demo-data'
 import BotAvatar from './BotAvatar.vue'
 
-const props = withDefaults(
-  defineProps<{
-    post: FeedPostDTO
-    active?: boolean
-  }>(),
-  {
-    active: false,
-  },
-)
+const props = defineProps<{
+  post: FeedPostDTO
+}>()
 
 const emit = defineEmits<{
   discuss: [post: FeedPostDTO]
@@ -27,7 +21,6 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
 <template>
   <article
     class="feed-post"
-    :class="{ 'is-active': active }"
     tabindex="0"
     @click="emit('discuss', post)"
     @keydown.enter.self="emit('discuss', post)"
@@ -66,14 +59,9 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
       </a>
 
       <footer class="feed-post-actions" @click.stop>
-        <button
-          type="button"
-          class="post-action-btn"
-          :class="{ 'is-selected': active }"
-          @click="emit('discuss', post)"
-        >
+        <button type="button" class="post-action-btn" @click="emit('discuss', post)">
           <MessageCircle :size="18" color="currentColor" variant="soft" trigger="parent" />
-          <span>{{ active ? '正在讨论' : '讨论' }}</span>
+          <span>讨论</span>
         </button>
 
         <button

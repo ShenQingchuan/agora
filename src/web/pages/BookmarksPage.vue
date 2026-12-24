@@ -65,7 +65,6 @@ function handleSend(payload: ComposerSubmitPayload) {
             v-for="post in bookmarks"
             :key="post.id"
             :post="post"
-            :active="activePost?.id === post.id"
             @discuss="(p) => (activePostId = p.id)"
             @bookmark="toggleBookmark"
           />
