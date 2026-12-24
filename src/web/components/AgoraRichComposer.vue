@@ -47,6 +47,7 @@ const emit = defineEmits<{
 }>()
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const highlightRef = ref<HTMLDivElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const attachments = ref<Array<{ id: string; name: string; sizeLabel: string }>>([])
 const draft = ref(props.modelValue)
@@ -71,6 +72,52 @@ const visibleOptions = computed<TriggerOption[]>(() => {
 })
 
 const showPopover = computed(() => activeTrigger.value !== null && visibleOptions.value.length > 0)
+
+interface HighlightSegment {
+  text: string
+  kind: 'plain' | 'slash' | 'mention'
+}
+
+const highlightSegments = computed<HighlightSegment[]>(() => {
+  const text = draft.value
+  if (!text) return []
+
+  const knownSlash = new Set(props.slashOptions.map((o) => o.label.toLowerCase()))
+  const knownMention = new Set(props.mentionOptions.map((o) => o.label.toLowerCase()))
+  const regex = /(^|\s)([/@][a-zA-Z0-9_-]+)/g
+  const segments: HighlightSegment[] = []
+  let lastIndex = 0
+  let match: RegExpExecArray | null = regex.exec(text)
+
+  while (match !== null) {
+    const prefix = match[1] ?? ''
+    const tokenText = match[2] ?? ''
+    const tokenStart = match.index + prefix.length
+    const isSlash = tokenText.startsWith('/')
+    const name = tokenText.slice(1).toLowerCase()
+    const matched = isSlash ? knownSlash.size === 0 || knownSlash.has(name) : knownMention.has(name)
+
+    if (matched) {
+      if (tokenStart > lastIndex) {
+        segments.push({ text: text.slice(lastIndex, tokenStart), kind: 'plain' })
+      }
+      segments.push({ text: tokenText, kind: isSlash ? 'slash' : 'mention' })
+      lastIndex = tokenStart + tokenText.length
+    }
+    match = regex.exec(text)
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ text: text.slice(lastIndex), kind: 'plain' })
+  }
+  return segments
+})
+
+function syncHighlightScroll() {
+  if (textareaRef.value && highlightRef.value) {
+    highlightRef.value.scrollTop = textareaRef.value.scrollTop
+  }
+}
 
 const canSubmit = computed(() => {
   if (props.disabled) return false
@@ -271,37 +318,7 @@ function handleKeydown(e: KeyboardEvent) {
       </button>
     </div>
 
-    <div
-      v-if="tokens.length > 0 || pastes.length > 0 || attachments.length > 0"
-      class="composer-context-tray"
-    >
-      <div
-        v-for="(token, i) in tokens"
-        :key="`${token.type}-${token.id}`"
-        class="composer-context-card"
-        :class="token.type === 'mention' ? 'is-mention' : 'is-slash'"
-      >
-        <BotAvatar
-          v-if="token.type === 'mention' && getMentionAvatar(token.id)"
-          :seed="getMentionAvatar(token.id)!"
-          :size="20"
-        />
-        <span v-else class="composer-context-badge">
-          {{ token.type === 'mention' ? '@' : '/' }}
-        </span>
-        <span class="composer-context-label">
-          {{ token.type === 'mention' ? `@${token.label}` : `/${token.label}` }}
-        </span>
-        <button
-          type="button"
-          class="composer-chip-close"
-          :aria-label="t('composer.removeToken')"
-          @click="removeToken(i)"
-        >
-          ×
-        </button>
-      </div>
-
+    <div v-if="pastes.length > 0 || attachments.length > 0" class="composer-context-tray">
       <div v-for="snippet in pastes" :key="snippet.id" class="composer-context-card is-paste">
         <span class="composer-context-label">
           {{ t('composer.pastedSnippet', { count: snippet.charCount }) }}
@@ -331,21 +348,31 @@ function handleKeydown(e: KeyboardEvent) {
     </div>
 
     <div class="composer-shell">
-      <textarea
-        ref="textareaRef"
-        :value="draft"
-        :placeholder="resolvedPlaceholder"
-        :disabled="disabled"
-        rows="1"
-        class="composer-textarea"
-        @input="handleInput"
-        @click="updateTriggerFromCaret"
-        @keyup="updateTriggerFromCaret"
-        @keydown="handleKeydown"
-        @paste="handlePaste"
-        @compositionstart="handleCompositionStart"
-        @compositionend="handleCompositionEnd"
-      />
+      <div class="composer-editor-wrap">
+        <div ref="highlightRef" class="composer-highlight-layer" aria-hidden="true">
+          <template v-for="(seg, idx) in highlightSegments" :key="idx">
+            <mark v-if="seg.kind !== 'plain'" class="inline-cmd-chip">{{ seg.text }}</mark>
+            <span v-else>{{ seg.text }}</span>
+          </template>
+          <span v-if="draft.endsWith('\n')">&#8203;</span>
+        </div>
+        <textarea
+          ref="textareaRef"
+          :value="draft"
+          :placeholder="resolvedPlaceholder"
+          :disabled="disabled"
+          rows="1"
+          class="composer-textarea"
+          @input="handleInput"
+          @scroll="syncHighlightScroll"
+          @click="updateTriggerFromCaret"
+          @keyup="updateTriggerFromCaret"
+          @keydown="handleKeydown"
+          @paste="handlePaste"
+          @compositionstart="handleCompositionStart"
+          @compositionend="handleCompositionEnd"
+        />
+      </div>
 
       <div class="composer-toolbar">
         <div class="composer-tools">
@@ -475,19 +502,54 @@ function handleKeydown(e: KeyboardEvent) {
   color: var(--astryx-color-text-primary);
 }
 
+.composer-editor-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.composer-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  font-family: var(--agora-font-sans);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--astryx-color-text-primary);
+  padding: 0;
+}
+
+.inline-cmd-chip {
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--agora-neutral);
+  font-weight: 500;
+}
+
 .composer-textarea {
+  position: relative;
+  display: block;
   width: 100%;
   border: none;
   outline: none;
   resize: none;
   background: transparent;
-  color: var(--astryx-color-text-primary);
+  color: transparent;
+  caret-color: var(--astryx-color-text-primary);
   font-family: var(--agora-font-sans);
   font-size: 14.5px;
   line-height: 1.55;
   min-height: 24px;
   max-height: 180px;
   padding: 0;
+}
+
+.composer-textarea::selection {
+  background: rgba(120, 140, 255, 0.28);
 }
 
 .composer-textarea::placeholder {

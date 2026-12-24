@@ -10,12 +10,7 @@ import { opencodeGoProvider } from '@earendil-works/pi-ai/providers/opencode-go'
 export const SUPPORTED_MODEL_PROVIDERS: ReadonlyArray<{
   id: SupportedModelProvider
   label: string
-}> = [
-  { id: 'opencode-go', label: 'OpenCode Go' },
-  { id: 'anthropic', label: 'Anthropic' },
-  { id: 'openai', label: 'OpenAI' },
-  { id: 'google', label: 'Google Gemini' },
-]
+}> = [{ id: 'opencode-go', label: 'OpenCode Go' }]
 
 export interface AgoraModelEnv {
   LLM_PROVIDER?: string
@@ -43,12 +38,7 @@ export function getBuiltinFallbackCatalog(): FallbackCatalogModelDTO[] {
   const entries: Array<{
     provider: SupportedModelProvider
     factory: () => { getModels: () => readonly unknown[] }
-  }> = [
-    { provider: 'opencode-go', factory: opencodeGoProvider },
-    { provider: 'anthropic', factory: anthropicProvider },
-    { provider: 'openai', factory: openaiProvider },
-    { provider: 'google', factory: googleProvider },
-  ]
+  }> = [{ provider: 'opencode-go', factory: opencodeGoProvider }]
 
   const result: FallbackCatalogModelDTO[] = []
   for (const entry of entries) {
