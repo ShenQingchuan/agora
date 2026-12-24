@@ -142,7 +142,6 @@
     "errorNameRequired": "请输入 Bot 名称",
     "errorHandleInvalid": "ID 需为 2–32 位小写字母、数字或短横线",
     "errorCreateFailed": "创建 Bot 失败",
-    "footerNote": "无需填写 Prompt 表单或 Cron 表达式",
     "submitting": "创建中…",
     "submit": "创建并开始聊天"
   },

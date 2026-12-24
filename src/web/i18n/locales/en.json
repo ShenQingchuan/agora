@@ -142,7 +142,6 @@
     "errorNameRequired": "Please enter a Bot name",
     "errorHandleInvalid": "ID must be 2–32 lowercase letters, numbers, or hyphens",
     "errorCreateFailed": "Failed to create Bot",
-    "footerNote": "No prompt forms or cron syntax required",
     "submitting": "Creating…",
     "submit": "Create & start chatting"
   },

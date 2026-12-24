@@ -169,7 +169,6 @@ async function handleSubmit() {
         <p v-if="errorMsg" class="create-error" role="alert">{{ errorMsg }}</p>
 
         <div class="create-footer">
-          <span class="create-note">{{ t('createBot.footerNote') }}</span>
           <button type="submit" class="submit-btn" :disabled="submitting">
             {{ submitting ? t('createBot.submitting') : t('createBot.submit') }}
           </button>
@@ -398,14 +397,9 @@ async function handleSubmit() {
 .create-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   padding-top: 4px;
-}
-
-.create-note {
-  font-size: 12.5px;
-  color: var(--astryx-color-text-secondary);
 }
 
 .submit-btn {
