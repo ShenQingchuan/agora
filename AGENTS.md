@@ -10,10 +10,10 @@
 **说清楚需求出 `.agents/specs/` → 研究好技术方案写 `.agents/engineering/` → 编码实现 → 撰写 PR 合并 → 发布上线**。
 
 ## 3. 验证与闭环（Testing & Observability）
-> 脚手架初始化后补齐具体命令：
-- **一键检查**：`vp check`（Oxfmt + Oxlint + Typecheck）
-- **单测验证**：`vp test`（Vitest）
-- **本地开发与部署**：`vp dev` / `cf dev` / `cf deploy`（一律使用新版 `cf` CLI 与 `cloudflare.config.ts`，不引入 Wrangler 配置文件）
+- **一键检查**：`pnpm check`（`vp check`：Oxfmt + Oxlint）与 `pnpm typecheck`（`vue-tsc --noEmit`）
+- **单测验证**：`pnpm test`（`vp test run`）
+- **构建产物**：`pnpm build`（`vp build`，输出 `.cloudflare/output/v1/workers/default`）
+- **本地开发与部署**：`pnpm dev`（`vp dev` 启动前后端与本地 D1/DO 联调，`http://localhost:5173/api/health` 健康检查）；线上发布使用新版 `cf` CLI 与 `cloudflare.config.ts`，不引入 Wrangler 配置文件。
 
 ## 4. 上下文指引（Context Routing）
 遵循渐进式信息披露原则——按需翻阅对应目录，不提前全量加载：
