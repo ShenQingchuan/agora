@@ -55,6 +55,13 @@ export type ServerWsMessage =
       delta: string
     }
   | {
+      type: 'message.murmur'
+      conversationId: string
+      messageId: string
+      content: string
+      createdAt: number
+    }
+  | {
       type: 'message.done'
       conversationId: string
       messageId: string

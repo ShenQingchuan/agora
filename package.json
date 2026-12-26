@@ -31,6 +31,7 @@
     "vue": "3.5.48",
     "vue-i18n": "^11.5.3",
     "vue-router": "^5.4.0",
+    "webxtract": "^0.0.7",
     "zod": "^4.3.6"
   },
   "devDependencies": {

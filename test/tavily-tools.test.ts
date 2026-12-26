@@ -69,6 +69,19 @@ describe('SSRF URL guard & Tavily tools', () => {
     expect(blockedExtract.ok).toBe(false)
   })
 
+  it('falls back to webxtract when TAVILY_API_KEY is missing', async () => {
+    const html = `<!doctype html><html><head><title>AI Daily 2026</title></head><body><article><h1>AI Daily 2026</h1><p>First major release paragraph with enough detail for article extraction.</p><p>Second paragraph covering benchmark improvements and latency reductions.</p></article></body></html>`
+    const mockFetch = vi.fn(async () => new Response(html, { status: 200 }))
+    const tools = createTavilyTools({ apiKey: '', fetchImpl: mockFetch as typeof fetch })
+    const extractRes = await tools.tavily_extract.execute({
+      urls: ['https://daily.example.com/issue-1'],
+    })
+    expect(extractRes.ok).toBe(true)
+    if (extractRes.ok) {
+      expect(extractRes.data.results[0]?.content).toContain('AI Daily 2026')
+    }
+  })
+
   it('parses RSS 2.0 and Atom feeds with time-window filtering', () => {
     const now = Date.parse('2026-12-26T12:00:00Z')
     const rss = `<rss><channel><title>Tech Feed</title>

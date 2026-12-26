@@ -1,5 +1,6 @@
+import { extract as webxtract } from 'webxtract'
 import { z } from 'zod'
-import { validatePublicUrl } from './net-guard'
+import { safeFetch, validatePublicUrl } from './net-guard'
 
 export const TavilySearchInputSchema = z.object({
   query: z.string().trim().min(1).max(300),
@@ -37,6 +38,47 @@ function getDomain(rawUrl: string): string {
     return new URL(rawUrl).hostname.toLowerCase()
   } catch {
     return ''
+  }
+}
+
+async function extractViaWebxtract(
+  rawUrl: string,
+  maxChars: number,
+  fetchImpl: typeof fetch,
+  signal?: AbortSignal,
+): Promise<TavilyExtractItem | null> {
+  try {
+    const res = await safeFetch(rawUrl, {
+      fetchImpl,
+      signal,
+      headers: {
+        'User-Agent': 'AgoraBot/0.1 (+https://agora.dokduk.cc)',
+        Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8',
+      },
+    })
+    if (res.status < 200 || res.status >= 400) return null
+    const html = res.text()
+    if (!html.trim()) return null
+
+    const extracted = await webxtract(html, {
+      url: res.url,
+      formats: ['markdown', 'text'],
+    })
+    const title = extracted.title?.trim()
+    const body = (extracted.markdown || extracted.bodyText || '').trim()
+    const combined =
+      title && body && !body.startsWith('#') ? `# ${title}\n\n${body}` : body || title || ''
+    if (!combined) return null
+
+    const truncated = combined.length > maxChars
+    return {
+      url: res.url,
+      domain: getDomain(res.url),
+      content: truncated ? combined.slice(0, maxChars) : combined,
+      truncated,
+    }
+  } catch {
+    return null
   }
 }
 
@@ -144,15 +186,6 @@ export function createTavilyTools(options: { apiKey?: string; fetchImpl?: typeof
             },
           }
         }
-        if (!options.apiKey?.trim()) {
-          return {
-            ok: false,
-            error: {
-              code: 'TAVILY_NOT_CONFIGURED',
-              message: 'TAVILY_API_KEY is not configured.',
-            },
-          }
-        }
 
         for (const rawUrl of parsed.data.urls) {
           try {
@@ -168,42 +201,70 @@ export function createTavilyTools(options: { apiKey?: string; fetchImpl?: typeof
           }
         }
 
-        const res = await fetchImpl('https://api.tavily.com/extract', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            api_key: options.apiKey.trim(),
-            urls: parsed.data.urls,
-          }),
-          signal,
-        })
+        const resultsByUrl = new Map<string, TavilyExtractItem>()
 
-        if (!res.ok) {
-          return {
-            ok: false,
-            error: {
-              code: 'TAVILY_HTTP_ERROR',
-              message: `Tavily extract failed with HTTP ${res.status}`,
-            },
+        // 1. Primary: Tavily Extract when TAVILY_API_KEY is configured
+        if (options.apiKey?.trim()) {
+          try {
+            const res = await fetchImpl('https://api.tavily.com/extract', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                api_key: options.apiKey.trim(),
+                urls: parsed.data.urls,
+              }),
+              signal,
+            })
+
+            if (res.ok) {
+              const json = (await res.json()) as {
+                results?: Array<{ url?: string; raw_content?: string }>
+              }
+              for (const r of json.results ?? []) {
+                if (!r?.url) continue
+                const raw = (r.raw_content || '').trim()
+                if (!raw) continue
+                const truncated = raw.length > parsed.data.maxCharsPerUrl
+                resultsByUrl.set(r.url, {
+                  url: r.url,
+                  domain: getDomain(r.url),
+                  content: truncated ? raw.slice(0, parsed.data.maxCharsPerUrl) : raw,
+                  truncated,
+                })
+              }
+            }
+          } catch {
+            // Fall through to webxtract fallback
           }
         }
 
-        const json = (await res.json()) as {
-          results?: Array<{ url?: string; raw_content?: string }>
+        // 2. Fallback: local webxtract extraction for any URL missing from Tavily
+        const missingUrls = parsed.data.urls.filter((u) => !resultsByUrl.has(u))
+        if (missingUrls.length > 0) {
+          const fallbackItems = await Promise.all(
+            missingUrls.map((u) =>
+              extractViaWebxtract(u, parsed.data.maxCharsPerUrl, fetchImpl, signal),
+            ),
+          )
+          missingUrls.forEach((u, idx) => {
+            const item = fallbackItems[idx]
+            if (item) resultsByUrl.set(u, item)
+          })
         }
 
-        const results: TavilyExtractItem[] = (json.results ?? [])
-          .filter((r): r is { url: string; raw_content?: string } => Boolean(r?.url))
-          .map((r) => {
-            const raw = (r.raw_content || '').trim()
-            const truncated = raw.length > parsed.data.maxCharsPerUrl
-            return {
-              url: r.url,
-              domain: getDomain(r.url),
-              content: truncated ? raw.slice(0, parsed.data.maxCharsPerUrl) : raw,
-              truncated,
-            }
-          })
+        const results = parsed.data.urls
+          .map((u) => resultsByUrl.get(u))
+          .filter((item): item is TavilyExtractItem => Boolean(item))
+
+        if (results.length === 0) {
+          return {
+            ok: false,
+            error: {
+              code: 'EXTRACT_FAILED',
+              message: 'Unable to extract readable content from the requested URL(s).',
+            },
+          }
+        }
 
         return { ok: true, data: { results } }
       },

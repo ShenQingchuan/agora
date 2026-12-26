@@ -244,6 +244,30 @@ export function useAgoraActions() {
           return
         }
 
+        if (msg.type === 'message.murmur') {
+          streamingBots.value = { ...streamingBots.value, [botId]: true }
+          const list = liveChats.value[botId] ?? []
+          const murmurItem = {
+            id: msg.messageId,
+            role: 'bot' as const,
+            content: msg.content,
+            createdAt: msg.createdAt,
+          }
+          const currentId = activeStreamingMsgId.get(botId)
+          const streamIdx = currentId ? list.findIndex((m) => m.id === currentId) : -1
+          if (streamIdx >= 0) {
+            const nextList = [...list]
+            nextList.splice(streamIdx, 0, murmurItem)
+            liveChats.value = { ...liveChats.value, [botId]: nextList }
+          } else {
+            liveChats.value = {
+              ...liveChats.value,
+              [botId]: [...list, murmurItem],
+            }
+          }
+          return
+        }
+
         if (msg.type === 'message.delta') {
           streamingBots.value = { ...streamingBots.value, [botId]: true }
           const list = liveChats.value[botId] ?? []

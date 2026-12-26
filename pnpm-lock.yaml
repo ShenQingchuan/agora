@@ -59,6 +59,9 @@ importers:
       vue-router:
         specifier: ^5.4.0
         version: 5.7.6(@pinia/colada@1.4.9(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.48(typescript@5.9.3)))(vue@3.5.48(typescript@5.9.3)))(@vue/compiler-sfc@3.5.48)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.48(typescript@5.9.3)))(rolldown@1.5.1)(vite@8.4.5(@types/node@22.20.8)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3))
+      webxtract:
+        specifier: ^0.0.7
+        version: 0.0.7
       zod:
         specifier: ^4.3.6
         version: 4.6.7
@@ -3052,6 +3055,10 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
+  webxtract@0.0.7:
+    resolution: {integrity: sha512-2SDzJ60ClP4nSj6vqnbwqr0Mi3yp2v/W8ynC9rwc0fhM9uWhbJFwJPbs/H0/Fd8D2CkHmJLlKYkrecxah3ttGw==}
+    engines: {node: '>=20'}
+
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
     engines: {node: '>= 8'}
@@ -5909,6 +5916,8 @@ snapshots:
   web-streams-polyfill@3.3.3: {}
 
   webpack-virtual-modules@0.6.2: {}
+
+  webxtract@0.0.7: {}
 
   which@2.0.2:
     dependencies:

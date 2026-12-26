@@ -4,6 +4,7 @@ import {
   AssistantEntry,
   createRegistry,
   Harness as PiHarness,
+  ToolResultEntry,
   UserEntry,
 } from '@earendil-works/pi-durable'
 import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare'
@@ -13,7 +14,9 @@ import {
   computeNextCronRun,
   createAgoraBotExtension,
   createAgoraModels,
+  createPlatformMurmurExtension,
   getBuiltinFallbackCatalog,
+  readMurmurFromToolResult,
   resolveDynamicModelSpec,
   type AgoraModelEnv,
   type AgoraModelOverrides,
@@ -251,6 +254,25 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       this.#hasConfiguredProvider = hasConfiguredProvider
       this.#configFingerprint = resolved.fingerprint
       const registry = createRegistry()
+      let murmurSeq = 0
+
+      registry.install(
+        createPlatformMurmurExtension({
+          onMurmur: ({ text, timestamp }) => {
+            murmurSeq += 1
+            this.#broadcast(
+              {
+                type: 'message.murmur',
+                conversationId: 'primary',
+                messageId: `murmur_${timestamp}_${murmurSeq}`,
+                content: text,
+                createdAt: timestamp,
+              },
+              'primary',
+            )
+          },
+        }),
+      )
 
       if (this.env.DB) {
         const sql = createD1Executor(this.env.DB)
@@ -368,6 +390,24 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
             createdAt: modelItems[0]?.timestamp ?? userEntry.timestamp ?? Date.now(),
           })
         }
+      } else if (entry.kind === ToolResultEntry.kind) {
+        const toolEntry = entry as unknown as {
+          id: string | number
+          timestamp?: number
+          model?: Array<{ timestamp?: number }>
+        }
+        const modelItems = Array.isArray(toolEntry.model) ? toolEntry.model : []
+        modelItems.forEach((m, index) => {
+          const murmurText = readMurmurFromToolResult(m)
+          if (murmurText) {
+            messages.push({
+              id: `murmur_${String(toolEntry.id)}_${index}`,
+              role: 'bot',
+              content: murmurText,
+              createdAt: m?.timestamp ?? toolEntry.timestamp ?? Date.now(),
+            })
+          }
+        })
       } else if (entry.kind === AssistantEntry.kind) {
         const assistantEntry = entry as unknown as {
           id: string | number
@@ -575,6 +615,9 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         | { generation?: { partial?: { content?: unknown } } }
         | undefined
       const partialText = extractTextFromContent(live?.generation?.partial?.content)
+      if (partialText.length < streamedLen) {
+        streamedLen = 0
+      }
       if (partialText.length > streamedLen) {
         const delta = partialText.slice(streamedLen)
         streamedLen = partialText.length
