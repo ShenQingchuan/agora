@@ -544,6 +544,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     try {
       const settled = await submission.wait(BACKGROUND_CONTEXT)
       let finalText = ''
+      let modelError = ''
       let answerId = pendingMessageId
       let answerEntryNum = Date.now()
       if (settled.status === 'done' && settled.type === 'input' && settled.answer) {
@@ -554,12 +555,31 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
           (tx) => tx.entry(AssistantEntry, settled.answer),
           BACKGROUND_CONTEXT,
         )
-        const modelMsgs = (answerEntry as { model?: Array<{ content?: unknown }> } | undefined)
-          ?.model
+        const modelMsgs = (
+          answerEntry as
+            | { model?: Array<{ content?: unknown; errorMessage?: string; stopReason?: string }> }
+            | undefined
+        )?.model
         finalText = (modelMsgs ?? [])
           .map((m) => extractTextFromContent(m?.content))
           .join('')
           .trim()
+        const errMsg = (modelMsgs ?? []).find((m) => m?.errorMessage)?.errorMessage
+        if (errMsg) modelError = errMsg
+      } else if (settled.status !== 'done') {
+        modelError = `生成未完成（${settled.status}）`
+      }
+
+      if (!finalText && modelError) {
+        ws.send(
+          JSON.stringify({
+            type: 'error',
+            code: 'MODEL_ERROR',
+            message: modelError,
+            conversationId: msg.conversationId,
+          }),
+        )
+        return
       }
 
       if (finalText.length > streamedLen) {
@@ -602,6 +622,15 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
           summary: `${msg.text.slice(0, 25)}：${finalText.slice(0, 32)}`.slice(0, 60),
         })
       }
+    } catch (err) {
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'CHAT_FAILED',
+          message: err instanceof Error ? err.message : String(err),
+          conversationId: msg.conversationId,
+        }),
+      )
     } finally {
       await watch.stop()
       await this.#armAlarm(harness.wake())

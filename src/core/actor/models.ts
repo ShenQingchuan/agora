@@ -71,6 +71,38 @@ const DEFAULT_MODEL_BY_PROVIDER: Record<SupportedModelProvider, string> = {
   google: 'gemini-2.5-flash',
 }
 
+function buildOpenCodeGoProviderWithDynamicModel(requestedModelId?: string) {
+  const base = opencodeGoProvider()
+  const targetId = requestedModelId?.trim()
+  if (!targetId) return base
+  const existing = base.getModels()
+  if (existing.some((m) => m.id === targetId)) return base
+
+  const lower = targetId.toLowerCase()
+  const prefix = lower.split('-')[0] ?? ''
+  const sibling =
+    existing.find((m) => m.id.toLowerCase().startsWith(`${prefix}-`)) ??
+    (lower.startsWith('claude') || lower.startsWith('qwen') || lower.startsWith('minimax')
+      ? existing.find((m) => m.api === 'anthropic-messages')
+      : lower.startsWith('gpt') || lower.startsWith('grok') || lower.startsWith('subq')
+        ? existing.find((m) => m.api === 'openai-responses')
+        : existing.find((m) => m.api === 'openai-completions')) ??
+    existing[0]
+
+  if (!sibling) return base
+
+  const dynamicModel = {
+    ...sibling,
+    id: targetId,
+    name: targetId,
+  }
+  const mergedModels = [...existing, dynamicModel]
+  return {
+    ...base,
+    getModels: () => mergedModels,
+  }
+}
+
 /**
  * Builds a `@earendil-works/pi-ai` Models registry from user-provided keys (highest priority)
  * and Worker environment variables. Never synthesizes fake chat replies when unconfigured;
@@ -99,13 +131,19 @@ export function createAgoraModels(
     },
   })
 
-  if (opencodeKey) models.setProvider(opencodeGoProvider())
+  const requestedProvider = (overrides?.preferredProvider || env.LLM_PROVIDER)?.trim()
+  const requestedModel = (overrides?.preferredModelId || env.LLM_MODEL)?.trim()
+
+  if (opencodeKey) {
+    models.setProvider(
+      buildOpenCodeGoProviderWithDynamicModel(
+        !requestedProvider || requestedProvider === 'opencode-go' ? requestedModel : undefined,
+      ),
+    )
+  }
   if (anthropicKey) models.setProvider(anthropicProvider())
   if (openaiKey) models.setProvider(openaiProvider())
   if (googleKey) models.setProvider(googleProvider())
-
-  const requestedProvider = (overrides?.preferredProvider || env.LLM_PROVIDER)?.trim()
-  const requestedModel = (overrides?.preferredModelId || env.LLM_MODEL)?.trim()
 
   if (requestedProvider && requestedModel && models.getProvider(requestedProvider)) {
     return {

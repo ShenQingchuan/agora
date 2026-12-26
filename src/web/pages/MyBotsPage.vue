@@ -9,6 +9,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
 import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
+import PulseMultiple from '../components/PulseMultiple.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
@@ -258,9 +259,18 @@ watch(
               </div>
 
               <div class="chat-bubble-row" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-                <div v-if="msg.role === 'user'" class="chat-bubble">{{ msg.content }}</div>
+                <div v-if="msg.role === 'user'" class="chat-bubble is-markdown">
+                  <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
+                </div>
                 <div v-else class="chat-bubble is-markdown">
+                  <div
+                    v-if="!msg.content.trim() && isBotStreaming(activeBot.id)"
+                    class="chat-loading-pulse"
+                  >
+                    <PulseMultiple :size="18" />
+                  </div>
                   <ChatMarkdownContent
+                    v-else
                     :content="msg.content"
                     :custom-id="msg.id"
                     :streaming="isBotStreaming(activeBot.id) && idx === messages.length - 1"
@@ -658,6 +668,14 @@ watch(
   background: var(--astryx-color-accent);
   color: var(--astryx-color-on-accent);
   border-radius: 18px 18px 4px 18px;
+  white-space: normal;
+}
+
+.chat-loading-pulse {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  color: var(--astryx-color-text-secondary);
 }
 
 .chat-bubble-row.is-bot .chat-bubble {

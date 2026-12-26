@@ -8,6 +8,7 @@ import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-c
 import AgoraRichComposer from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
+import PulseMultiple from './PulseMultiple.vue'
 
 const props = defineProps<{
   post: FeedPostDTO
@@ -94,9 +95,14 @@ watch(
           </div>
 
           <div class="drawer-msg" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-            <div v-if="msg.role === 'user'" class="drawer-bubble">{{ msg.content }}</div>
-            <div v-else class="drawer-bubble is-markdown">
+            <div v-if="msg.role === 'user'" class="drawer-bubble is-markdown">
               <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
+            </div>
+            <div v-else class="drawer-bubble is-markdown">
+              <div v-if="!msg.content.trim()" class="drawer-loading-pulse">
+                <PulseMultiple :size="18" />
+              </div>
+              <ChatMarkdownContent v-else :content="msg.content" :custom-id="msg.id" />
             </div>
           </div>
         </div>
