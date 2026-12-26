@@ -238,23 +238,62 @@ function formatTimeStamp(ts: number): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
+const showTrailingThinking = computed(() => {
+  if (!activeBot.value || !isBotStreaming(activeBot.value.id)) return false
+  const last = messages.value.at(-1)
+  return !last || last.role === 'user' || Boolean(last.content.trim())
+})
+
+function scrollChatToBottom(force = false) {
+  const applyScroll = () => {
+    const el = chatScrollRef.value
+    if (!el) return
+    if (!force) {
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+      if (distanceFromBottom > 160) return
+    }
+    el.scrollTop = el.scrollHeight
+  }
+  nextTick(() => {
+    applyScroll()
+    if (typeof requestAnimationFrame !== 'undefined') {
+      requestAnimationFrame(() => {
+        applyScroll()
+      })
+    }
+  })
+}
+
 watch(
   () => activeBotId.value,
   (id) => {
     if (id) connectBotSocket(id)
+    scrollChatToBottom(true)
   },
   { immediate: true },
 )
 
 watch(
-  () => [activeBotId.value, messages.value.length],
+  () => [
+    activeBotId.value,
+    activeBotId.value ? isBotHistoryLoading(activeBotId.value) : false,
+    activeBotId.value ? isBotStreaming(activeBotId.value) : false,
+    messages.value.length,
+  ],
   () => {
-    nextTick(() => {
-      if (chatScrollRef.value) {
-        chatScrollRef.value.scrollTop = chatScrollRef.value.scrollHeight
-      }
-    })
+    scrollChatToBottom(true)
   },
+  { immediate: true, flush: 'post' },
+)
+
+watch(
+  () => messages.value.at(-1)?.content.length ?? 0,
+  () => {
+    if (activeBotId.value && isBotStreaming(activeBotId.value)) {
+      scrollChatToBottom(false)
+    }
+  },
+  { flush: 'post' },
 )
 </script>
 
@@ -337,7 +376,10 @@ watch(
         <div ref="chatScrollRef" class="chat-messages">
           <ChatHistorySkeleton v-if="isBotHistoryLoading(activeBot.id)" />
 
-          <div v-else-if="messages.length === 0" class="chat-empty">
+          <div
+            v-else-if="messages.length === 0 && !isBotStreaming(activeBot.id)"
+            class="chat-empty"
+          >
             <BotAvatar :seed="activeBot.avatarSeed" :size="52" />
             <p>{{ t('bots.emptyChat') }}</p>
           </div>
@@ -382,6 +424,10 @@ watch(
                   />
                 </div>
               </div>
+            </div>
+
+            <div v-if="showTrailingThinking" class="chat-bubble-row is-bot">
+              <BotThinkingRow />
             </div>
           </template>
         </div>
