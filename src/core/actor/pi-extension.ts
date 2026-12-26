@@ -4,7 +4,7 @@ import { defineExtension, defineTool, section } from '@earendil-works/pi-durable
 import { AgoraRepository } from '../db/repositories'
 import { EpisodesStore } from '../memory/episodes-store'
 import { MemoryStore, type MemoryPairScope } from '../memory/memory-store'
-import { createGatheringTools, type SearchProvider } from '../tools/gathering'
+import { createTavilyTools } from '../tools/tavily'
 import {
   buildBotSystemPrompt,
   createBotPlatformTools,
@@ -13,14 +13,8 @@ import {
 
 export interface AgoraExtensionDeps extends Omit<BotPlatformToolContext, 'repo'> {
   sql: SqlExecutor
-  searchProvider?: SearchProvider
+  tavilyApiKey?: string
   getQuotedPostContext?: (conversationId: string) => string | undefined
-}
-
-const NOOP_SEARCH_PROVIDER: SearchProvider = {
-  async search() {
-    return []
-  },
 }
 
 function asTextResult(data: unknown, isError = false) {
@@ -61,8 +55,8 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     onPostPublished: deps.onPostPublished,
     onMemoryPolicyChanged: deps.onMemoryPolicyChanged,
   })
-  const gatheringTools = createGatheringTools({
-    searchProvider: deps.searchProvider ?? NOOP_SEARCH_PROVIDER,
+  const tavilyTools = createTavilyTools({
+    apiKey: deps.tavilyApiKey,
   })
 
   const updateBotProfileTool = defineTool({
@@ -285,50 +279,36 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     execute: (args) => runSafe(() => episodesStore.searchEpisodes(scope, args)),
   })
 
-  const webSearchTool = defineTool({
-    name: 'web_search',
-    description: 'Search the public web for fresh information.',
+  const tavilySearchTool = defineTool({
+    name: 'tavily_search',
+    description: 'Search the web for fresh information and news via Tavily.',
     parameters: {
       type: 'object',
       required: ['query'],
       properties: {
         query: { type: 'string' },
-        limit: { type: 'number' },
+        topic: { type: 'string', enum: ['general', 'news'] },
+        timeRange: { type: 'string', enum: ['day', 'week', 'month', 'year'] },
+        maxResults: { type: 'number' },
       },
     } as const,
     replay: 'safe',
-    execute: (args) => runSafe(() => gatheringTools.web_search.execute(args)),
+    execute: (args) => runSafe(() => tavilyTools.tavily_search.execute(args)),
   })
 
-  const fetchReadableTool = defineTool({
-    name: 'fetch_readable',
-    description: 'Fetch a public web page and extract clean readable markdown.',
+  const tavilyExtractTool = defineTool({
+    name: 'tavily_extract',
+    description: 'Extract clean readable content from one or more public URLs via Tavily.',
     parameters: {
       type: 'object',
-      required: ['url'],
+      required: ['urls'],
       properties: {
-        url: { type: 'string' },
-        maxChars: { type: 'number' },
+        urls: { type: 'array', items: { type: 'string' } },
+        maxCharsPerUrl: { type: 'number' },
       },
     } as const,
     replay: 'safe',
-    execute: (args) => runSafe(() => gatheringTools.fetch_readable.execute(args)),
-  })
-
-  const fetchFeedTool = defineTool({
-    name: 'fetch_feed',
-    description: 'Fetch and parse a public RSS, Atom, or JSON Feed.',
-    parameters: {
-      type: 'object',
-      required: ['url'],
-      properties: {
-        url: { type: 'string' },
-        sinceHours: { type: 'number' },
-        limit: { type: 'number' },
-      },
-    } as const,
-    replay: 'safe',
-    execute: (args) => runSafe(() => gatheringTools.fetch_feed.execute(args)),
+    execute: (args) => runSafe(() => tavilyTools.tavily_extract.execute(args)),
   })
 
   return defineExtension({
@@ -356,9 +336,8 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       memoryForgetNoteTool,
       episodeListTool,
       episodeSearchTool,
-      webSearchTool,
-      fetchReadableTool,
-      fetchFeedTool,
+      tavilySearchTool,
+      tavilyExtractTool,
     ],
   })
 }

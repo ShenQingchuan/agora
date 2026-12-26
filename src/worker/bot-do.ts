@@ -24,7 +24,6 @@ import { decryptSecret } from '../core/crypto/secret-box'
 import { AgoraRepository } from '../core/db/repositories'
 import type { SupportedModelProvider } from '../core/db/types'
 import { EpisodesStore } from '../core/memory/episodes-store'
-import { createTavilySearchProvider } from '../core/tools/gathering'
 import { createD1Executor } from './d1-executor'
 
 export interface BotActorEnv extends AgoraModelEnv {
@@ -259,9 +258,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
             botId,
             ownerId: resolved.ownerId,
             sql,
-            searchProvider: this.env.TAVILY_API_KEY
-              ? createTavilySearchProvider(this.env.TAVILY_API_KEY)
-              : undefined,
+            tavilyApiKey: this.env.TAVILY_API_KEY,
             getQuotedPostContext: (convId) => this.#quotedPostByConv.get(convId),
             onStateChanged: (changedBotId) => {
               this.#broadcast({ type: 'bot.state_changed', botId: changedBotId })
