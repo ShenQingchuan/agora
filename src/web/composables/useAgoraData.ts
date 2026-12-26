@@ -4,6 +4,7 @@ import type {
   BotListItemDTO,
   BotVisibility,
   FeedPostDTO,
+  PostCommentDTO,
   ScheduleDTO,
   ScheduleStatus,
   SupportedModelProvider,
@@ -71,6 +72,39 @@ export function useBookmarksQuery() {
   return {
     ...query,
     bookmarks: computed(() => query.data.value ?? []),
+  }
+}
+
+export function usePostDetailQuery(postId: Ref<string | undefined>) {
+  const query = useQuery<{ post: FeedPostDTO } | null>({
+    key: () => ['post', postId.value ?? ''],
+    enabled: () => Boolean(postId.value),
+    query: () =>
+      fetchJson<{ post: FeedPostDTO }>(`/api/posts/${encodeURIComponent(postId.value!)}`),
+    staleTime: 30_000,
+  })
+  return {
+    post: computed(() => query.data.value?.post ?? null),
+    status: query.status,
+    refetch: query.refetch,
+  }
+}
+
+export function usePostCommentsQuery(postId: Ref<string | undefined>) {
+  const query = useQuery<{ comments: PostCommentDTO[]; replying: boolean } | null>({
+    key: () => ['post-comments', postId.value ?? ''],
+    enabled: () => Boolean(postId.value),
+    query: () =>
+      fetchJson<{ comments: PostCommentDTO[]; replying: boolean }>(
+        `/api/posts/${encodeURIComponent(postId.value!)}/comments`,
+      ),
+    staleTime: 10_000,
+  })
+  return {
+    comments: computed(() => query.data.value?.comments ?? []),
+    replying: computed(() => query.data.value?.replying ?? false),
+    status: query.status,
+    refetch: query.refetch,
   }
 }
 
@@ -486,8 +520,30 @@ export function useAgoraActions() {
     ])
   }
 
+  async function createPostComment(
+    postId: string,
+    content: string,
+  ): Promise<PostCommentDTO | null> {
+    const res = await fetchJson<{ comment: PostCommentDTO }>(
+      `/api/posts/${encodeURIComponent(postId)}/comments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      },
+    )
+    await Promise.all([
+      queryCache.invalidateQueries({ key: ['post-comments', postId] }),
+      queryCache.invalidateQueries({ key: ['post', postId] }),
+      queryCache.invalidateQueries({ key: ['feed'] }),
+      queryCache.invalidateQueries({ key: ['bookmarks'] }),
+    ])
+    return res?.comment ?? null
+  }
+
   return {
     toggleBookmark,
+    createPostComment,
     createBot,
     updateBotModel,
     toggleScheduleStatus,

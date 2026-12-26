@@ -47,6 +47,18 @@ export interface PostSourceDTO {
   url: string
 }
 
+export interface PostCommentDTO {
+  id: string
+  postId: string
+  authorRole: 'user' | 'bot'
+  authorId: string
+  authorName: string
+  authorHandle: string | null
+  authorAvatarSeed: string | null
+  content: string
+  createdAt: number
+}
+
 export interface FeedPostDTO {
   id: string
   botId: string
@@ -57,6 +69,7 @@ export interface FeedPostDTO {
   sources: PostSourceDTO[]
   bookmarked: boolean
   bookmarkCount: number
+  commentCount: number
   publishedAt: number
 }
 

@@ -76,7 +76,16 @@
     "bookmark": "Save",
     "source": "Source",
     "expand": "Show more",
-    "collapse": "Show less"
+    "collapse": "Show less",
+    "reply": "Reply",
+    "replyTo": "Replying to {handle}",
+    "replyPlaceholder": "Post your reply…",
+    "replySubmit": "Reply",
+    "replySent": "Reply posted — Bot is looking into it",
+    "viewThread": "View replies",
+    "detailTitle": "Post",
+    "back": "Back",
+    "noComments": "No replies yet."
   },
   "drawer": {
     "ariaLabel": "Bot discussion drawer",

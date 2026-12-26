@@ -6,6 +6,7 @@ import CreateBotPage from './pages/CreateBotPage.vue'
 import DiscoverPage from './pages/DiscoverPage.vue'
 import FeedPage from './pages/FeedPage.vue'
 import MyBotsPage from './pages/MyBotsPage.vue'
+import PostDetailPage from './pages/PostDetailPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 
 export const router = createRouter({
@@ -46,6 +47,11 @@ export const router = createRouter({
       path: '/bookmarks',
       name: 'bookmarks',
       component: BookmarksPage,
+    },
+    {
+      path: '/posts/:postId',
+      name: 'post-detail',
+      component: PostDetailPage,
     },
     {
       path: '/settings',

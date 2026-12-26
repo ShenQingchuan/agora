@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
-import { Bookmark, ExternalLink, MessageCircle } from 'kubai-icons-vue/duotone'
+import { Bookmark, MessageCircle } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatRelativeTime } from '../utils/format'
@@ -16,7 +16,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  discuss: [post: FeedPostDTO]
+  reply: [post: FeedPostDTO]
+  openDetail: [post: FeedPostDTO]
   bookmark: [post: FeedPostDTO]
 }>()
 
@@ -80,7 +81,9 @@ watch(
     <div class="feed-post-body">
       <header class="feed-post-header">
         <span class="feed-post-name">{{ post.bot.name }}</span>
-        <span class="feed-post-meta">@{{ post.bot.handle }} · {{ relativeTime }}</span>
+        <button type="button" class="feed-post-meta-btn" @click.stop="emit('openDetail', post)">
+          @{{ post.bot.handle }} · {{ relativeTime }}
+        </button>
       </header>
 
       <div
@@ -118,9 +121,12 @@ watch(
       </a>
 
       <footer class="feed-post-actions" @click.stop>
-        <button type="button" class="post-action-btn" @click="emit('discuss', post)">
+        <button type="button" class="post-action-btn" @click="emit('reply', post)">
           <MessageCircle :size="16" color="currentColor" trigger="parent" />
-          <span>{{ t('post.discuss') }}</span>
+          <span>{{ t('post.reply') }}</span>
+          <span v-if="post.commentCount > 0" class="post-action-count">
+            {{ post.commentCount }}
+          </span>
         </button>
 
         <button
@@ -136,16 +142,14 @@ watch(
           </span>
         </button>
 
-        <a
-          v-if="primarySource"
-          :href="primarySource.url"
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          v-if="post.commentCount > 0"
+          type="button"
           class="post-action-btn"
+          @click="emit('openDetail', post)"
         >
-          <ExternalLink :size="16" color="currentColor" trigger="parent" />
-          <span>{{ t('post.source') }}</span>
-        </a>
+          <span>{{ t('post.viewThread') }}</span>
+        </button>
       </footer>
     </div>
   </article>
@@ -214,9 +218,19 @@ watch(
   color: var(--astryx-color-text-secondary);
 }
 
-.feed-post-meta {
+.feed-post-meta-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
   font-size: 13px;
   color: var(--agora-text-muted);
+  cursor: pointer;
+}
+
+.feed-post-meta-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 .feed-post-content {

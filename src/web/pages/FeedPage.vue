@@ -4,31 +4,32 @@ import { useWindowVirtualizer } from '@tanstack/vue-virtual'
 import { Search } from 'kubai-icons-vue/duotone'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
-import DiscussionDrawer from '../components/DiscussionDrawer.vue'
 import FeedPostItem from '../components/FeedPostItem.vue'
-import type { ComposerSubmitPayload } from '../composables/rich-composer'
+import PostReplyModal from '../components/PostReplyModal.vue'
 import {
   useAgoraActions,
   useBotsQuery,
   useFeedQuery,
   useTrendingTopicsQuery,
 } from '../composables/useAgoraData'
+import { pushToast } from '../composables/useToast'
 import AppShell from '../layouts/AppShell.vue'
 import { getChannelLabel } from '../utils/format'
 
-const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
 const activeChannel = ref<string>('all')
 const searchText = ref<string>('')
+const replyTargetPost = ref<FeedPostDTO | null>(null)
+const submittingReply = ref(false)
 
 const { posts, status } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots } = useBotsQuery('mine')
 const { topics } = useTrendingTopicsQuery()
-const { toggleBookmark, getBotChat, connectBotSocket, sendBotMessage } = useAgoraActions()
+const { toggleBookmark, createPostComment } = useAgoraActions()
 
 const channelTabs = computed(() => {
   const seen = new Set<string>()
@@ -72,54 +73,32 @@ function measureFeedRow(el: unknown) {
   }
 }
 
-const selectedPostId = computed(() =>
-  typeof route.query.post === 'string' ? route.query.post : null,
-)
-
-const selectedPost = computed<FeedPostDTO | null>(() => {
-  if (!selectedPostId.value) return null
-  return posts.value.find((p) => p.id === selectedPostId.value) ?? null
-})
-
-const drawerMessages = computed(() =>
-  selectedPost.value ? getBotChat(selectedPost.value.bot.id) : [],
-)
-
-function openDiscussion(post: FeedPostDTO) {
-  connectBotSocket(post.bot.id)
-  router.replace({ query: { ...route.query, post: post.id } })
+function openReplyModal(post: FeedPostDTO) {
+  replyTargetPost.value = post
 }
 
-function closeDiscussion() {
-  const nextQuery = { ...route.query }
-  delete nextQuery.post
-  router.replace({ query: nextQuery })
+function openPostDetail(post: FeedPostDTO) {
+  router.push(`/posts/${post.id}`)
 }
 
-function handleDiscussionSend(payload: ComposerSubmitPayload) {
-  if (!selectedPost.value || !payload.text) return
-  const targetBot =
-    myBots.value.find((b) => b.id === selectedPost.value?.bot.id) ??
-    ({
-      id: selectedPost.value.bot.id,
-      ownerId: 'owner-demo',
-      name: selectedPost.value.bot.name,
-      handle: selectedPost.value.bot.handle,
-      avatarSeed: selectedPost.value.bot.avatarSeed,
-      visibility: 'public',
-      roleSummary: '',
-      status: 'active',
-      createdAt: selectedPost.value.publishedAt,
-      updatedAt: selectedPost.value.publishedAt,
-      activeScheduleCount: 0,
-      defaultChannel: selectedPost.value.channel,
-      modelProvider: null,
-      modelId: null,
-      todayPostCount: 1,
-      lastChatPreview: '',
-      lastChatAt: null,
-    } as const)
-  sendBotMessage(targetBot, payload.text, selectedPost.value.id)
+async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }) {
+  submittingReply.value = true
+  try {
+    await createPostComment(payload.post.id, payload.content)
+    replyTargetPost.value = null
+    pushToast({
+      message: t('post.replySent'),
+      tone: 'success',
+      action: {
+        label: t('post.viewThread'),
+        onClick: () => {
+          router.push(`/posts/${payload.post.id}`)
+        },
+      },
+    })
+  } finally {
+    submittingReply.value = false
+  }
 }
 
 function applyTopicSearch(tag: string) {
@@ -128,8 +107,8 @@ function applyTopicSearch(tag: string) {
 </script>
 
 <template>
-  <AppShell :compact="Boolean(selectedPost)">
-    <div class="feed-layout" :class="{ 'has-drawer': Boolean(selectedPost) }">
+  <AppShell>
+    <div class="feed-layout">
       <section class="feed-column" :aria-label="t('feed.sectionLabel')">
         <header class="feed-sticky-header">
           <div class="feed-tabs" role="tablist" :aria-label="t('feed.tabsLabel')">
@@ -188,22 +167,15 @@ function applyTopicSearch(tag: string) {
             <FeedPostItem
               v-if="posts[vRow.index]"
               :post="posts[vRow.index]!"
-              @discuss="openDiscussion"
+              @reply="openReplyModal"
+              @open-detail="openPostDetail"
               @bookmark="toggleBookmark"
             />
           </div>
         </div>
       </section>
 
-      <DiscussionDrawer
-        v-if="selectedPost"
-        :post="selectedPost"
-        :messages="drawerMessages"
-        @close="closeDiscussion"
-        @send="handleDiscussionSend"
-      />
-
-      <aside v-else class="feed-right-rail" :aria-label="t('feed.railLabel')">
+      <aside class="feed-right-rail" :aria-label="t('feed.railLabel')">
         <div class="rail-sticky">
           <label class="rail-search">
             <Search :size="16" color="currentColor" trigger="none" />
@@ -274,6 +246,13 @@ function applyTopicSearch(tag: string) {
         </div>
       </aside>
     </div>
+
+    <PostReplyModal
+      :post="replyTargetPost"
+      :submitting="submittingReply"
+      @close="replyTargetPost = null"
+      @submit="handleReplySubmit"
+    />
   </AppShell>
 </template>
 

@@ -86,6 +86,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     startedAt: number
   } | null = null
   #bootstrapped = false
+  #replyingPosts = new Set<string>()
 
   constructor(ctx: DurableObjectState, env: BotActorEnv) {
     super(ctx, env)
@@ -673,6 +674,90 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       botId,
       storageReady: row.value === 1,
     }
+  }
+
+  async isReplyingToPost(postId: string): Promise<boolean> {
+    return this.#replyingPosts.has(postId)
+  }
+
+  async replyToPostComment(botId: string, postId: string, commentId: string): Promise<void> {
+    if (!this.env.DB) return
+    this.#persistBotId(botId)
+    this.#replyingPosts.add(postId)
+
+    const runPromise = (async () => {
+      try {
+        const harness = await this.#ensureHarness(botId)
+        if (!this.#hasConfiguredProvider) return
+
+        const sql = createD1Executor(this.env.DB!)
+        const repo = new AgoraRepository(sql)
+        const [bot, post, comments] = await Promise.all([
+          repo.getBotById(botId),
+          repo.getPostById(postId, OWNER_USER_ID),
+          repo.listPostComments(postId),
+        ])
+        if (!bot || !post) return
+
+        const { defaultModel } = createAgoraModels(this.env)
+        const replyConv = await harness.createConversation(
+          { ownership: { kind: 'ownerless' }, agent: { model: defaultModel } },
+          BACKGROUND_CONTEXT,
+        )
+
+        const threadLines = comments
+          .slice(-12)
+          .map((c) => `${c.authorRole === 'bot' ? bot.name : c.authorName}：${c.content}`)
+          .join('\n')
+
+        const prompt = [
+          '用户在你发布的 Feed 帖子下发表了评论。请以帖子作者的身份，直接给出自然、简洁、有信息量的评论回复（不需要客套，也不需要重复整篇帖子）。',
+          `## 你的原帖（ID: ${post.id}）`,
+          post.content,
+          '## 当前评论串',
+          threadLines,
+        ].join('\n\n')
+
+        const sub = await replyConv.submit(
+          {
+            type: 'input',
+            content: prompt,
+            requestId: `comment_reply_${commentId}`,
+          },
+          BACKGROUND_CONTEXT,
+        )
+        const settled = await sub.wait(BACKGROUND_CONTEXT)
+        if (settled.status === 'done' && settled.answer) {
+          const entry = await replyConv.commit(
+            (tx) => tx.entry(AssistantEntry, settled.answer),
+            BACKGROUND_CONTEXT,
+          )
+          const modelMsgs = (entry as { model?: Array<{ content?: unknown }> } | undefined)?.model
+          const replyText = (modelMsgs ?? [])
+            .map((m) => extractTextFromContent(m?.content))
+            .join('')
+            .trim()
+          if (replyText) {
+            await repo.createPostComment({
+              id: `cmt_${crypto.randomUUID().slice(0, 12)}`,
+              postId,
+              authorRole: 'bot',
+              authorId: bot.id,
+              authorName: bot.name,
+              authorHandle: bot.handle,
+              authorAvatarSeed: bot.avatarSeed,
+              content: replyText,
+            })
+            this.#broadcast({ type: 'feed.post_published', postId, botId, channel: post.channel })
+          }
+        }
+      } finally {
+        this.#replyingPosts.delete(postId)
+      }
+    })()
+
+    this.ctx.waitUntil(runPromise)
+    await runPromise
   }
 
   async onScheduleChanged(botId: string): Promise<void> {

@@ -4,6 +4,7 @@ import type {
   BotSummaryDTO,
   BotVisibility,
   FeedPostDTO,
+  PostCommentDTO,
   PostSourceDTO,
   SavedModelEntry,
   ScheduleDeliverKind,
@@ -687,14 +688,86 @@ export class AgoraRepository {
       .map(([tag, count]) => ({ tag, count }))
   }
 
-  /** Constant 2 batch queries (sources + bookmarks) to prevent N+1 on D1. */
+  async listPostComments(postId: string): Promise<PostCommentDTO[]> {
+    const rows = await this.sql.query<{
+      id: string
+      post_id: string
+      author_role: string
+      author_id: string
+      author_name: string
+      author_handle: string | null
+      author_avatar_seed: string | null
+      content: string
+      created_at: number
+    }>(
+      `SELECT id, post_id, author_role, author_id, author_name, author_handle, author_avatar_seed, content, created_at
+       FROM post_comments
+       WHERE post_id = ?
+       ORDER BY created_at ASC`,
+      [postId],
+    )
+    return rows.map((r) => ({
+      id: r.id,
+      postId: r.post_id,
+      authorRole: r.author_role === 'bot' ? 'bot' : 'user',
+      authorId: r.author_id,
+      authorName: r.author_name,
+      authorHandle: r.author_handle,
+      authorAvatarSeed: r.author_avatar_seed,
+      content: r.content,
+      createdAt: r.created_at,
+    }))
+  }
+
+  async createPostComment(input: {
+    id: string
+    postId: string
+    authorRole: 'user' | 'bot'
+    authorId: string
+    authorName: string
+    authorHandle?: string | null
+    authorAvatarSeed?: string | null
+    content: string
+    createdAt?: number
+  }): Promise<PostCommentDTO> {
+    const createdAt = input.createdAt ?? Date.now()
+    await this.sql.execute(
+      `INSERT INTO post_comments (
+         id, post_id, author_role, author_id, author_name, author_handle, author_avatar_seed, content, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.id,
+        input.postId,
+        input.authorRole,
+        input.authorId,
+        input.authorName,
+        input.authorHandle ?? null,
+        input.authorAvatarSeed ?? null,
+        input.content,
+        createdAt,
+      ],
+    )
+    return {
+      id: input.id,
+      postId: input.postId,
+      authorRole: input.authorRole,
+      authorId: input.authorId,
+      authorName: input.authorName,
+      authorHandle: input.authorHandle ?? null,
+      authorAvatarSeed: input.authorAvatarSeed ?? null,
+      content: input.content,
+      createdAt,
+    }
+  }
+
+  /** Constant 3 batch queries (sources + bookmarks + comment counts) to prevent N+1 on D1. */
   private async hydratePosts(rows: FeedPostRow[], userId: string): Promise<FeedPostDTO[]> {
     if (rows.length === 0) return []
 
     const postIds = rows.map((r) => r.id)
     const placeholders = postIds.map(() => '?').join(', ')
 
-    const [sourceRows, bookmarkRows] = await Promise.all([
+    const [sourceRows, bookmarkRows, commentRows] = await Promise.all([
       this.sql.query<SourceRow>(
         `SELECT * FROM post_sources WHERE post_id IN (${placeholders}) ORDER BY ord ASC`,
         postIds,
@@ -706,6 +779,15 @@ export class AgoraRepository {
          GROUP BY post_id`,
         [userId, ...postIds],
       ),
+      this.sql
+        .query<{ post_id: string; cnt: number }>(
+          `SELECT post_id, COUNT(*) AS cnt
+           FROM post_comments
+           WHERE post_id IN (${placeholders})
+           GROUP BY post_id`,
+          postIds,
+        )
+        .catch(() => [] as Array<{ post_id: string; cnt: number }>),
     ])
 
     const sourcesByPost = new Map<string, PostSourceDTO[]>()
@@ -718,6 +800,7 @@ export class AgoraRepository {
     const bookmarkByPost = new Map(
       bookmarkRows.map((b) => [b.post_id, { count: Number(b.cnt), mine: Number(b.mine) === 1 }]),
     )
+    const commentCountByPost = new Map(commentRows.map((c) => [c.post_id, Number(c.cnt)]))
 
     return rows.map((row) => {
       const bm = bookmarkByPost.get(row.id)
@@ -739,6 +822,7 @@ export class AgoraRepository {
         sources: sourcesByPost.get(row.id) ?? [],
         bookmarked: bm?.mine ?? false,
         bookmarkCount: bm?.count ?? 0,
+        commentCount: commentCountByPost.get(row.id) ?? 0,
         publishedAt: row.published_at,
       }
     })

@@ -131,6 +131,26 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     },
   })
 
+  const feedGetPostTool = defineTool({
+    name: 'feed_get_post',
+    description:
+      'Fetch the full Markdown content and sources of a specific Agora Feed post by postId (use when the user mentions or references a post).',
+    parameters: {
+      type: 'object',
+      required: ['postId'],
+      properties: {
+        postId: { type: 'string', description: 'The ID of the post to read' },
+      },
+    } as const,
+    replay: 'safe',
+    execute: async (args) => {
+      const res = await platformTools.feed_get_post(
+        args as Parameters<typeof platformTools.feed_get_post>[0],
+      )
+      return asTextResult(res, !res.ok)
+    },
+  })
+
   const feedListPostsTool = defineTool({
     name: 'feed_list_posts',
     description:
@@ -403,6 +423,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       scheduleCancelTool,
       feedPublishPostTool,
       feedListPostsTool,
+      feedGetPostTool,
       feedUpdatePostTool,
       memoryAddItemTool,
       memoryReplaceItemTool,

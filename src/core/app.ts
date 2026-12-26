@@ -10,6 +10,8 @@ import { AgoraRepository } from './db/repositories'
 export interface BotActorGateway {
   ping: (botId: string) => Promise<{ ok: true; botId: string; storageReady: boolean }>
   onBotCreated?: (botId: string) => Promise<void>
+  onPostCommentCreated?: (botId: string, postId: string, commentId: string) => Promise<void>
+  isReplyingToPost?: (botId: string, postId: string) => Promise<boolean>
   onScheduleChanged?: (botId: string) => Promise<void>
   onBotDeleted?: (botId: string) => Promise<void>
 }
@@ -73,6 +75,10 @@ const saveModelPreferencesSchema = z.object({
 
 const updateScheduleSchema = z.object({
   status: z.enum(['active', 'paused', 'cancelled']),
+})
+
+const createCommentSchema = z.object({
+  content: z.string().trim().min(1).max(4000),
 })
 
 function requireRepo(sql: SqlExecutor | undefined): AgoraRepository | undefined {
@@ -178,6 +184,64 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<{ Variables: { user: Au
     const post = await repo.getPostById(c.req.param('id'), user.id)
     if (!post) return c.json({ error: { code: 'NOT_FOUND', message: 'Post not found.' } }, 404)
     return c.json({ post })
+  })
+
+  app.get('/api/posts/:id/comments', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo)
+      return c.json(
+        { error: { code: 'DB_UNAVAILABLE', message: 'Database is not configured.' } },
+        503,
+      )
+
+    const user = c.get('user')
+    const postId = c.req.param('id')
+    const post = await repo.getPostById(postId, user.id)
+    if (!post) return c.json({ error: { code: 'NOT_FOUND', message: 'Post not found.' } }, 404)
+
+    const [comments, replying] = await Promise.all([
+      repo.listPostComments(postId),
+      deps.botActors?.isReplyingToPost?.(post.botId, postId).catch(() => false) ??
+        Promise.resolve(false),
+    ])
+    return c.json({ comments, replying })
+  })
+
+  app.post('/api/posts/:id/comments', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo)
+      return c.json(
+        { error: { code: 'DB_UNAVAILABLE', message: 'Database is not configured.' } },
+        503,
+      )
+
+    const user = c.get('user')
+    const postId = c.req.param('id')
+    const post = await repo.getPostById(postId, user.id)
+    if (!post) return c.json({ error: { code: 'NOT_FOUND', message: 'Post not found.' } }, 404)
+
+    const body: unknown = await c.req.json().catch(() => null)
+    const parsed = createCommentSchema.safeParse(body)
+    if (!parsed.success) {
+      return c.json(
+        { error: { code: 'VALIDATION_ERROR', message: 'Invalid comment content.' } },
+        400,
+      )
+    }
+
+    const comment = await repo.createPostComment({
+      id: `cmt_${crypto.randomUUID().slice(0, 12)}`,
+      postId,
+      authorRole: 'user',
+      authorId: user.id,
+      authorName: user.name || 'You',
+      content: parsed.data.content,
+    })
+
+    void deps.botActors
+      ?.onPostCommentCreated?.(post.botId, postId, comment.id)
+      .catch(() => undefined)
+    return c.json({ comment }, 201)
   })
 
   app.post('/api/posts/:id/bookmark', async (c) => {

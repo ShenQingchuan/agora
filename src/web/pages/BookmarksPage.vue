@@ -1,58 +1,46 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
-import DiscussionDrawer from '../components/DiscussionDrawer.vue'
+import { RouterLink, useRouter } from 'vue-router'
 import FeedPostItem from '../components/FeedPostItem.vue'
-import type { ComposerSubmitPayload } from '../composables/rich-composer'
-import { useAgoraActions, useBookmarksQuery, useBotsQuery } from '../composables/useAgoraData'
+import PostReplyModal from '../components/PostReplyModal.vue'
+import { useAgoraActions, useBookmarksQuery } from '../composables/useAgoraData'
+import { pushToast } from '../composables/useToast'
 import AppShell from '../layouts/AppShell.vue'
 
+const router = useRouter()
 const { t } = useI18n()
 const { bookmarks } = useBookmarksQuery()
-const { bots: myBots } = useBotsQuery('mine')
-const { toggleBookmark, getBotChat, sendBotMessage } = useAgoraActions()
+const { toggleBookmark, createPostComment } = useAgoraActions()
 
-const activePostId = ref<string | null>(null)
+const replyTargetPost = ref<FeedPostDTO | null>(null)
+const submittingReply = ref(false)
 
-const activePost = computed<FeedPostDTO | null>(() => {
-  if (!activePostId.value) return null
-  return bookmarks.value.find((p) => p.id === activePostId.value) ?? null
-})
-
-const drawerMessages = computed(() => (activePost.value ? getBotChat(activePost.value.bot.id) : []))
-
-function handleSend(payload: ComposerSubmitPayload) {
-  if (!activePost.value || !payload.text) return
-  const targetBot =
-    myBots.value.find((b) => b.id === activePost.value?.bot.id) ??
-    ({
-      id: activePost.value.bot.id,
-      ownerId: 'owner-demo',
-      name: activePost.value.bot.name,
-      handle: activePost.value.bot.handle,
-      avatarSeed: activePost.value.bot.avatarSeed,
-      visibility: 'public',
-      roleSummary: '',
-      status: 'active',
-      createdAt: activePost.value.publishedAt,
-      updatedAt: activePost.value.publishedAt,
-      activeScheduleCount: 0,
-      defaultChannel: activePost.value.channel,
-      modelProvider: null,
-      modelId: null,
-      todayPostCount: 1,
-      lastChatPreview: '',
-      lastChatAt: null,
-    } as const)
-  sendBotMessage(targetBot, payload.text)
+async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }) {
+  submittingReply.value = true
+  try {
+    await createPostComment(payload.post.id, payload.content)
+    replyTargetPost.value = null
+    pushToast({
+      message: t('post.replySent'),
+      tone: 'success',
+      action: {
+        label: t('post.viewThread'),
+        onClick: () => {
+          router.push(`/posts/${payload.post.id}`)
+        },
+      },
+    })
+  } finally {
+    submittingReply.value = false
+  }
 }
 </script>
 
 <template>
-  <AppShell :compact="Boolean(activePost)">
-    <div class="bookmarks-layout" :class="{ 'has-drawer': Boolean(activePost) }">
+  <AppShell>
+    <div class="bookmarks-layout">
       <section class="bookmarks-column">
         <header class="bookmarks-head">
           <div class="bookmarks-head-copy">
@@ -74,20 +62,20 @@ function handleSend(payload: ComposerSubmitPayload) {
             v-for="post in bookmarks"
             :key="post.id"
             :post="post"
-            @discuss="(p) => (activePostId = p.id)"
+            @reply="(p) => (replyTargetPost = p)"
+            @open-detail="(p) => router.push(`/posts/${p.id}`)"
             @bookmark="toggleBookmark"
           />
         </div>
       </section>
-
-      <DiscussionDrawer
-        v-if="activePost"
-        :post="activePost"
-        :messages="drawerMessages"
-        @close="activePostId = null"
-        @send="handleSend"
-      />
     </div>
+
+    <PostReplyModal
+      :post="replyTargetPost"
+      :submitting="submittingReply"
+      @close="replyTargetPost = null"
+      @submit="handleReplySubmit"
+    />
   </AppShell>
 </template>
 

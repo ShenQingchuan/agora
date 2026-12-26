@@ -95,9 +95,10 @@ function cancelLongPress() {
 }
 
 async function handleCopyMessage() {
-  const text = msgMenu.value.message?.content
+  const raw = msgMenu.value.message?.content
   msgMenu.value.open = false
-  if (!text) return
+  if (!raw) return
+  const text = msgMenu.value.message?.role === 'user' ? parseUserMessage(raw).body : raw
   try {
     await navigator.clipboard.writeText(text)
     pushToast({ message: t('bots.copied'), tone: 'success' })
@@ -110,11 +111,12 @@ function handleQuoteMessage() {
   const msg = msgMenu.value.message
   msgMenu.value.open = false
   if (!msg || !activeBot.value) return
+  const content = msg.role === 'user' ? parseUserMessage(msg.content).body : msg.content
   quotedMessage.value = {
     id: msg.id,
     role: msg.role,
     author: msg.role === 'user' ? t('bots.me') : activeBot.value.name,
-    content: msg.content,
+    content,
   }
   nextTick(() => composerRef.value?.focus())
 }
@@ -230,14 +232,50 @@ function selectBot(botId: string) {
   router.replace(`/bots/${botId}`)
 }
 
+interface ParsedUserMessage {
+  refLabel?: string
+  refSummary?: string
+  refPostId?: string
+  body: string
+}
+
+const USER_REF_RE = /^<!--\s*agora:ref\s+(\{[^\n]+\})\s*-->\n?/
+
+function parseUserMessage(raw: string): ParsedUserMessage {
+  const match = USER_REF_RE.exec(raw)
+  if (!match) return { body: raw }
+  try {
+    const meta = JSON.parse(match[1]!) as {
+      label?: string
+      summary?: string
+      postId?: string
+    }
+    return {
+      refLabel: meta.label,
+      refSummary: meta.summary,
+      refPostId: meta.postId,
+      body: raw.slice(match[0].length),
+    }
+  } catch {
+    return { body: raw }
+  }
+}
+
 function handleSend(payload: ComposerSubmitPayload) {
   if (!activeBot.value || !payload.text) return
   let outgoing = payload.text
+  const mentionedPost = payload.tokens.find((tok) => tok.type === 'mention')
   if (quotedMessage.value) {
-    const snippet = stripMarkdown(quotedMessage.value.content).slice(0, 140)
+    const snippet = stripMarkdown(quotedMessage.value.content).slice(0, 60)
     const label = t('bots.quoting', { author: quotedMessage.value.author })
-    outgoing = `> **${label}**：${snippet}\n\n${payload.text}`
+    const meta = JSON.stringify({ label, summary: snippet })
+    outgoing = `<!-- agora:ref ${meta} -->\n${payload.text}`
     quotedMessage.value = null
+  } else if (mentionedPost) {
+    const post = recentPosts.value.find((p) => p.id === mentionedPost.id)
+    const summary = post ? extractPostSummary(post.content, 48) : mentionedPost.label
+    const meta = JSON.stringify({ label: `@${summary}`, postId: mentionedPost.id })
+    outgoing = `<!-- agora:ref ${meta} -->\n${payload.text}`
   }
   sendBotMessage(activeBot.value, outgoing)
 }
@@ -405,16 +443,35 @@ watch(
               </div>
 
               <div class="chat-bubble-row" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-                <div
-                  v-if="msg.role === 'user'"
-                  class="chat-bubble is-markdown"
-                  @contextmenu.prevent="handleBubbleContextMenu($event, msg)"
-                  @touchstart.passive="handleBubbleTouchStart($event, msg)"
-                  @touchmove.passive="handleBubbleTouchMove"
-                  @touchend="cancelLongPress"
-                  @touchcancel="cancelLongPress"
-                >
-                  <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
+                <div v-if="msg.role === 'user'" class="user-msg-stack">
+                  <component
+                    :is="parseUserMessage(msg.content).refPostId ? RouterLink : 'div'"
+                    v-if="parseUserMessage(msg.content).refLabel"
+                    :to="
+                      parseUserMessage(msg.content).refPostId
+                        ? `/posts/${parseUserMessage(msg.content).refPostId}`
+                        : undefined
+                    "
+                    class="user-ref-chip"
+                  >
+                    <span class="user-ref-label">{{ parseUserMessage(msg.content).refLabel }}</span>
+                    <span v-if="parseUserMessage(msg.content).refSummary" class="user-ref-summary">
+                      {{ parseUserMessage(msg.content).refSummary }}
+                    </span>
+                  </component>
+                  <div
+                    class="chat-bubble is-markdown"
+                    @contextmenu.prevent="handleBubbleContextMenu($event, msg)"
+                    @touchstart.passive="handleBubbleTouchStart($event, msg)"
+                    @touchmove.passive="handleBubbleTouchMove"
+                    @touchend="cancelLongPress"
+                    @touchcancel="cancelLongPress"
+                  >
+                    <ChatMarkdownContent
+                      :content="parseUserMessage(msg.content).body"
+                      :custom-id="msg.id"
+                    />
+                  </div>
                 </div>
                 <BotThinkingRow v-else-if="!msg.content.trim() && isBotStreaming(activeBot.id)" />
                 <div
@@ -820,6 +877,46 @@ watch(
 
 .chat-bubble-row.is-user {
   justify-content: flex-end;
+}
+
+.user-msg-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 90%;
+}
+
+.user-msg-stack .chat-bubble {
+  max-width: 100%;
+}
+
+.user-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(100%, 360px);
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-ref-label {
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.user-ref-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--agora-text-muted);
 }
 
 .chat-bubble-row.is-bot {

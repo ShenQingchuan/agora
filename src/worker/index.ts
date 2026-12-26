@@ -124,6 +124,16 @@ export default {
               const stub = env.BOT_ACTOR!.get(id)
               ctx.waitUntil(stub.bootstrapGreeting(botId))
             },
+            onPostCommentCreated: async (botId: string, postId: string, commentId: string) => {
+              const id = env.BOT_ACTOR!.idFromName(botId)
+              const stub = env.BOT_ACTOR!.get(id)
+              ctx.waitUntil(stub.replyToPostComment(botId, postId, commentId))
+            },
+            isReplyingToPost: async (botId: string, postId: string) => {
+              const id = env.BOT_ACTOR!.idFromName(botId)
+              const stub = env.BOT_ACTOR!.get(id)
+              return stub.isReplyingToPost(postId)
+            },
             onScheduleChanged: async (botId: string) => {
               const id = env.BOT_ACTOR!.idFromName(botId)
               const stub = env.BOT_ACTOR!.get(id)

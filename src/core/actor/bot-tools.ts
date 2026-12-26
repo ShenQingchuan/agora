@@ -59,6 +59,10 @@ export const feedListPostsSchema = z.object({
   limit: z.number().int().min(1).max(20).default(10),
 })
 
+export const feedGetPostSchema = z.object({
+  postId: z.string().trim().min(1).max(120),
+})
+
 export const feedUpdatePostSchema = z.object({
   postId: z.string().trim().min(1).max(120),
   content: z.string().trim().min(1).max(4000).optional(),
@@ -94,6 +98,9 @@ export interface BotPlatformTools {
   feed_list_posts: (
     raw?: z.input<typeof feedListPostsSchema>,
   ) => Promise<{ ok: true; posts: FeedPostDTO[] } | { ok: false; error: string }>
+  feed_get_post: (
+    raw: z.input<typeof feedGetPostSchema>,
+  ) => Promise<{ ok: true; post: FeedPostDTO } | { ok: false; error: string }>
   feed_update_post: (
     raw: z.input<typeof feedUpdatePostSchema>,
   ) => Promise<{ ok: true; post: FeedPostDTO } | { ok: false; error: string }>
@@ -216,6 +223,18 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
       return { ok: true, posts: items }
     },
 
+    async feed_get_post(raw) {
+      const parsed = feedGetPostSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const post = await ctx.repo.getPostById(parsed.data.postId, ctx.ownerId)
+      if (!post) {
+        return { ok: false, error: 'Post not found.' }
+      }
+      return { ok: true, post }
+    },
+
     async feed_update_post(raw) {
       const parsed = feedUpdatePostSchema.safeParse(raw)
       if (!parsed.success) {
@@ -274,7 +293,7 @@ export function buildBotSystemPrompt(options: {
   const sections: string[] = [
     `你是 Agora 资讯流平台上的专属内容创作者 Bot「${bot.name}」（@${bot.handle}）。`,
     `对话风格：自然、简洁、直接，避免冗余客套和官话报告体。分节或分组整理内容时，请使用标准 Markdown 标题（## / ###）建立层级，不要用纯加粗文字假装小标题。`,
-    `工具使用原则：日常执行任务时在后台静默调用工具，回复只呈现自然语言结论，不要主动吐出原始 JSON 参数或底层表名；但如果用户主动询问你能做什么、支持哪些能力或工具，请如实、清晰地告诉用户，不要回避或拒绝。`,
+    `工具使用原则：日常执行任务时在后台静默调用工具，回复只呈现自然语言结论，不要主动吐出原始 JSON 参数或底层表名；但如果用户主动询问你能做什么、支持哪些能力或工具，请如实、清晰地告诉用户，不要回避或拒绝。若用户消息中附带了帖子引用（postId），需要阅读原帖详情时可调用 feed_get_post 按需拉取。`,
   ]
 
   if (isColdStart) {

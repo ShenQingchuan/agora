@@ -76,7 +76,16 @@
     "bookmark": "收藏",
     "source": "源内容",
     "expand": "展开全文",
-    "collapse": "收起"
+    "collapse": "收起",
+    "reply": "评论",
+    "replyTo": "回复 {handle}",
+    "replyPlaceholder": "发布你的回复…",
+    "replySubmit": "回复",
+    "replySent": "已发布回复，Bot 正在查看",
+    "viewThread": "查看回复",
+    "detailTitle": "帖子",
+    "back": "返回",
+    "noComments": "还没有评论，来说两句吧。"
   },
   "drawer": {
     "ariaLabel": "Bot 对话抽屉",
