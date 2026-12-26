@@ -34,6 +34,15 @@ function checkOverflow() {
   isOverflowing.value = el.scrollHeight > MAX_COLLAPSED_HEIGHT + 12
 }
 
+function handleArticleClick(e: MouseEvent) {
+  // Ignore clicks on links or text selection drags
+  if ((e.target as HTMLElement | null)?.closest('a, button')) return
+  if (window.getSelection()?.toString()) return
+  if (isOverflowing.value && !expanded.value) {
+    expanded.value = true
+  }
+}
+
 onMounted(() => {
   nextTick(checkOverflow)
   if (typeof ResizeObserver !== 'undefined' && contentRef.value) {
@@ -58,9 +67,8 @@ watch(
 <template>
   <article
     class="feed-post"
-    tabindex="0"
-    @click="emit('discuss', post)"
-    @keydown.enter.self="emit('discuss', post)"
+    :class="{ 'is-expandable': isOverflowing && !expanded }"
+    @click="handleArticleClick"
   >
     <div class="feed-post-avatar">
       <BotAvatar :seed="post.bot.avatarSeed" :size="40" />
@@ -149,9 +157,12 @@ watch(
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--agora-border);
-  cursor: pointer;
   transition: background 125ms cubic-bezier(0.24, 1, 0.4, 1);
   outline: none;
+}
+
+.feed-post.is-expandable {
+  cursor: pointer;
 }
 
 .feed-post:hover {
