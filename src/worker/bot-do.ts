@@ -13,6 +13,8 @@ import {
   computeNextCronRun,
   createAgoraBotExtension,
   createAgoraModels,
+  getBuiltinFallbackCatalog,
+  resolveDynamicModelSpec,
   type AgoraModelEnv,
   type AgoraModelOverrides,
   type ServerWsMessage,
@@ -228,10 +230,22 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
 
     this.#initPromise = (async () => {
       const storage = await openDurableObjectSqliteStorage(this.ctx.storage, { prefix: 'pi_' })
-      const { models, defaultModel, hasConfiguredProvider } = createAgoraModels(
-        this.env,
-        resolved.overrides,
-      )
+      const targetProvider = resolved.overrides.preferredProvider || 'opencode-go'
+      const targetModelId = resolved.overrides.preferredModelId
+      const isBuiltin = targetModelId
+        ? getBuiltinFallbackCatalog().some(
+            (m) => m.provider === targetProvider && m.id === targetModelId,
+          )
+        : true
+      const dynamicModelSpec =
+        targetModelId && !isBuiltin
+          ? await resolveDynamicModelSpec(targetProvider, targetModelId)
+          : null
+
+      const { models, defaultModel, hasConfiguredProvider } = createAgoraModels(this.env, {
+        ...resolved.overrides,
+        dynamicModelSpec,
+      })
       this.#hasConfiguredProvider = hasConfiguredProvider
       this.#configFingerprint = resolved.fingerprint
       const registry = createRegistry()

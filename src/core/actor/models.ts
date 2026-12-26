@@ -21,10 +21,28 @@ export interface AgoraModelEnv {
   GEMINI_API_KEY?: string
 }
 
+export interface DynamicModelSpec {
+  id: string
+  name: string
+  api: 'anthropic-messages' | 'google-generative-ai' | 'openai-completions' | 'openai-responses'
+  baseUrl: string
+  reasoning: boolean
+  input: Array<'text' | 'image'>
+  contextWindow: number
+  maxTokens: number
+  cost: {
+    input: number
+    output: number
+    cacheRead: number
+    cacheWrite: number
+  }
+}
+
 export interface AgoraModelOverrides {
   userApiKeys?: Partial<Record<SupportedModelProvider, string>>
   preferredProvider?: string | null
   preferredModelId?: string | null
+  dynamicModelSpec?: DynamicModelSpec | null
 }
 
 export interface AgoraModelsBundle {
@@ -71,35 +89,113 @@ const DEFAULT_MODEL_BY_PROVIDER: Record<SupportedModelProvider, string> = {
   google: 'gemini-2.5-flash',
 }
 
-function buildOpenCodeGoProviderWithDynamicModel(requestedModelId?: string) {
-  const base = opencodeGoProvider()
-  const targetId = requestedModelId?.trim()
-  if (!targetId) return base
-  const existing = base.getModels()
-  if (existing.some((m) => m.id === targetId)) return base
+const MODELS_DEV_TTL_MS = 6 * 60 * 60 * 1000
+let modelsDevRawCache: { data: Record<string, unknown>; expiresAt: number } | null = null
 
-  const lower = targetId.toLowerCase()
-  const prefix = lower.split('-')[0] ?? ''
-  const sibling =
-    existing.find((m) => m.id.toLowerCase().startsWith(`${prefix}-`)) ??
-    (lower.startsWith('claude') || lower.startsWith('qwen') || lower.startsWith('minimax')
-      ? existing.find((m) => m.api === 'anthropic-messages')
-      : lower.startsWith('gpt') || lower.startsWith('grok') || lower.startsWith('subq')
-        ? existing.find((m) => m.api === 'openai-responses')
-        : existing.find((m) => m.api === 'openai-completions')) ??
-    existing[0]
+function mapModelsDevNpmToPiApi(
+  npm?: string,
+): 'anthropic-messages' | 'google-generative-ai' | 'openai-completions' | 'openai-responses' {
+  if (npm === '@ai-sdk/anthropic') return 'anthropic-messages'
+  if (npm === '@ai-sdk/google') return 'google-generative-ai'
+  if (npm === '@ai-sdk/openai') return 'openai-responses'
+  return 'openai-completions'
+}
 
-  if (!sibling) return base
-
-  const dynamicModel = {
-    ...sibling,
-    id: targetId,
-    name: targetId,
+function normalizeBaseUrl(api: DynamicModelSpec['api'], rawUrl: string): string {
+  const trimmed = rawUrl.replace(/\/+$/, '')
+  if (api === 'anthropic-messages' && trimmed.endsWith('/v1')) {
+    return trimmed.slice(0, -3)
   }
-  const mergedModels = [...existing, dynamicModel]
+  return trimmed
+}
+
+/**
+ * Fetches exact model metadata (wire protocol, baseUrl, limits, cost) from models.dev
+ * when a user selects a newly released model not yet present in pi-ai's static bundle.
+ */
+export async function resolveDynamicModelSpec(
+  providerId: string,
+  modelId: string,
+): Promise<DynamicModelSpec | null> {
+  const now = Date.now()
+  let catalog: Record<string, unknown> | null =
+    modelsDevRawCache && modelsDevRawCache.expiresAt > now ? modelsDevRawCache.data : null
+
+  if (!catalog) {
+    try {
+      const res = await fetch('https://models.dev/api.json')
+      if (!res.ok) return null
+      const parsed = (await res.json()) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object') {
+        catalog = parsed
+        modelsDevRawCache = { data: parsed, expiresAt: now + MODELS_DEV_TTL_MS }
+      }
+    } catch {
+      return null
+    }
+  }
+
+  const providerObj = catalog?.[providerId] as
+    | { api?: string; npm?: string; models?: Record<string, Record<string, unknown>> }
+    | undefined
+  const rawModel = providerObj?.models?.[modelId]
+  if (!providerObj || !rawModel) return null
+
+  const modelProvider = rawModel.provider as { api?: string; npm?: string } | undefined
+  const api = mapModelsDevNpmToPiApi(modelProvider?.npm ?? providerObj.npm)
+  const rawUrl = modelProvider?.api ?? providerObj.api
+  if (!rawUrl) return null
+
+  const limit = rawModel.limit as { context?: number; output?: number } | undefined
+  const cost = rawModel.cost as
+    | { input?: number; output?: number; cache_read?: number; cache_write?: number }
+    | undefined
+  const modalities = rawModel.modalities as { input?: string[] } | undefined
+  const inputModalities: Array<'text' | 'image'> = modalities?.input?.includes('image')
+    ? ['text', 'image']
+    : ['text']
+
+  return {
+    id: modelId,
+    name: typeof rawModel.name === 'string' && rawModel.name.trim() ? rawModel.name : modelId,
+    api,
+    baseUrl: normalizeBaseUrl(api, rawUrl),
+    reasoning: Boolean(rawModel.reasoning),
+    input: inputModalities,
+    contextWindow: typeof limit?.context === 'number' && limit.context > 0 ? limit.context : 128000,
+    maxTokens: typeof limit?.output === 'number' && limit.output > 0 ? limit.output : 32768,
+    cost: {
+      input: typeof cost?.input === 'number' ? cost.input : 0,
+      output: typeof cost?.output === 'number' ? cost.output : 0,
+      cacheRead: typeof cost?.cache_read === 'number' ? cost.cache_read : 0,
+      cacheWrite: typeof cost?.cache_write === 'number' ? cost.cache_write : 0,
+    },
+  }
+}
+
+function attachDynamicModelToOpenCodeGo(spec?: DynamicModelSpec | null) {
+  const base = opencodeGoProvider()
+  if (!spec) return base
+  const existing = base.getModels()
+  if (existing.some((m) => m.id === spec.id)) return base
+
+  const registeredModel = {
+    type: 'chat' as const,
+    provider: 'opencode-go',
+    id: spec.id,
+    name: spec.name,
+    api: spec.api,
+    baseUrl: spec.baseUrl,
+    reasoning: spec.reasoning,
+    input: spec.input,
+    contextWindow: spec.contextWindow,
+    maxTokens: spec.maxTokens,
+    cost: spec.cost,
+  }
+  const merged = [...existing, registeredModel]
   return {
     ...base,
-    getModels: () => mergedModels,
+    getModels: () => merged,
   }
 }
 
@@ -135,11 +231,7 @@ export function createAgoraModels(
   const requestedModel = (overrides?.preferredModelId || env.LLM_MODEL)?.trim()
 
   if (opencodeKey) {
-    models.setProvider(
-      buildOpenCodeGoProviderWithDynamicModel(
-        !requestedProvider || requestedProvider === 'opencode-go' ? requestedModel : undefined,
-      ),
-    )
+    models.setProvider(attachDynamicModelToOpenCodeGo(overrides?.dynamicModelSpec))
   }
   if (anthropicKey) models.setProvider(anthropicProvider())
   if (openaiKey) models.setProvider(openaiProvider())
