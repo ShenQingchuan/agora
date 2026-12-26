@@ -233,13 +233,26 @@ export function useAgoraActions() {
         }
 
         if (msg.type === 'chat.history_page') {
+          const initialMessages =
+            msg.running && msg.streamingMessage
+              ? [...msg.messages, msg.streamingMessage]
+              : msg.messages
           liveChats.value = {
             ...liveChats.value,
-            [botId]: msg.messages,
+            [botId]: initialMessages,
           }
           loadedChatHistory.value = {
             ...loadedChatHistory.value,
             [botId]: true,
+          }
+          streamingBots.value = {
+            ...streamingBots.value,
+            [botId]: Boolean(msg.running),
+          }
+          if (msg.running && msg.streamingMessage) {
+            activeStreamingMsgId.set(botId, msg.streamingMessage.id)
+          } else {
+            activeStreamingMsgId.delete(botId)
           }
           return
         }

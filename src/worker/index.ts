@@ -119,6 +119,11 @@ export default {
               const stub = env.BOT_ACTOR!.get(id)
               return stub.ping(botId)
             },
+            onBotCreated: async (botId: string) => {
+              const id = env.BOT_ACTOR!.idFromName(botId)
+              const stub = env.BOT_ACTOR!.get(id)
+              ctx.waitUntil(stub.bootstrapGreeting(botId))
+            },
             onScheduleChanged: async (botId: string) => {
               const id = env.BOT_ACTOR!.idFromName(botId)
               const stub = env.BOT_ACTOR!.get(id)

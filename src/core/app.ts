@@ -9,6 +9,7 @@ import { AgoraRepository } from './db/repositories'
 
 export interface BotActorGateway {
   ping: (botId: string) => Promise<{ ok: true; botId: string; storageReady: boolean }>
+  onBotCreated?: (botId: string) => Promise<void>
   onScheduleChanged?: (botId: string) => Promise<void>
   onBotDeleted?: (botId: string) => Promise<void>
 }
@@ -284,6 +285,7 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<{ Variables: { user: Au
         ownerId: user.id,
         ...parsed.data,
       })
+      void deps.botActors?.onBotCreated?.(bot.id).catch(() => undefined)
       return c.json({ bot }, 201)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)

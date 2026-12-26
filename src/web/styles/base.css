@@ -29,8 +29,8 @@
 
 /* Astryx Selector popover: dedicated top search row + scrollable options below, no harsh focus ring */
 .astryx-selector-listbox:has(.astryx-selector-search) {
-  display: flex !important;
-  flex-direction: column !important;
+  display: flex;
+  flex-direction: column;
   overflow: hidden !important;
   padding: 0 !important;
 }

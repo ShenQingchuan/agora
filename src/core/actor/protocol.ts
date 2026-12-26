@@ -47,6 +47,8 @@ export type ServerWsMessage =
       conversationId: string
       messages: SimpleChatMessage[]
       hasMore: boolean
+      running?: boolean
+      streamingMessage?: SimpleChatMessage
     }
   | {
       type: 'message.delta'

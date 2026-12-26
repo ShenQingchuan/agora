@@ -39,6 +39,7 @@ export interface BotActorEnv extends AgoraModelEnv {
 const OWNER_USER_ID = 'owner'
 const LOCAL_FALLBACK_SECRET = 'agora-local-dev-better-auth-secret-32chars'
 const ACTIVE_FALLBACK_ALARM_MS = 60_000
+const BOOTSTRAP_MARKER = '<!-- agora:bootstrap -->'
 
 function extractTextFromContent(content: unknown): string {
   if (typeof content === 'string') return content
@@ -67,6 +68,13 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #hasConfiguredProvider = false
   #quotedPostByConv = new Map<string, string>()
   #wakeTimer: ReturnType<typeof setTimeout> | null = null
+  #activeRun: {
+    conversationId: string
+    messageId: string
+    partialText: string
+    startedAt: number
+  } | null = null
+  #bootstrapped = false
 
   constructor(ctx: DurableObjectState, env: BotActorEnv) {
     super(ctx, env)
@@ -382,7 +390,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
           .map((m) => extractTextFromContent(m?.content))
           .join('')
           .trim()
-        if (text) {
+        if (text && !text.startsWith(BOOTSTRAP_MARKER)) {
           messages.push({
             id: String(userEntry.id),
             role: 'user',
@@ -430,26 +438,211 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       }
     }
 
-    if (messages.length === 0) {
-      let botName = 'Agora Bot'
-      let createdAt = Date.now()
-      if (this.env.DB) {
-        const repo = new AgoraRepository(createD1Executor(this.env.DB))
-        const bot = await repo.getBotById(botId)
-        if (bot) {
-          botName = bot.name
-          createdAt = bot.createdAt
-        }
-      }
-      messages.push({
-        id: `welcome_${botId}`,
-        role: 'bot',
-        content: `你好！我是 ${botName}。告诉我你想关注什么领域、偏好哪些信源以及希望我多久更新一次，剩下的交给我来安排。`,
-        createdAt,
-      })
+    return messages.slice(-limit)
+  }
+
+  async bootstrapGreeting(botId: string): Promise<void> {
+    if (this.#bootstrapped || this.#activeRun) return
+    const harness = await this.#ensureHarness(botId)
+    if (!this.#hasConfiguredProvider) return
+
+    const conv = await harness.root(BACKGROUND_CONTEXT)
+    const page = await conv.entries({ order: 'descending' }, 5, undefined, BACKGROUND_CONTEXT)
+    if (page.items.length > 0) {
+      this.#bootstrapped = true
+      return
     }
 
-    return messages.slice(-limit)
+    this.#bootstrapped = true
+    let botName = 'Agora Bot'
+    if (this.env.DB) {
+      const repo = new AgoraRepository(createD1Executor(this.env.DB))
+      const bot = await repo.getBotById(botId)
+      if (bot?.name) botName = bot.name
+    }
+
+    const prompt = [
+      BOOTSTRAP_MARKER,
+      `你刚刚作为「${botName}」被创建，这是你与用户的第一句开场白。`,
+      '请根据你的名字与定位，用 1–2 句自然、简短、有性格但不油腻的中文主动打个招呼，并顺口问一下用户想关注的具体方向、信源或更新频率。不要提及系统提示、工具或任何技术细节。',
+    ].join('\n')
+
+    const submission = await conv.submit(
+      {
+        type: 'input',
+        content: prompt,
+        requestId: `bootstrap_${botId}`,
+      },
+      BACKGROUND_CONTEXT,
+    )
+    this.#runSubmissionInBackground(botId, 'primary', harness, conv, submission, '')
+  }
+
+  #runSubmissionInBackground(
+    botId: string,
+    conversationId: string,
+    harness: Harness,
+    conv: Conversation,
+    submission: Awaited<ReturnType<Conversation['submit']>>,
+    userPromptSummary: string,
+  ): void {
+    const pendingMessageId = `msg_${String(submission.id)}`
+    const startedAt = Date.now()
+    this.#activeRun = {
+      conversationId,
+      messageId: pendingMessageId,
+      partialText: '',
+      startedAt,
+    }
+
+    const runPromise = (async () => {
+      const watch = await conv.watch(BACKGROUND_CONTEXT)
+      let streamedLen = 0
+
+      watch.start(async (call) => {
+        if (call.kind !== 'value') return
+        const live = call.value.docs['pi.live'] as
+          | { generation?: { partial?: { content?: unknown } } }
+          | undefined
+        const partialText = extractTextFromContent(live?.generation?.partial?.content)
+        if (partialText.length < streamedLen) {
+          streamedLen = 0
+          if (this.#activeRun) this.#activeRun.partialText = ''
+        }
+        if (partialText.length > streamedLen) {
+          const delta = partialText.slice(streamedLen)
+          streamedLen = partialText.length
+          if (this.#activeRun) this.#activeRun.partialText = partialText
+          this.#broadcast(
+            {
+              type: 'message.delta',
+              conversationId,
+              messageId: pendingMessageId,
+              delta,
+            },
+            conversationId,
+          )
+        }
+      })
+
+      try {
+        let settled = await submission.wait(BACKGROUND_CONTEXT)
+        let continueAttempts = 0
+        while (
+          settled.status === 'unanswered' &&
+          settled.reason === 'model_error' &&
+          continueAttempts < 3 &&
+          /tls|handshake|eof|connection|timeout|network|reset|502|503|429/i.test(
+            String(settled.detail ?? ''),
+          )
+        ) {
+          continueAttempts++
+          await new Promise((r) => setTimeout(r, 700 * continueAttempts))
+          const retrySub = await conv.submit({ type: 'continue' }, BACKGROUND_CONTEXT)
+          settled = await retrySub.wait(BACKGROUND_CONTEXT)
+        }
+
+        let finalText = ''
+        let modelError = ''
+        let answerId = pendingMessageId
+        let answerEntryNum = Date.now()
+        if (settled.status === 'done' && settled.answer) {
+          answerId = String(settled.answer)
+          const parsedNum = Number(settled.answer)
+          if (Number.isFinite(parsedNum) && parsedNum > 0) answerEntryNum = parsedNum
+          const answerEntry = await conv.commit(
+            (tx) => tx.entry(AssistantEntry, settled.answer),
+            BACKGROUND_CONTEXT,
+          )
+          const modelMsgs = (
+            answerEntry as
+              | { model?: Array<{ content?: unknown; errorMessage?: string; stopReason?: string }> }
+              | undefined
+          )?.model
+          finalText = (modelMsgs ?? [])
+            .map((m) => extractTextFromContent(m?.content))
+            .join('')
+            .trim()
+          const errMsg = (modelMsgs ?? []).find((m) => m?.errorMessage)?.errorMessage
+          if (errMsg) modelError = errMsg
+        } else if (settled.status !== 'done') {
+          const detail = 'detail' in settled && settled.detail ? `：${settled.detail}` : ''
+          modelError = `生成未完成（${settled.status}${detail}）`
+        }
+
+        if (!finalText && modelError) {
+          this.#broadcast(
+            {
+              type: 'error',
+              code: 'MODEL_ERROR',
+              message: modelError,
+              conversationId,
+            },
+            conversationId,
+          )
+          return
+        }
+
+        if (finalText.length > streamedLen) {
+          this.#broadcast(
+            {
+              type: 'message.delta',
+              conversationId,
+              messageId: answerId,
+              delta: finalText.slice(streamedLen),
+            },
+            conversationId,
+          )
+        }
+
+        const now = Date.now()
+        this.#broadcast(
+          {
+            type: 'message.done',
+            conversationId,
+            messageId: answerId,
+            content: finalText,
+            createdAt: now,
+          },
+          conversationId,
+        )
+
+        if (this.env.DB && finalText) {
+          const sql = createD1Executor(this.env.DB)
+          const repo = new AgoraRepository(sql)
+          await repo.updateBotLastChat(botId, finalText, now)
+
+          if (userPromptSummary) {
+            const episodes = new EpisodesStore(sql)
+            await episodes.recordEpisode({
+              botId,
+              userId: OWNER_USER_ID,
+              conversationId,
+              firstEntryId: answerEntryNum,
+              answerEntryId: answerEntryNum,
+              topics: [userPromptSummary.slice(0, 30)],
+              summary: `${userPromptSummary.slice(0, 25)}：${finalText.slice(0, 32)}`.slice(0, 60),
+            })
+          }
+        }
+      } catch (err) {
+        this.#broadcast(
+          {
+            type: 'error',
+            code: 'CHAT_FAILED',
+            message: err instanceof Error ? err.message : String(err),
+            conversationId,
+          },
+          conversationId,
+        )
+      } finally {
+        this.#activeRun = null
+        await watch.stop()
+        await this.#armAlarm(harness.wake())
+      }
+    })()
+
+    this.ctx.waitUntil(runPromise)
   }
 
   async ping(botId: string): Promise<{ ok: true; botId: string; storageReady: boolean }> {
@@ -528,11 +721,28 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
 
     if (msg.type === 'chat.history') {
       const messages = await this.#loadSimpleHistory(botId, msg.limit ?? 50)
+      if (messages.length === 0 && !this.#activeRun) {
+        await this.bootstrapGreeting(botId).catch(() => undefined)
+      }
+      const isRunning = Boolean(
+        this.#activeRun && this.#activeRun.conversationId === msg.conversationId,
+      )
+      const streamingMessage: SimpleChatMessage | undefined =
+        isRunning && this.#activeRun?.partialText
+          ? {
+              id: this.#activeRun.messageId,
+              role: 'bot',
+              content: this.#activeRun.partialText,
+              createdAt: this.#activeRun.startedAt,
+            }
+          : undefined
       const reply: ServerWsMessage = {
         type: 'chat.history_page',
         conversationId: msg.conversationId,
         messages,
         hasMore: false,
+        running: isRunning,
+        streamingMessage,
       }
       ws.send(JSON.stringify(reply))
       return
@@ -604,146 +814,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       },
       BACKGROUND_CONTEXT,
     )
-
-    const watch = await conv.watch(BACKGROUND_CONTEXT)
-    let streamedLen = 0
-    const pendingMessageId = `msg_${String(submission.id)}`
-
-    watch.start(async (call) => {
-      if (call.kind !== 'value') return
-      const live = call.value.docs['pi.live'] as
-        | { generation?: { partial?: { content?: unknown } } }
-        | undefined
-      const partialText = extractTextFromContent(live?.generation?.partial?.content)
-      if (partialText.length < streamedLen) {
-        streamedLen = 0
-      }
-      if (partialText.length > streamedLen) {
-        const delta = partialText.slice(streamedLen)
-        streamedLen = partialText.length
-        this.#broadcast(
-          {
-            type: 'message.delta',
-            conversationId: msg.conversationId,
-            messageId: pendingMessageId,
-            delta,
-          },
-          msg.conversationId,
-        )
-      }
-    })
-
-    try {
-      let settled = await submission.wait(BACKGROUND_CONTEXT)
-      // Retry transient network/TLS handshake drops so the Bot finishes its task cleanly.
-      let continueAttempts = 0
-      while (
-        settled.status === 'unanswered' &&
-        settled.reason === 'model_error' &&
-        continueAttempts < 3 &&
-        /tls|handshake|eof|connection|timeout|network|reset|502|503|429/i.test(
-          String(settled.detail ?? ''),
-        )
-      ) {
-        continueAttempts++
-        await new Promise((r) => setTimeout(r, 700 * continueAttempts))
-        const retrySub = await conv.submit({ type: 'continue' }, BACKGROUND_CONTEXT)
-        settled = await retrySub.wait(BACKGROUND_CONTEXT)
-      }
-
-      let finalText = ''
-      let modelError = ''
-      let answerId = pendingMessageId
-      let answerEntryNum = Date.now()
-      if (settled.status === 'done' && settled.answer) {
-        answerId = String(settled.answer)
-        const parsedNum = Number(settled.answer)
-        if (Number.isFinite(parsedNum) && parsedNum > 0) answerEntryNum = parsedNum
-        const answerEntry = await conv.commit(
-          (tx) => tx.entry(AssistantEntry, settled.answer),
-          BACKGROUND_CONTEXT,
-        )
-        const modelMsgs = (
-          answerEntry as
-            | { model?: Array<{ content?: unknown; errorMessage?: string; stopReason?: string }> }
-            | undefined
-        )?.model
-        finalText = (modelMsgs ?? [])
-          .map((m) => extractTextFromContent(m?.content))
-          .join('')
-          .trim()
-        const errMsg = (modelMsgs ?? []).find((m) => m?.errorMessage)?.errorMessage
-        if (errMsg) modelError = errMsg
-      } else if (settled.status !== 'done') {
-        const detail = 'detail' in settled && settled.detail ? `：${settled.detail}` : ''
-        modelError = `生成未完成（${settled.status}${detail}）`
-      }
-
-      if (!finalText && modelError) {
-        ws.send(
-          JSON.stringify({
-            type: 'error',
-            code: 'MODEL_ERROR',
-            message: modelError,
-            conversationId: msg.conversationId,
-          }),
-        )
-        return
-      }
-
-      if (finalText.length > streamedLen) {
-        this.#broadcast(
-          {
-            type: 'message.delta',
-            conversationId: msg.conversationId,
-            messageId: answerId,
-            delta: finalText.slice(streamedLen),
-          },
-          msg.conversationId,
-        )
-      }
-
-      const now = Date.now()
-      this.#broadcast(
-        {
-          type: 'message.done',
-          conversationId: msg.conversationId,
-          messageId: answerId,
-          content: finalText,
-          createdAt: now,
-        },
-        msg.conversationId,
-      )
-
-      if (this.env.DB && finalText) {
-        const sql = createD1Executor(this.env.DB)
-        const repo = new AgoraRepository(sql)
-        await repo.updateBotLastChat(botId, finalText, now)
-
-        const episodes = new EpisodesStore(sql)
-        await episodes.recordEpisode({
-          botId,
-          userId: OWNER_USER_ID,
-          conversationId: msg.conversationId,
-          firstEntryId: answerEntryNum,
-          answerEntryId: answerEntryNum,
-          topics: [msg.text.slice(0, 30)],
-          summary: `${msg.text.slice(0, 25)}：${finalText.slice(0, 32)}`.slice(0, 60),
-        })
-      }
-    } catch (err) {
-      ws.send(
-        JSON.stringify({
-          type: 'error',
-          code: 'CHAT_FAILED',
-          message: err instanceof Error ? err.message : String(err),
-          conversationId: msg.conversationId,
-        }),
-      )
-    } finally {
-      await watch.stop()
-      await this.#armAlarm(harness.wake())
-    }
+    this.#runSubmissionInBackground(botId, msg.conversationId, harness, conv, submission, msg.text)
   }
 
   override async alarm(): Promise<void> {
