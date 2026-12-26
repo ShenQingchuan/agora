@@ -27,19 +27,49 @@
   --kd-b: color-mix(in srgb, currentColor 28%, var(--agora-bg));
 }
 
-/* Astryx Selector popover search: sticky top + subtle focus without harsh ring */
-.astryx-selector-search {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--astryx-color-surface-elevated, var(--agora-bg));
+/* Astryx Selector popover: dedicated top search row + scrollable options below, no harsh focus ring */
+.astryx-selector-listbox:has(.astryx-selector-search) {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding: 0 !important;
 }
 
+.astryx-selector-listbox:has(.astryx-selector-search) > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: inherit;
+  overflow: hidden;
+}
+
+.astryx-selector-listbox .astryx-selector-search {
+  flex-shrink: 0;
+  position: static !important;
+  margin: 0 !important;
+  padding: 9px 12px !important;
+  border: none !important;
+  border-bottom: 1px solid var(--agora-border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.astryx-selector-search:focus-within,
+.astryx-selector-search:focus,
 .astryx-selector-search-input:focus,
 .astryx-selector-search-input:focus-visible {
   outline: none !important;
   box-shadow: none !important;
-  border-color: var(--astryx-color-border-emphasized, var(--agora-border)) !important;
+}
+
+.astryx-selector-listbox:has(.astryx-selector-search) .astryx-selector-options {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
 }
 
 *,
