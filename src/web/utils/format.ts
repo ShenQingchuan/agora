@@ -5,6 +5,7 @@ export interface BotChatMessage {
   role: 'user' | 'bot'
   content: string
   createdAt: number
+  kind?: 'message' | 'murmur'
 }
 
 const KNOWN_CHANNEL_KEYS: Record<string, string> = {

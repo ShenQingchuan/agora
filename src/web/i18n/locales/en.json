@@ -148,6 +148,8 @@
     "thinking2": "Organizing thoughts…",
     "thinking3": "Checking leads…",
     "thinking4": "Drafting reply…",
+    "thinkingStreaming": "Writing reply…",
+    "progressSteps": "Completed {count} steps",
     "copyMessage": "Copy",
     "quoteMessage": "Quote reply",
     "copied": "Copied to clipboard",

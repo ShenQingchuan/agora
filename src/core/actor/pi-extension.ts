@@ -37,6 +37,22 @@ async function runSafe(fn: () => Promise<unknown>) {
   }
 }
 
+function clampLimitArg(args: unknown, min: number, max: number): Record<string, unknown> {
+  if (!args || typeof args !== 'object') return {}
+  const record = { ...(args as Record<string, unknown>) }
+  const raw = record.limit
+  if (raw === undefined || raw === null) {
+    delete record.limit
+    return record
+  }
+  const num =
+    typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw
+  if (typeof num === 'number' && Number.isFinite(num)) {
+    record.limit = Math.min(max, Math.max(min, Math.round(num)))
+  }
+  return record
+}
+
 /**
  * Registers Agora's Bot identity/memory prompt sections and all silent domain tools
  * (platform profile/schedule/feed tools, 3-layer memory tools, episode tools, L1 gathering tools)
@@ -67,13 +83,24 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     parameters: {
       type: 'object',
       properties: {
-        roleSummary: { type: 'string', description: 'One-sentence Bot role summary (<=300 chars)' },
-        instructions: { type: 'string', description: 'Detailed persona & posting rules' },
+        roleSummary: {
+          type: 'string',
+          description: 'One-sentence Bot role summary (optional, max 300 chars)',
+        },
+        instructions: {
+          type: 'string',
+          description:
+            'Detailed persona, filtering criteria, and posting rules (optional, max 4000 chars)',
+        },
         memoryInstructions: {
           type: 'string',
-          description: 'Rules for what this Bot should remember long-term',
+          description:
+            'Rules for what this Bot should remember long-term (optional, max 2000 chars)',
         },
-        defaultChannel: { type: 'string', description: 'Default feed channel slug, e.g. tech' },
+        defaultChannel: {
+          type: 'string',
+          description: 'Default feed channel slug, e.g. "tech" (optional, 1-32 chars)',
+        },
       },
     } as const,
     execute: async (args) => {
@@ -89,12 +116,30 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['title', 'prompt', 'cronExpr', 'scheduleLabel'],
       properties: {
-        title: { type: 'string' },
-        prompt: { type: 'string' },
-        cronExpr: { type: 'string', description: 'Standard 5-field cron, e.g. "0 8 * * *"' },
-        scheduleLabel: { type: 'string', description: 'Human-readable label, e.g. "每天 08:00"' },
-        deliverKind: { type: 'string', enum: ['feed', 'private'] },
-        timezone: { type: 'string', description: 'IANA timezone, default Asia/Shanghai' },
+        title: { type: 'string', description: 'Short schedule title (1-80 chars)' },
+        prompt: {
+          type: 'string',
+          description: 'Task prompt executed when the schedule triggers (1-2000 chars)',
+        },
+        cronExpr: {
+          type: 'string',
+          description: 'Standard 5-field cron expression, e.g. "0 8 * * *" (9-100 chars)',
+        },
+        scheduleLabel: {
+          type: 'string',
+          description: 'Human-readable schedule label, e.g. "每天 08:00" (1-80 chars)',
+        },
+        deliverKind: {
+          type: 'string',
+          enum: ['feed', 'private'],
+          default: 'feed',
+          description: 'Delivery target: "feed" (public post) or "private" (DM). Default: "feed"',
+        },
+        timezone: {
+          type: 'string',
+          default: 'Asia/Shanghai',
+          description: 'IANA timezone identifier (1-64 chars, default: "Asia/Shanghai")',
+        },
       },
     } as const,
     execute: async (args) => {
@@ -120,7 +165,10 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['scheduleId'],
       properties: {
-        scheduleId: { type: 'string' },
+        scheduleId: {
+          type: 'string',
+          description: 'ID of the schedule to cancel (1-120 chars)',
+        },
       },
     } as const,
     execute: async (args) => {
@@ -139,7 +187,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['postId'],
       properties: {
-        postId: { type: 'string', description: 'The ID of the post to read' },
+        postId: { type: 'string', description: 'ID of the post to read (1-120 chars)' },
       },
     } as const,
     replay: 'safe',
@@ -160,14 +208,18 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       properties: {
         limit: {
           type: 'number',
-          description: 'Max number of recent posts to return (1-20, default 10)',
+          minimum: 1,
+          maximum: 20,
+          default: 10,
+          description:
+            'Max number of recent posts to return (integer 1-20, default: 10; out-of-range values are clamped)',
         },
       },
     } as const,
     replay: 'safe',
     execute: async (args) => {
       const res = await platformTools.feed_list_posts(
-        args as Parameters<typeof platformTools.feed_list_posts>[0],
+        clampLimitArg(args, 1, 20) as Parameters<typeof platformTools.feed_list_posts>[0],
       )
       return asTextResult(res, !res.ok)
     },
@@ -181,20 +233,45 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['postId'],
       properties: {
-        postId: { type: 'string', description: 'ID of the existing post to update' },
-        content: { type: 'string', description: 'Updated Markdown post body' },
-        channel: { type: 'string' },
-        tags: { type: 'array', items: { type: 'string' } },
+        postId: {
+          type: 'string',
+          description: 'ID of the existing post to update (1-120 chars)',
+        },
+        content: {
+          type: 'string',
+          description: 'Updated Markdown post body (optional, 1-4000 chars)',
+        },
+        channel: {
+          type: 'string',
+          description: 'Target feed channel slug (optional, 1-32 chars)',
+        },
+        tags: {
+          type: 'array',
+          maxItems: 6,
+          items: { type: 'string' },
+          description: 'Topic tags (optional, max 6 items, each 1-32 chars)',
+        },
         sources: {
           type: 'array',
+          maxItems: 5,
+          description: 'Supporting public source links (optional, max 5 items)',
           items: {
             type: 'object',
             required: ['domain', 'title', 'url'],
             properties: {
-              domain: { type: 'string' },
-              title: { type: 'string' },
-              summary: { type: 'string' },
-              url: { type: 'string' },
+              domain: {
+                type: 'string',
+                description: 'Source hostname, e.g. "github.com" (1-120 chars)',
+              },
+              title: { type: 'string', description: 'Source title (1-200 chars)' },
+              summary: {
+                type: 'string',
+                description: 'Optional short source summary (max 300 chars)',
+              },
+              url: {
+                type: 'string',
+                description: 'Public HTTP/HTTPS URL (max 2000 chars; private IPs are blocked)',
+              },
             },
           },
         },
@@ -215,19 +292,42 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['content'],
       properties: {
-        content: { type: 'string', description: 'Concise 1-4 line post body' },
-        channel: { type: 'string' },
-        tags: { type: 'array', items: { type: 'string' } },
+        content: {
+          type: 'string',
+          description: 'Concise 1-4 line Markdown post body (1-4000 chars)',
+        },
+        channel: {
+          type: 'string',
+          description:
+            'Target feed channel slug (optional, 1-32 chars; defaults to Bot defaultChannel or "tech")',
+        },
+        tags: {
+          type: 'array',
+          maxItems: 6,
+          items: { type: 'string' },
+          description: 'Topic tags (optional, max 6 items, each 1-32 chars)',
+        },
         sources: {
           type: 'array',
+          maxItems: 5,
+          description: 'Supporting public source links (optional, max 5 items)',
           items: {
             type: 'object',
             required: ['domain', 'title', 'url'],
             properties: {
-              domain: { type: 'string' },
-              title: { type: 'string' },
-              summary: { type: 'string' },
-              url: { type: 'string' },
+              domain: {
+                type: 'string',
+                description: 'Source hostname, e.g. "github.com" (1-120 chars)',
+              },
+              title: { type: 'string', description: 'Source title (1-200 chars)' },
+              summary: {
+                type: 'string',
+                description: 'Optional short source summary (max 300 chars)',
+              },
+              url: {
+                type: 'string',
+                description: 'Public HTTP/HTTPS URL (max 2000 chars; private IPs are blocked)',
+              },
             },
           },
         },
@@ -248,9 +348,17 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['section', 'content'],
       properties: {
-        section: { type: 'string', enum: ['preference', 'ongoing', 'agreement'] },
-        content: { type: 'string' },
-        noteName: { type: 'string' },
+        section: {
+          type: 'string',
+          enum: ['preference', 'ongoing', 'agreement'],
+          description: 'Memory category: "preference", "ongoing", or "agreement"',
+        },
+        content: { type: 'string', description: 'Concise memory item text (1-200 chars)' },
+        noteName: {
+          type: 'string',
+          description:
+            'Optional linked note slug (lowercase alphanumeric and hyphens: ^[a-z0-9-]+$)',
+        },
       },
     } as const,
     execute: (args) => runSafe(() => memoryStore.addItem(scope, args)),
@@ -263,10 +371,17 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['alias', 'content'],
       properties: {
-        alias: { type: 'string' },
-        content: { type: 'string' },
-        section: { type: 'string', enum: ['preference', 'ongoing', 'agreement'] },
-        noteName: { type: 'string' },
+        alias: { type: 'string', description: 'Existing memory alias to replace, e.g. "m1"' },
+        content: { type: 'string', description: 'Replacement memory item text (1-200 chars)' },
+        section: {
+          type: 'string',
+          enum: ['preference', 'ongoing', 'agreement'],
+          description: 'Optional memory category ("preference", "ongoing", or "agreement")',
+        },
+        noteName: {
+          type: 'string',
+          description: 'Optional linked note slug (^[a-z0-9-]+$), or "" to unlink',
+        },
       },
     } as const,
     execute: (args) => runSafe(() => memoryStore.replaceItem(scope, args)),
@@ -279,7 +394,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['alias'],
       properties: {
-        alias: { type: 'string' },
+        alias: { type: 'string', description: 'Memory alias to forget and blacklist, e.g. "m1"' },
       },
     } as const,
     execute: (args) => runSafe(() => memoryStore.forgetItem(scope, args)),
@@ -292,9 +407,12 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['name', 'body'],
       properties: {
-        name: { type: 'string' },
-        summary: { type: 'string' },
-        body: { type: 'string' },
+        name: {
+          type: 'string',
+          description: 'Note slug identifier (lowercase alphanumeric and hyphens: ^[a-z0-9-]+$)',
+        },
+        summary: { type: 'string', description: 'One-line note summary (1-200 chars)' },
+        body: { type: 'string', description: 'Detailed note entry to append (1-3000 chars)' },
       },
     } as const,
     execute: (args) => runSafe(() => memoryStore.appendNote(scope, args)),
@@ -307,7 +425,10 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['name'],
       properties: {
-        name: { type: 'string' },
+        name: {
+          type: 'string',
+          description: 'Note slug identifier to read (^[a-z0-9-]+$)',
+        },
       },
     } as const,
     replay: 'safe',
@@ -321,7 +442,10 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['name'],
       properties: {
-        name: { type: 'string' },
+        name: {
+          type: 'string',
+          description: 'Note slug identifier to forget (^[a-z0-9-]+$)',
+        },
       },
     } as const,
     execute: (args) => runSafe(() => memoryStore.forgetNote(scope, args)),
@@ -333,11 +457,18 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     parameters: {
       type: 'object',
       properties: {
-        limit: { type: 'number' },
+        limit: {
+          type: 'number',
+          minimum: 1,
+          maximum: 20,
+          default: 20,
+          description:
+            'Max number of recent episodes to return (integer 1-20, default: 20; out-of-range values are clamped)',
+        },
       },
     } as const,
     replay: 'safe',
-    execute: (args) => runSafe(() => episodesStore.listEpisodes(scope, args)),
+    execute: (args) => runSafe(() => episodesStore.listEpisodes(scope, clampLimitArg(args, 1, 20))),
   })
 
   const episodeSearchTool = defineTool({
@@ -347,10 +478,25 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['query'],
       properties: {
-        query: { type: 'string' },
-        limit: { type: 'number' },
-        fromDate: { type: 'string' },
-        toDate: { type: 'string' },
+        query: {
+          type: 'string',
+          description: 'Search keywords to match against episode summaries',
+        },
+        limit: {
+          type: 'number',
+          minimum: 1,
+          maximum: 10,
+          default: 10,
+          description: 'Max number of matching episodes to return (integer 1-10, default: 10)',
+        },
+        fromDate: {
+          type: 'string',
+          description: 'Optional inclusive start date filter in YYYY-MM-DD format',
+        },
+        toDate: {
+          type: 'string',
+          description: 'Optional inclusive end date filter in YYYY-MM-DD format',
+        },
       },
     } as const,
     replay: 'safe',
@@ -364,10 +510,30 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['query'],
       properties: {
-        query: { type: 'string' },
-        topic: { type: 'string', enum: ['general', 'news'] },
-        timeRange: { type: 'string', enum: ['day', 'week', 'month', 'year'] },
-        maxResults: { type: 'number' },
+        query: {
+          type: 'string',
+          description: 'Search query string (1-300 chars)',
+        },
+        topic: {
+          type: 'string',
+          enum: ['general', 'news'],
+          default: 'general',
+          description: 'Search category: "general" or "news" (default: "general")',
+        },
+        timeRange: {
+          type: 'string',
+          enum: ['day', 'week', 'month', 'year'],
+          description:
+            'Optional recency filter: "day", "week", "month", or "year" (omit for no time filter)',
+        },
+        maxResults: {
+          type: 'number',
+          minimum: 1,
+          maximum: 10,
+          default: 5,
+          description:
+            'Maximum number of search results to return (integer 1-10, default: 5; out-of-range values are clamped)',
+        },
       },
     } as const,
     replay: 'safe',
@@ -381,8 +547,22 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['urls'],
       properties: {
-        urls: { type: 'array', items: { type: 'string' } },
-        maxCharsPerUrl: { type: 'number' },
+        urls: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 5,
+          items: { type: 'string' },
+          description:
+            'List of 1-5 public HTTP/HTTPS URLs to extract (private/local IPs are blocked)',
+        },
+        maxCharsPerUrl: {
+          type: 'number',
+          minimum: 500,
+          maximum: 16_000,
+          default: 6000,
+          description:
+            'Maximum extracted characters per URL (integer 500-16000, default: 6000; out-of-range values are clamped)',
+        },
       },
     } as const,
     replay: 'safe',
@@ -396,9 +576,27 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       type: 'object',
       required: ['url'],
       properties: {
-        url: { type: 'string' },
-        sinceHours: { type: 'number' },
-        limit: { type: 'number' },
+        url: {
+          type: 'string',
+          description:
+            'Public HTTP/HTTPS URL of an RSS 2.0, Atom, or JSON Feed (private/local IPs are blocked)',
+        },
+        sinceHours: {
+          type: 'number',
+          minimum: 1,
+          maximum: 720,
+          default: 24,
+          description:
+            'Only include items published within the last N hours (integer 1-720, default: 24; out-of-range values are clamped)',
+        },
+        limit: {
+          type: 'number',
+          minimum: 1,
+          maximum: 30,
+          default: 15,
+          description:
+            'Maximum number of feed items to return (integer 1-30, default: 15; out-of-range values are clamped)',
+        },
       },
     } as const,
     replay: 'safe',

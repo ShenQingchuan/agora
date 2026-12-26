@@ -8,6 +8,7 @@ import { z } from 'zod'
 export const simpleChatMessageSchema = z.object({
   id: z.string(),
   role: z.enum(['user', 'bot']),
+  kind: z.enum(['message', 'murmur']).optional(),
   content: z.string(),
   createdAt: z.number(),
 })

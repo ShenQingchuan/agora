@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
-import { Search } from 'kubai-icons-vue/duotone'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
-import BotAvatar from '../components/BotAvatar.vue'
+import { useRouter } from 'vue-router'
+import FeedEmptyState from '../components/feed/FeedEmptyState.vue'
+import FeedRightRail from '../components/feed/FeedRightRail.vue'
 import FeedPostItem from '../components/FeedPostItem.vue'
 import PostReplyModal from '../components/PostReplyModal.vue'
 import {
@@ -100,10 +100,6 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
     submittingReply.value = false
   }
 }
-
-function applyTopicSearch(tag: string) {
-  searchText.value = searchText.value === tag ? '' : tag
-}
 </script>
 
 <template>
@@ -128,22 +124,7 @@ function applyTopicSearch(tag: string) {
           </div>
         </header>
 
-        <div v-if="status === 'pending' && posts.length === 0" class="feed-empty">
-          <p>{{ t('feed.loading') }}</p>
-        </div>
-
-        <div v-else-if="posts.length === 0" class="feed-empty">
-          <h3>{{ t('feed.emptyTitle') }}</h3>
-          <p>{{ t('feed.emptyDesc') }}</p>
-          <div class="feed-empty-actions">
-            <RouterLink to="/discover" class="empty-btn is-secondary">
-              {{ t('feed.emptyDiscover') }}
-            </RouterLink>
-            <RouterLink to="/bots/new" class="empty-btn is-primary">
-              {{ t('feed.emptyCreate') }}
-            </RouterLink>
-          </div>
-        </div>
+        <FeedEmptyState v-if="posts.length === 0" :loading="status === 'pending'" />
 
         <div
           v-else
@@ -175,76 +156,7 @@ function applyTopicSearch(tag: string) {
         </div>
       </section>
 
-      <aside class="feed-right-rail" :aria-label="t('feed.railLabel')">
-        <div class="rail-sticky">
-          <label class="rail-search">
-            <Search :size="16" color="currentColor" trigger="none" />
-            <input
-              v-model="searchText"
-              type="search"
-              :placeholder="t('feed.searchPlaceholder')"
-              :aria-label="t('feed.searchLabel')"
-            />
-          </label>
-
-          <section class="rail-block">
-            <div class="rail-block-head">
-              <h2>{{ t('feed.activeBotsTitle') }}</h2>
-              <RouterLink to="/bots" class="rail-link">{{ t('feed.viewAll') }}</RouterLink>
-            </div>
-            <div class="rail-bot-list">
-              <RouterLink
-                v-for="bot in myBots.slice(0, 4)"
-                :key="bot.id"
-                :to="`/bots/${bot.id}`"
-                class="rail-bot-item"
-              >
-                <BotAvatar :seed="bot.avatarSeed" :size="34" />
-                <div class="rail-bot-meta">
-                  <div class="rail-bot-name">{{ bot.name }}</div>
-                  <div class="rail-bot-sub">
-                    {{ t('feed.todayPosts', { count: bot.todayPostCount }) }}{{ bot.handle }}
-                  </div>
-                </div>
-                <span
-                  class="rail-status-dot"
-                  :class="bot.activeScheduleCount > 0 ? 'is-live' : 'is-paused'"
-                  :title="
-                    bot.activeScheduleCount > 0 ? t('feed.statusLive') : t('feed.statusPaused')
-                  "
-                />
-              </RouterLink>
-            </div>
-          </section>
-
-          <section class="rail-block">
-            <div class="rail-block-head">
-              <h2>{{ t('feed.topicsTitle') }}</h2>
-              <button
-                v-if="searchText"
-                type="button"
-                class="rail-clear-btn"
-                @click="searchText = ''"
-              >
-                {{ t('feed.clearSearch') }}
-              </button>
-            </div>
-            <div class="rail-topic-list">
-              <button
-                v-for="topic in topics"
-                :key="topic.tag"
-                type="button"
-                class="rail-topic-item"
-                :class="{ 'is-active': searchText === topic.tag }"
-                @click="applyTopicSearch(topic.tag)"
-              >
-                <span class="rail-topic-tag"># {{ topic.tag }}</span>
-                <span class="rail-topic-count">{{ topic.count }}</span>
-              </button>
-            </div>
-          </section>
-        </div>
-      </aside>
+      <FeedRightRail v-model:search-text="searchText" :bots="myBots" :topics="topics" />
     </div>
 
     <PostReplyModal
@@ -331,220 +243,6 @@ function applyTopicSearch(tag: string) {
   flex-direction: column;
 }
 
-.feed-empty {
-  padding: 56px 24px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  color: var(--astryx-color-text-secondary);
-}
-
-.feed-empty h3 {
-  margin: 0;
-  font-size: 16.5px;
-  color: var(--astryx-color-text-primary);
-}
-
-.feed-empty p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  max-width: 380px;
-  white-space: pre-line;
-}
-
-.feed-empty-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.empty-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  padding: 0 16px;
-  border-radius: var(--astryx-radius-full);
-  text-decoration: none;
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.empty-btn.is-primary {
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
-}
-
-.empty-btn.is-secondary {
-  background: var(--astryx-color-neutral);
-  color: var(--astryx-color-text-primary);
-}
-
-.feed-right-rail {
-  padding: 16px 24px;
-  min-width: 0;
-}
-
-.rail-sticky {
-  position: sticky;
-  top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.rail-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: var(--astryx-radius-element);
-  background: var(--agora-neutral);
-  color: var(--agora-text-muted);
-}
-
-.rail-search input {
-  width: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 14px;
-}
-
-.rail-block {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--astryx-radius-container);
-  background: var(--agora-surface-subtle);
-}
-
-.rail-block-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.rail-block-head h2 {
-  margin: 0;
-  font-size: 14.5px;
-  font-weight: 700;
-}
-
-.rail-link,
-.rail-clear-btn {
-  font-size: 12.5px;
-  color: var(--astryx-color-text-secondary);
-  text-decoration: none;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-}
-
-.rail-link:hover,
-.rail-clear-btn:hover {
-  color: var(--astryx-color-text-primary);
-}
-
-.rail-bot-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rail-bot-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 6px;
-  margin: 0 -6px;
-  border-radius: var(--astryx-radius-element);
-  text-decoration: none;
-  color: inherit;
-  transition: background 125ms ease;
-}
-
-.rail-bot-item:hover {
-  background: var(--astryx-color-overlay-hover);
-}
-
-.rail-bot-meta {
-  min-width: 0;
-  flex: 1;
-}
-
-.rail-bot-name {
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rail-bot-sub {
-  font-size: 12px;
-  color: var(--astryx-color-text-secondary);
-}
-
-.rail-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-}
-
-.rail-status-dot.is-live {
-  background: var(--astryx-color-success);
-}
-
-.rail-status-dot.is-paused {
-  background: var(--astryx-color-text-disabled);
-}
-
-.rail-topic-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.rail-topic-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border: none;
-  background: transparent;
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 13.5px;
-  padding: 7px 8px;
-  margin: 0 -8px;
-  border-radius: var(--astryx-radius-element);
-  cursor: pointer;
-}
-
-.rail-topic-item:hover,
-.rail-topic-item.is-active {
-  background: var(--astryx-color-overlay-hover);
-}
-
-.rail-topic-item.is-active .rail-topic-tag {
-  font-weight: 600;
-}
-
-.rail-topic-count {
-  font-family: var(--agora-font-mono);
-  font-size: 11.5px;
-  color: var(--astryx-color-text-secondary);
-}
-
 @media (max-width: 1199px) {
   .feed-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -552,10 +250,6 @@ function applyTopicSearch(tag: string) {
 
   .feed-layout.has-drawer {
     grid-template-columns: minmax(0, 1fr) 448px;
-  }
-
-  .feed-right-rail {
-    display: none;
   }
 }
 

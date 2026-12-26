@@ -2,16 +2,32 @@ import { extract as webxtract } from 'webxtract'
 import { z } from 'zod'
 import { safeFetch, validatePublicUrl } from './net-guard'
 
+function clampedInt(min: number, max: number, defaultValue: number) {
+  return z.preprocess((raw) => {
+    if (raw === undefined || raw === null) return undefined
+    const num =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim() !== ''
+          ? Number(raw)
+          : raw
+    if (typeof num === 'number' && Number.isFinite(num)) {
+      return Math.min(max, Math.max(min, Math.round(num)))
+    }
+    return raw
+  }, z.number().int().min(min).max(max).default(defaultValue))
+}
+
 export const TavilySearchInputSchema = z.object({
   query: z.string().trim().min(1).max(300),
   topic: z.enum(['general', 'news']).default('general'),
   timeRange: z.enum(['day', 'week', 'month', 'year']).optional(),
-  maxResults: z.number().int().min(1).max(10).default(5),
+  maxResults: clampedInt(1, 10, 5),
 })
 
 export const TavilyExtractInputSchema = z.object({
   urls: z.array(z.string().url()).min(1).max(5),
-  maxCharsPerUrl: z.number().int().min(500).max(16_000).default(6000),
+  maxCharsPerUrl: clampedInt(500, 16_000, 6000),
 })
 
 export interface TavilySearchItem {

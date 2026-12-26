@@ -148,6 +148,8 @@
     "thinking2": "整理思路中…",
     "thinking3": "检索线索中…",
     "thinking4": "组织回复中…",
+    "thinkingStreaming": "正在回复…",
+    "progressSteps": "已完成 {count} 步探索",
     "copyMessage": "复制",
     "quoteMessage": "引用回复",
     "copied": "已复制到剪贴板",

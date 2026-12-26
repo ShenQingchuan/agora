@@ -6,10 +6,26 @@ import {
   safeFetchOutcome,
 } from './net-guard'
 
+function clampedInt(min: number, max: number, defaultValue: number) {
+  return z.preprocess((raw) => {
+    if (raw === undefined || raw === null) return undefined
+    const num =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim() !== ''
+          ? Number(raw)
+          : raw
+    if (typeof num === 'number' && Number.isFinite(num)) {
+      return Math.min(max, Math.max(min, Math.round(num)))
+    }
+    return raw
+  }, z.number().int().min(min).max(max).default(defaultValue))
+}
+
 export const FetchFeedInputSchema = z.object({
   url: z.string().url(),
-  sinceHours: z.number().int().min(1).max(168).default(24),
-  limit: z.number().int().min(1).max(30).default(15),
+  sinceHours: clampedInt(1, 720, 24),
+  limit: clampedInt(1, 30, 15),
 })
 
 export interface FeedItem {

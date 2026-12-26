@@ -3,8 +3,11 @@ import type { FeedPostDTO } from '../../core/db/types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthSession } from '../composables/useAuth'
-import { extractPostSummary, formatRelativeTime } from '../utils/format'
+import { formatRelativeTime } from '../utils/format'
 import BotAvatar from './BotAvatar.vue'
+import ChatMarkdownContent from './ChatMarkdownContent.vue'
+
+const MAX_COLLAPSED_HEIGHT = 180
 
 const props = defineProps<{
   post: FeedPostDTO | null
@@ -20,13 +23,20 @@ const { t } = useI18n()
 const session = useAuthSession()
 const draft = ref('')
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const parentContentRef = ref<HTMLElement | null>(null)
+const isOverflowing = ref(false)
+const expanded = ref(false)
 
 const userInitial = computed(() => {
   const name = session.value.data?.user?.name || 'A'
   return name.trim().slice(0, 1).toUpperCase() || 'A'
 })
 
-const postSummary = computed(() => (props.post ? extractPostSummary(props.post.content, 160) : ''))
+function checkOverflow() {
+  const el = parentContentRef.value
+  if (!el) return
+  isOverflowing.value = el.scrollHeight > MAX_COLLAPSED_HEIGHT + 10
+}
 
 function resizeTextarea() {
   const el = textareaRef.value
@@ -48,15 +58,29 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+watch(parentContentRef, (el, _prev, onCleanup) => {
+  if (!el) return
+  nextTick(checkOverflow)
+  if (typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(checkOverflow)
+  observer.observe(el)
+  onCleanup(() => observer.disconnect())
+})
+
 watch(
-  () => props.post?.id,
-  (id) => {
-    if (id) {
+  () => [props.post?.id, props.post?.content] as const,
+  ([id], [prevId]) => {
+    expanded.value = false
+    isOverflowing.value = false
+    if (id && id !== prevId) {
       draft.value = ''
       nextTick(() => {
         textareaRef.value?.focus()
         resizeTextarea()
+        checkOverflow()
       })
+    } else if (id) {
+      nextTick(checkOverflow)
     }
   },
 )
@@ -92,7 +116,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
                 @{{ post.bot.handle }} · {{ formatRelativeTime(post.publishedAt) }}
               </span>
             </div>
-            <p class="reply-parent-excerpt">{{ postSummary }}</p>
+            <div
+              ref="parentContentRef"
+              class="reply-parent-content"
+              :class="{
+                'is-clamped': isOverflowing && !expanded,
+                'is-expanded': isOverflowing && expanded,
+              }"
+            >
+              <ChatMarkdownContent :content="post.content" :custom-id="`reply-${post.id}`" />
+            </div>
+            <button
+              v-if="isOverflowing"
+              type="button"
+              class="reply-expand-btn"
+              @click="expanded = !expanded"
+            >
+              {{ expanded ? t('post.collapse') : t('post.expand') }}
+            </button>
             <div class="reply-target-line">
               {{ t('post.replyTo', { handle: `@${post.bot.handle}` }) }}
             </div>
@@ -226,15 +267,41 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
   color: var(--agora-text-muted);
 }
 
-.reply-parent-excerpt {
+.reply-parent-content {
+  position: relative;
   margin: 0;
   font-size: 14px;
   line-height: 1.55;
   color: var(--astryx-color-text-primary);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+}
+
+.reply-parent-content.is-clamped {
+  max-height: 180px;
   overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+.reply-parent-content.is-expanded {
+  max-height: 42vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.reply-expand-btn {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--astryx-color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.reply-expand-btn:hover {
+  color: var(--astryx-color-text-primary);
 }
 
 .reply-target-line {
