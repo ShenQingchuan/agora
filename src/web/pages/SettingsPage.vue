@@ -343,7 +343,7 @@ onMounted(() => {
             </div>
 
             <div class="settings-card provider-tabpanel">
-              <div v-if="providers.length > 1" class="provider-tabbar" role="tablist">
+              <div class="provider-tabbar" role="tablist">
                 <button
                   v-for="p in providers"
                   :key="p.provider"
@@ -364,26 +364,15 @@ onMounted(() => {
 
               <div v-if="currentProviderInfo" class="credential-area">
                 <div class="credential-status">
-                  <div class="credential-provider-title">
-                    <span
-                      class="provider-dot"
-                      :class="
-                        currentProviderInfo.userConfigured || currentProviderInfo.envConfigured
-                          ? 'is-ready'
-                          : 'is-empty'
-                      "
-                    />
-                    <strong>{{ currentProviderInfo.label }}</strong>
-                    <span v-if="currentProviderInfo.userConfigured" class="status-pill is-ok">
-                      · {{ t('settings.userKeyConfigured', { hint: currentProviderInfo.keyHint }) }}
-                    </span>
-                    <span v-else-if="currentProviderInfo.envConfigured" class="status-pill is-env">
-                      · {{ t('settings.envKeyConfigured') }}
-                    </span>
-                    <span v-else class="status-pill is-missing">
-                      · {{ t('settings.keyMissing') }}
-                    </span>
-                  </div>
+                  <span v-if="currentProviderInfo.userConfigured" class="status-pill is-ok">
+                    {{ t('settings.userKeyConfigured', { hint: currentProviderInfo.keyHint }) }}
+                  </span>
+                  <span v-else-if="currentProviderInfo.envConfigured" class="status-pill is-env">
+                    {{ t('settings.envKeyConfigured') }}
+                  </span>
+                  <span v-else class="status-pill is-missing">
+                    {{ t('settings.keyMissing') }}
+                  </span>
 
                   <button
                     v-if="currentProviderInfo.userConfigured"

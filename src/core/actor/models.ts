@@ -83,7 +83,7 @@ export function getBuiltinFallbackCatalog(): FallbackCatalogModelDTO[] {
 }
 
 const DEFAULT_MODEL_BY_PROVIDER: Record<SupportedModelProvider, string> = {
-  'opencode-go': 'glm-5.3-flash',
+  'opencode-go': 'muse-ember-1.1',
   anthropic: 'claude-sonnet-4-5',
   openai: 'gpt-4.1-mini',
   google: 'gemini-2.5-flash',
