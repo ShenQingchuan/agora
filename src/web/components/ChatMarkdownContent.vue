@@ -88,14 +88,14 @@ const codeBlockOptions = {
   --ms-weight-h4: 600;
   --ms-flow-paragraph-y: 0;
   --ms-flow-list-item-y: 0.15em;
-  --ms-flow-heading-1-mt: 0.9em;
-  --ms-flow-heading-1-mb: 0.35em;
-  --ms-flow-heading-2-mt: 0.8em;
-  --ms-flow-heading-2-mb: 0.3em;
-  --ms-flow-heading-3-mt: 0.7em;
-  --ms-flow-heading-3-mb: 0.25em;
-  --ms-flow-heading-4-mt: 0.6em;
-  --ms-flow-heading-4-mb: 0.2em;
+  --ms-flow-heading-1-mt: 1.25em;
+  --ms-flow-heading-1-mb: 0.4em;
+  --ms-flow-heading-2-mt: 1.15em;
+  --ms-flow-heading-2-mb: 0.35em;
+  --ms-flow-heading-3-mt: 1em;
+  --ms-flow-heading-3-mb: 0.3em;
+  --ms-flow-heading-4-mt: 0.9em;
+  --ms-flow-heading-4-mb: 0.25em;
   --ms-flow-heading-5-mt: 0.5em;
   --ms-flow-heading-5-mb: 0.15em;
   --ms-flow-heading-6-mt: 0.45em;
@@ -217,13 +217,15 @@ const codeBlockOptions = {
   color: var(--astryx-color-text-secondary);
 }
 
-/* Only trim outer edges of the entire rendered markdown block, NOT every .node-slot child */
-.agora-markdown :deep(.node-slot:first-child > :first-child),
+/* Only trim outer edges of the entire rendered markdown block, including nested .node-content wrappers */
+.agora-markdown
+  :deep(.node-slot:first-child :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6):first-child),
 .agora-markdown > :deep(:first-child) {
   margin-top: 0;
 }
 
-.agora-markdown :deep(.node-slot:last-child > :last-child),
+.agora-markdown
+  :deep(.node-slot:last-child :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6):last-child),
 .agora-markdown > :deep(:last-child) {
   margin-bottom: 0;
 }

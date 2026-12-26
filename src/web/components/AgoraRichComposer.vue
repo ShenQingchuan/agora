@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { FilePlus, Send, Stop } from 'kubai-icons-vue/duotone'
+import { FilePlus, Reply, Send, Stop } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BotAvatar from './BotAvatar.vue'
+import ChatMarkdownContent from './ChatMarkdownContent.vue'
 import {
   createPastedSnippet,
   filterTriggerOptions,
@@ -66,10 +67,36 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const attachments = ref<Array<{ id: string; name: string; sizeLabel: string }>>([])
 const draft = ref(props.modelValue)
 const isComposing = ref(false)
+const isMarkdownPreview = ref(false)
 const activeTrigger = ref<ActiveTrigger | null>(null)
 const highlightedIndex = ref(0)
 const tokens = ref<ComposerToken[]>([])
 const pastes = ref<PastedSnippet[]>([])
+
+function hasMarkdownSyntax(text: string): boolean {
+  const trimmed = text.trim()
+  if (!trimmed) return false
+  return /(^|\n)\s{0,3}(#{1,6}\s|[-*+]\s|\d+\.\s|>\s|```)|(\*\*[^*\n]+\*\*)|(`[^`\n]+`)|(\[[^\]]+\]\([^)]+\))/m.test(
+    trimmed,
+  )
+}
+
+function enterMarkdownEdit() {
+  isMarkdownPreview.value = false
+  nextTick(() => {
+    const el = textareaRef.value
+    if (el) {
+      el.focus()
+      resizeTextarea()
+    }
+  })
+}
+
+function handleTextareaBlur() {
+  if (!showPopover.value && hasMarkdownSyntax(draft.value)) {
+    isMarkdownPreview.value = true
+  }
+}
 
 watch(
   () => props.modelValue,
@@ -205,7 +232,19 @@ function removePaste(id: string) {
 
 function handlePaste(e: ClipboardEvent) {
   const pasted = e.clipboardData?.getData('text/plain')
-  if (!pasted || !shouldCollapsePaste(pasted)) return
+  if (!pasted) return
+  if (hasMarkdownSyntax(pasted)) {
+    e.preventDefault()
+    const el = textareaRef.value
+    const start = el?.selectionStart ?? draft.value.length
+    const end = el?.selectionEnd ?? draft.value.length
+    draft.value = `${draft.value.slice(0, start)}${pasted}${draft.value.slice(end)}`
+    emit('update:modelValue', draft.value)
+    isMarkdownPreview.value = true
+    nextTick(() => resizeTextarea())
+    return
+  }
+  if (!shouldCollapsePaste(pasted)) return
   e.preventDefault()
   pastes.value = [...pastes.value, createPastedSnippet(pasted)]
 }
@@ -222,6 +261,7 @@ function submit() {
     pastes: [...pastes.value],
   })
   draft.value = ''
+  isMarkdownPreview.value = false
   tokens.value = []
   pastes.value = []
   attachments.value = []
@@ -365,7 +405,8 @@ function handleKeydown(e: KeyboardEvent) {
       <div v-if="quotedMessage" class="composer-quote-bar">
         <div class="composer-quote-body">
           <span class="composer-quote-author">
-            {{ t('bots.quoting', { author: quotedMessage.author }) }}
+            <Reply :size="13" color="currentColor" trigger="none" />
+            <span>{{ t('bots.quoting', { author: quotedMessage.author }) }}</span>
           </span>
           <span class="composer-quote-preview">
             {{ quotedMessage.content.replace(/\s+/g, ' ').trim() }}
@@ -381,7 +422,18 @@ function handleKeydown(e: KeyboardEvent) {
         </button>
       </div>
 
-      <div class="composer-editor-wrap">
+      <div
+        v-if="isMarkdownPreview && draft.trim()"
+        class="composer-markdown-preview"
+        role="button"
+        tabindex="0"
+        @click="enterMarkdownEdit"
+        @keydown.enter.prevent="submit"
+      >
+        <ChatMarkdownContent :content="draft" />
+      </div>
+
+      <div v-else class="composer-editor-wrap">
         <div ref="highlightRef" class="composer-highlight-layer" aria-hidden="true">
           <template v-for="(seg, idx) in highlightSegments" :key="idx">
             <mark v-if="seg.kind !== 'plain'" class="inline-cmd-chip">{{ seg.text }}</mark>
@@ -397,6 +449,7 @@ function handleKeydown(e: KeyboardEvent) {
           rows="1"
           class="composer-textarea"
           @input="handleInput"
+          @blur="handleTextareaBlur"
           @scroll="syncHighlightScroll"
           @click="updateTriggerFromCaret"
           @keyup="updateTriggerFromCaret"
@@ -470,23 +523,37 @@ function handleKeydown(e: KeyboardEvent) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 10px;
   background: var(--agora-neutral);
-  border-left: 2.5px solid var(--astryx-color-accent);
 }
 
 .composer-quote-body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .composer-quote-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--astryx-color-text-primary);
+  color: var(--astryx-color-text-secondary);
+}
+
+.composer-markdown-preview {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px 4px 2px 0;
+  cursor: text;
+  border-radius: 8px;
+}
+
+.composer-markdown-preview:focus-visible {
+  outline: none;
 }
 
 .composer-quote-preview {
