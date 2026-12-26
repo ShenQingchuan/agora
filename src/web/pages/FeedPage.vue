@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
-import { Search } from 'kubai-icons-vue'
+import { Search } from 'kubai-icons-vue/duotone'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -206,7 +206,7 @@ function applyTopicSearch(tag: string) {
       <aside v-else class="feed-right-rail" :aria-label="t('feed.railLabel')">
         <div class="rail-sticky">
           <label class="rail-search">
-            <Search :size="18" color="currentColor" variant="soft" trigger="none" />
+            <Search :size="16" color="currentColor" trigger="none" />
             <input
               v-model="searchText"
               type="search"

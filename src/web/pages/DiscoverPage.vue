@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Search } from 'kubai-icons-vue'
+import { Search } from 'kubai-icons-vue/duotone'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -41,13 +41,7 @@ const filteredBots = computed(() => {
             <p>{{ t('discover.subtitle') }}</p>
           </div>
           <div class="discover-search-wrap">
-            <Search
-              class="discover-search-icon"
-              :size="18"
-              color="currentColor"
-              variant="soft"
-              trigger="none"
-            />
+            <Search class="discover-search-icon" :size="16" color="currentColor" trigger="none" />
             <input
               v-model="search"
               type="search"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Paperclip, Send, Stop } from 'kubai-icons-vue'
+import { FilePlus, Send, Stop } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BotAvatar from './BotAvatar.vue'
@@ -334,7 +334,7 @@ function handleKeydown(e: KeyboardEvent) {
       </div>
 
       <div v-for="file in attachments" :key="file.id" class="composer-context-card is-paste">
-        <Paperclip :size="14" color="var(--agora-icon-ink)" variant="soft" trigger="none" />
+        <FilePlus :size="14" color="currentColor" trigger="none" />
         <span class="composer-context-label">{{ file.name }} · {{ file.sizeLabel }}</span>
         <button
           type="button"
@@ -391,13 +391,7 @@ function handleKeydown(e: KeyboardEvent) {
             :disabled="disabled"
             @click="openFilePicker"
           >
-            <Paperclip
-              :size="19"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
+            <FilePlus :size="17" color="currentColor" trigger="parent" />
           </button>
         </div>
         <button
@@ -408,15 +402,8 @@ function handleKeydown(e: KeyboardEvent) {
           :aria-label="streaming ? t('composer.stop') : t('composer.send')"
           @click="submit"
         >
-          <Stop v-if="streaming" :size="16" color="currentColor" variant="soft" trigger="parent" />
-          <Send
-            v-else
-            :size="18"
-            color="currentColor"
-            variant="soft"
-            :active="false"
-            trigger="parent"
-          />
+          <Stop v-if="streaming" :size="14" color="currentColor" trigger="parent" />
+          <Send v-else :size="16" color="currentColor" trigger="parent" />
         </button>
       </div>
     </div>

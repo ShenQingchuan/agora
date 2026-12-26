@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { Bookmark, Bot, BotPlus, Compass, Home, Monitor, Moon, Sun } from 'kubai-icons-vue'
+import {
+  Bookmark,
+  Bot,
+  CirclePlus,
+  Compass,
+  Home,
+  Monitor,
+  Moon,
+  Sun,
+} from 'kubai-icons-vue/duotone'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -155,37 +164,29 @@ onBeforeUnmount(() => {
             <Home
               v-if="item.key === 'feed'"
               class="agora-nav-icon"
-              :size="24"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
+              :size="20"
+              color="currentColor"
               trigger="parent"
             />
             <Bot
               v-else-if="item.key === 'bots'"
               class="agora-nav-icon"
-              :size="24"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
+              :size="20"
+              color="currentColor"
               trigger="parent"
             />
             <Compass
               v-else-if="item.key === 'discover'"
               class="agora-nav-icon"
-              :size="24"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
+              :size="20"
+              color="currentColor"
               trigger="parent"
             />
             <Bookmark
               v-else
               class="agora-nav-icon"
-              :size="24"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
+              :size="20"
+              color="currentColor"
               trigger="parent"
             />
             <span class="agora-nav-label">{{ item.label }}</span>
@@ -194,14 +195,7 @@ onBeforeUnmount(() => {
 
         <div class="agora-nav-actions">
           <RouterLink to="/bots/new" class="agora-create-btn" :title="t('nav.createBot')">
-            <BotPlus
-              class="agora-plus-icon"
-              :size="22"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
+            <CirclePlus class="agora-plus-icon" :size="19" color="currentColor" trigger="parent" />
             <span class="agora-create-label">{{ t('nav.createBot') }}</span>
           </RouterLink>
         </div>
@@ -230,13 +224,7 @@ onBeforeUnmount(() => {
                   :title="t('nav.themeSystem')"
                   @click="applyColorScheme('system')"
                 >
-                  <Monitor
-                    :size="16"
-                    color="var(--agora-icon-ink)"
-                    variant="soft"
-                    :active="false"
-                    trigger="parent"
-                  />
+                  <Monitor :size="15" color="currentColor" trigger="parent" />
                 </button>
                 <button
                   type="button"
@@ -245,13 +233,7 @@ onBeforeUnmount(() => {
                   :title="t('nav.themeLight')"
                   @click="applyColorScheme('light')"
                 >
-                  <Sun
-                    :size="16"
-                    color="var(--agora-icon-ink)"
-                    variant="soft"
-                    :active="false"
-                    trigger="parent"
-                  />
+                  <Sun :size="15" color="currentColor" trigger="parent" />
                 </button>
                 <button
                   type="button"
@@ -260,13 +242,7 @@ onBeforeUnmount(() => {
                   :title="t('nav.themeDark')"
                   @click="applyColorScheme('dark')"
                 >
-                  <Moon
-                    :size="16"
-                    color="var(--agora-icon-ink)"
-                    variant="soft"
-                    :active="false"
-                    trigger="parent"
-                  />
+                  <Moon :size="15" color="currentColor" trigger="parent" />
                 </button>
               </div>
             </div>
@@ -326,38 +302,15 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': isActive(item.key) }"
         :aria-current="isActive(item.key) ? 'page' : undefined"
       >
-        <Home
-          v-if="item.key === 'feed'"
-          :size="24"
-          color="var(--agora-icon-ink)"
-          variant="soft"
-          :active="false"
-          trigger="parent"
-        />
-        <Bot
-          v-else-if="item.key === 'bots'"
-          :size="24"
-          color="var(--agora-icon-ink)"
-          variant="soft"
-          :active="false"
-          trigger="parent"
-        />
+        <Home v-if="item.key === 'feed'" :size="20" color="currentColor" trigger="parent" />
+        <Bot v-else-if="item.key === 'bots'" :size="20" color="currentColor" trigger="parent" />
         <Compass
           v-else-if="item.key === 'discover'"
-          :size="24"
-          color="var(--agora-icon-ink)"
-          variant="soft"
-          :active="false"
+          :size="20"
+          color="currentColor"
           trigger="parent"
         />
-        <Bookmark
-          v-else
-          :size="24"
-          color="var(--agora-icon-ink)"
-          variant="soft"
-          :active="false"
-          trigger="parent"
-        />
+        <Bookmark v-else :size="20" color="currentColor" trigger="parent" />
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>

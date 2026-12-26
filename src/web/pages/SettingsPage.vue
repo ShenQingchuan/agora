@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SavedModelEntry, SupportedModelProvider } from '../../core/db/types'
-import { CpuSparkle, KeyCard, Monitor, Moon, Search, Settings, Sun } from 'kubai-icons-vue'
+import { Cpu, KeyCard, Monitor, Moon, Search, Settings, Sun } from 'kubai-icons-vue/duotone'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -191,13 +191,7 @@ onMounted(() => {
           :class="{ 'is-active': activeTab === 'general' }"
           @click="selectTab('general')"
         >
-          <Settings
-            :size="18"
-            color="var(--agora-icon-ink)"
-            variant="soft"
-            :active="false"
-            trigger="parent"
-          />
+          <Settings :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navGeneral') }}</span>
         </button>
 
@@ -207,13 +201,7 @@ onMounted(() => {
           :class="{ 'is-active': activeTab === 'account' }"
           @click="selectTab('account')"
         >
-          <KeyCard
-            :size="18"
-            color="var(--agora-icon-ink)"
-            variant="soft"
-            :active="false"
-            trigger="parent"
-          />
+          <KeyCard :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navAccount') }}</span>
         </button>
 
@@ -223,13 +211,7 @@ onMounted(() => {
           :class="{ 'is-active': activeTab === 'models' }"
           @click="selectTab('models')"
         >
-          <CpuSparkle
-            :size="18"
-            color="var(--agora-icon-ink)"
-            variant="soft"
-            :active="false"
-            trigger="parent"
-          />
+          <Cpu :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navModels') }}</span>
         </button>
       </nav>
@@ -263,13 +245,7 @@ onMounted(() => {
                     :class="{ 'is-active': colorScheme === 'system' }"
                     @click="applyColorScheme('system')"
                   >
-                    <Monitor
-                      :size="15"
-                      color="var(--agora-icon-ink)"
-                      variant="soft"
-                      :active="false"
-                      trigger="parent"
-                    />
+                    <Monitor :size="14" color="currentColor" trigger="parent" />
                     <span>{{ t('nav.themeSystem') }}</span>
                   </button>
                   <button
@@ -278,13 +254,7 @@ onMounted(() => {
                     :class="{ 'is-active': colorScheme === 'light' }"
                     @click="applyColorScheme('light')"
                   >
-                    <Sun
-                      :size="15"
-                      color="var(--agora-icon-ink)"
-                      variant="soft"
-                      :active="false"
-                      trigger="parent"
-                    />
+                    <Sun :size="14" color="currentColor" trigger="parent" />
                     <span>{{ t('nav.themeLight') }}</span>
                   </button>
                   <button
@@ -293,13 +263,7 @@ onMounted(() => {
                     :class="{ 'is-active': colorScheme === 'dark' }"
                     @click="applyColorScheme('dark')"
                   >
-                    <Moon
-                      :size="15"
-                      color="var(--agora-icon-ink)"
-                      variant="soft"
-                      :active="false"
-                      trigger="parent"
-                    />
+                    <Moon :size="14" color="currentColor" trigger="parent" />
                     <span>{{ t('nav.themeDark') }}</span>
                   </button>
                 </div>
@@ -469,10 +433,8 @@ onMounted(() => {
             <div class="search-field-wrap">
               <Search
                 class="search-field-icon"
-                :size="16"
+                :size="15"
                 color="var(--agora-icon-subtle)"
-                variant="soft"
-                :active="false"
                 trigger="none"
               />
               <input

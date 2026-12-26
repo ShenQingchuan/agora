@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
-import { CircleX, ExternalLink } from 'kubai-icons-vue'
+import { CircleX, ExternalLink } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatRelativeTime, type BotChatMessage } from '../utils/format'
@@ -74,13 +74,7 @@ watch(
         :aria-label="t('drawer.closeLabel')"
         @click="emit('close')"
       >
-        <CircleX
-          :size="20"
-          color="var(--agora-icon-subtle)"
-          variant="soft"
-          :active="false"
-          trigger="parent"
-        />
+        <CircleX :size="18" color="currentColor" trigger="parent" />
       </button>
     </header>
 
@@ -125,7 +119,7 @@ watch(
                 class="drawer-quote-link"
                 :title="primarySource.title"
               >
-                <ExternalLink :size="14" color="currentColor" variant="soft" trigger="parent" />
+                <ExternalLink :size="13" color="currentColor" trigger="parent" />
                 <span>{{ primarySource.domain }}</span>
               </a>
               <button

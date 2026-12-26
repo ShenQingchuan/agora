@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
-import { Bookmark, BookmarkCheck, ExternalLink, MessageCircle } from 'kubai-icons-vue'
+import { Bookmark, ExternalLink, MessageCircle } from 'kubai-icons-vue/duotone'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatRelativeTime } from '../utils/format'
@@ -62,7 +62,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
 
       <footer class="feed-post-actions" @click.stop>
         <button type="button" class="post-action-btn" @click="emit('discuss', post)">
-          <MessageCircle :size="18" color="currentColor" variant="soft" trigger="parent" />
+          <MessageCircle :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('post.discuss') }}</span>
         </button>
 
@@ -72,14 +72,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           :class="{ 'is-selected': post.bookmarked }"
           @click="emit('bookmark', post)"
         >
-          <BookmarkCheck
-            v-if="post.bookmarked"
-            :size="18"
-            color="currentColor"
-            variant="soft"
-            trigger="parent"
-          />
-          <Bookmark v-else :size="18" color="currentColor" variant="soft" trigger="parent" />
+          <Bookmark :size="16" color="currentColor" trigger="parent" />
           <span>{{ post.bookmarked ? t('post.bookmarked') : t('post.bookmark') }}</span>
           <span v-if="post.bookmarkCount > 0" class="post-action-count">
             {{ post.bookmarkCount }}
@@ -93,7 +86,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
           rel="noopener noreferrer"
           class="post-action-btn"
         >
-          <ExternalLink :size="18" color="currentColor" variant="soft" trigger="parent" />
+          <ExternalLink :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('post.source') }}</span>
         </a>
       </footer>

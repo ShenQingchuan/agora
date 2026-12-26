@@ -2,7 +2,7 @@
 import type { SelectorOption } from '@astryx-vue/core'
 import { Selector } from '@astryx-vue/core'
 import type { BotListItemDTO, SupportedModelProvider } from '../../core/db/types'
-import { BotPlus, CircleX, Settings } from 'kubai-icons-vue'
+import { CirclePlus, CircleX, Settings } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -177,13 +177,7 @@ watch(
             :title="t('bots.createLabel')"
             :aria-label="t('bots.createLabel')"
           >
-            <BotPlus
-              :size="20"
-              color="var(--agora-icon-ink)"
-              variant="soft"
-              :active="false"
-              trigger="parent"
-            />
+            <CirclePlus :size="18" color="currentColor" trigger="parent" />
           </RouterLink>
         </header>
 
@@ -241,7 +235,7 @@ watch(
             :aria-expanded="showProfileDrawer"
             @click="showProfileDrawer = !showProfileDrawer"
           >
-            <Settings :size="19" color="currentColor" variant="soft" trigger="parent" />
+            <Settings :size="17" color="currentColor" trigger="parent" />
             <span>{{ t('bots.settings') }}</span>
           </button>
         </header>
@@ -309,13 +303,7 @@ watch(
               :aria-label="t('bots.closeProfile')"
               @click="showProfileDrawer = false"
             >
-              <CircleX
-                :size="20"
-                color="var(--agora-icon-subtle)"
-                variant="soft"
-                :active="false"
-                trigger="parent"
-              />
+              <CircleX :size="18" color="currentColor" trigger="parent" />
             </button>
             <BotAvatar :seed="activeBot.avatarSeed" :size="64" />
             <h2>{{ activeBot.name }}</h2>
