@@ -550,6 +550,62 @@ export async function fetchFeed(
   }
 }
 
+export function createTavilySearchProvider(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): SearchProvider {
+  return {
+    async search(input, options) {
+      const payload: Record<string, unknown> = {
+        api_key: apiKey,
+        query: input.query,
+        max_results: input.limit,
+        search_depth: 'basic',
+        include_answer: false,
+      }
+      if (input.recency) {
+        payload.time_range = input.recency
+      }
+
+      const res = await fetchImpl('https://api.tavily.com/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: options?.signal,
+      })
+
+      if (!res.ok) {
+        throw new Error(`Tavily search failed with HTTP ${res.status}`)
+      }
+
+      const json = (await res.json()) as {
+        results?: Array<{
+          title?: string
+          url?: string
+          content?: string
+          published_date?: string
+        }>
+      }
+
+      return (json.results ?? [])
+        .filter(
+          (
+            item,
+          ): item is { title?: string; url: string; content?: string; published_date?: string } =>
+            Boolean(item?.url),
+        )
+        .slice(0, input.limit)
+        .map((item) => ({
+          title: (item.title || item.url).trim(),
+          url: item.url,
+          domain: getDomain(item.url),
+          snippet: (item.content || '').trim().slice(0, 400),
+          publishedAt: item.published_date || undefined,
+        }))
+    },
+  }
+}
+
 export function createGatheringTools(config: {
   searchProvider: SearchProvider
   fetchImpl?: typeof fetch

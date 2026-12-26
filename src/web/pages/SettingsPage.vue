@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SelectorOption } from '@astryx-vue/core'
+import { Selector } from '@astryx-vue/core'
 import type { SavedModelEntry, SupportedModelProvider } from '../../core/db/types'
 import { Cpu, KeyCard, Monitor, Moon, Search, Settings, Sun } from 'kubai-icons-vue/duotone'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -22,6 +24,17 @@ const router = useRouter()
 const { t } = useI18n()
 const { currentLocale, setLocale } = useLocale()
 const session = useAuthSession()
+
+const languageOptions: SelectorOption[] = [
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en', label: 'English' },
+]
+
+function handleLanguageChange(value: string | number | null | undefined) {
+  if (value === 'zh-CN' || value === 'en') {
+    setLocale(value)
+  }
+}
 
 const { settings } = useModelSettingsQuery()
 const { saveCredential, deleteCredential, savePreferences } = useModelSettingsActions()
@@ -275,23 +288,13 @@ onMounted(() => {
                 <div class="settings-card-copy">
                   <div class="settings-card-title">{{ t('nav.language') }}</div>
                 </div>
-                <div class="theme-segment" role="group" :aria-label="t('nav.language')">
-                  <button
-                    type="button"
-                    class="seg-btn"
-                    :class="{ 'is-active': currentLocale === 'zh-CN' }"
-                    @click="setLocale('zh-CN')"
-                  >
-                    简体中文
-                  </button>
-                  <button
-                    type="button"
-                    class="seg-btn"
-                    :class="{ 'is-active': currentLocale === 'en' }"
-                    @click="setLocale('en')"
-                  >
-                    English
-                  </button>
+                <div class="settings-lang-select">
+                  <Selector
+                    :model-value="currentLocale"
+                    :options="languageOptions"
+                    size="sm"
+                    @update:model-value="handleLanguageChange"
+                  />
                 </div>
               </div>
             </div>
@@ -703,6 +706,10 @@ onMounted(() => {
 
 .pill-btn:hover {
   background: var(--agora-overlay-hover);
+}
+
+.settings-lang-select {
+  width: 148px;
 }
 
 .theme-segment {

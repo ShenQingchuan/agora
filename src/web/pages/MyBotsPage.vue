@@ -17,7 +17,6 @@ import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables
 import {
   fetchModelsDevCatalog,
   mergeCatalogModels,
-  openPersonalSettings,
   useModelSettingsQuery,
   type CatalogModelItem,
 } from '../composables/useModelsDev'
@@ -286,7 +285,22 @@ watch(
             :streaming="activeBot ? isBotStreaming(activeBot.id) : false"
             @submit="handleSend"
             @stop="activeBot && stopBotGeneration(activeBot.id)"
-          />
+          >
+            <template #toolbar-left>
+              <div class="composer-model-picker">
+                <Selector
+                  :model-value="selectedBotModelValue"
+                  :options="modelOptions"
+                  size="sm"
+                  variant="ghost"
+                  searchable
+                  presentation="adaptive"
+                  :search-placeholder="t('settings.searchModelsPlaceholder')"
+                  @update:model-value="handleBotModelChange"
+                />
+              </div>
+            </template>
+          </AgoraRichComposer>
         </div>
       </section>
 
@@ -325,24 +339,6 @@ watch(
             </span>
             <p class="profile-summary">{{ activeBot.roleSummary }}</p>
           </div>
-
-          <section class="profile-section">
-            <div class="profile-section-head">
-              <h3 class="profile-section-title">{{ t('bots.modelTitle') }}</h3>
-              <button type="button" class="profile-link-btn" @click="openPersonalSettings()">
-                {{ t('bots.manageModels') }}
-              </button>
-            </div>
-            <Selector
-              :model-value="selectedBotModelValue"
-              :options="modelOptions"
-              size="sm"
-              searchable
-              presentation="adaptive"
-              :search-placeholder="t('settings.searchModelsPlaceholder')"
-              @update:model-value="handleBotModelChange"
-            />
-          </section>
 
           <section class="profile-section">
             <h3 class="profile-section-title">{{ t('bots.schedulesTitle') }}</h3>
@@ -691,6 +687,10 @@ watch(
 
 .chat-composer-wrap {
   flex-shrink: 0;
+}
+
+.composer-model-picker {
+  max-width: 240px;
 }
 
 .bot-chat-empty-pane {

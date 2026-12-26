@@ -393,6 +393,7 @@ function handleKeydown(e: KeyboardEvent) {
           >
             <FilePlus :size="17" color="currentColor" trigger="parent" />
           </button>
+          <slot name="toolbar-left" />
         </div>
         <button
           type="button"
