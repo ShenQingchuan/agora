@@ -136,7 +136,13 @@
     "thinking1": "探索中…",
     "thinking2": "整理思路中…",
     "thinking3": "检索线索中…",
-    "thinking4": "组织回复中…"
+    "thinking4": "组织回复中…",
+    "copyMessage": "复制",
+    "quoteMessage": "引用回复",
+    "copied": "已复制到剪贴板",
+    "quoting": "引用 {author}",
+    "clearQuote": "取消引用",
+    "me": "我"
   },
   "createBot": {
     "title": "新建 Bot",

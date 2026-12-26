@@ -5,10 +5,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatRelativeTime, type BotChatMessage } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
-import AgoraRichComposer from './AgoraRichComposer.vue'
+import AgoraRichComposer, { type ComposerQuotedMessage } from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'
 import BotThinkingRow from './BotThinkingRow.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
+import MessageContextMenu from './MessageContextMenu.vue'
+import { pushToast } from '../composables/useToast'
 
 const props = defineProps<{
   post: FeedPostDTO
@@ -22,7 +24,91 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const scrollBodyRef = ref<HTMLElement | null>(null)
+const composerRef = ref<InstanceType<typeof AgoraRichComposer> | null>(null)
 const quoteAttached = ref(true)
+const quotedMessage = ref<ComposerQuotedMessage | null>(null)
+
+const msgMenu = ref<{
+  open: boolean
+  x: number
+  y: number
+  message: BotChatMessage | null
+}>({
+  open: false,
+  x: 0,
+  y: 0,
+  message: null,
+})
+
+let longPressTimer: ReturnType<typeof setTimeout> | null = null
+let touchStartX = 0
+let touchStartY = 0
+
+function handleBubbleContextMenu(e: MouseEvent, message: BotChatMessage) {
+  msgMenu.value = { open: true, x: e.clientX, y: e.clientY, message }
+}
+
+function handleBubbleTouchStart(e: TouchEvent, message: BotChatMessage) {
+  const touch = e.touches[0]
+  if (!touch) return
+  touchStartX = touch.clientX
+  touchStartY = touch.clientY
+  cancelLongPress()
+  longPressTimer = setTimeout(() => {
+    msgMenu.value = { open: true, x: touch.clientX, y: touch.clientY, message }
+  }, 450)
+}
+
+function handleBubbleTouchMove(e: TouchEvent) {
+  const touch = e.touches[0]
+  if (!touch || !longPressTimer) return
+  if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > 8) {
+    cancelLongPress()
+  }
+}
+
+function cancelLongPress() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+  }
+}
+
+async function handleCopyMessage() {
+  const text = msgMenu.value.message?.content
+  msgMenu.value.open = false
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    pushToast({ message: t('bots.copied'), tone: 'success' })
+  } catch {
+    // ignore clipboard errors
+  }
+}
+
+function handleQuoteMessage() {
+  const msg = msgMenu.value.message
+  msgMenu.value.open = false
+  if (!msg) return
+  quotedMessage.value = {
+    id: msg.id,
+    role: msg.role,
+    author: msg.role === 'user' ? t('bots.me') : props.post.bot.name,
+    content: msg.content,
+  }
+  nextTick(() => composerRef.value?.focus())
+}
+
+function handleComposerSubmit(payload: ComposerSubmitPayload) {
+  if (quotedMessage.value && payload.text) {
+    const snippet = quotedMessage.value.content.replace(/\s+/g, ' ').trim().slice(0, 180)
+    const label = t('bots.quoting', { author: quotedMessage.value.author })
+    quotedMessage.value = null
+    emit('send', { ...payload, text: `> **${label}**：${snippet}\n\n${payload.text}` })
+    return
+  }
+  emit('send', payload)
+}
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
 
@@ -95,17 +181,42 @@ watch(
           </div>
 
           <div class="drawer-msg" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-            <div v-if="msg.role === 'user'" class="drawer-bubble is-markdown">
+            <div
+              v-if="msg.role === 'user'"
+              class="drawer-bubble is-markdown"
+              @contextmenu.prevent="handleBubbleContextMenu($event, msg)"
+              @touchstart.passive="handleBubbleTouchStart($event, msg)"
+              @touchmove.passive="handleBubbleTouchMove"
+              @touchend="cancelLongPress"
+              @touchcancel="cancelLongPress"
+            >
               <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
             </div>
             <BotThinkingRow v-else-if="!msg.content.trim()" />
-            <div v-else class="drawer-bubble is-markdown">
+            <div
+              v-else
+              class="drawer-bubble is-markdown"
+              @contextmenu.prevent="handleBubbleContextMenu($event, msg)"
+              @touchstart.passive="handleBubbleTouchStart($event, msg)"
+              @touchmove.passive="handleBubbleTouchMove"
+              @touchend="cancelLongPress"
+              @touchcancel="cancelLongPress"
+            >
               <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
             </div>
           </div>
         </div>
       </template>
     </div>
+
+    <MessageContextMenu
+      :open="msgMenu.open"
+      :x="msgMenu.x"
+      :y="msgMenu.y"
+      @copy="handleCopyMessage"
+      @quote="handleQuoteMessage"
+      @close="msgMenu.open = false"
+    />
 
     <div class="drawer-footer">
       <div v-if="quoteAttached" class="drawer-quote-dock">
@@ -141,9 +252,12 @@ watch(
       </div>
 
       <AgoraRichComposer
+        ref="composerRef"
         :placeholder="t('drawer.placeholder', { name: post.bot.name })"
         :slash-options="slashOptions"
-        @submit="(payload) => emit('send', payload)"
+        :quoted-message="quotedMessage"
+        @clear-quote="quotedMessage = null"
+        @submit="handleComposerSubmit"
       />
     </div>
   </aside>

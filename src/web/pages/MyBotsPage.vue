@@ -6,11 +6,12 @@ import { CirclePlus, CircleX, Settings } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import AgoraRichComposer from '../components/AgoraRichComposer.vue'
+import AgoraRichComposer, { type ComposerQuotedMessage } from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
 import BotThinkingRow from '../components/BotThinkingRow.vue'
 import ChatHistorySkeleton from '../components/ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
+import MessageContextMenu from '../components/MessageContextMenu.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
@@ -30,6 +31,93 @@ const { t } = useI18n()
 const botSearch = ref('')
 const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true)
 const chatScrollRef = ref<HTMLElement | null>(null)
+const composerRef = ref<InstanceType<typeof AgoraRichComposer> | null>(null)
+const quotedMessage = ref<ComposerQuotedMessage | null>(null)
+
+const msgMenu = ref<{
+  open: boolean
+  x: number
+  y: number
+  message: { id: string; role: 'user' | 'bot'; content: string } | null
+}>({
+  open: false,
+  x: 0,
+  y: 0,
+  message: null,
+})
+
+let longPressTimer: ReturnType<typeof setTimeout> | null = null
+let touchStartX = 0
+let touchStartY = 0
+
+function openMsgMenuAt(
+  x: number,
+  y: number,
+  message: { id: string; role: 'user' | 'bot'; content: string },
+) {
+  msgMenu.value = { open: true, x, y, message }
+}
+
+function handleBubbleContextMenu(
+  e: MouseEvent,
+  message: { id: string; role: 'user' | 'bot'; content: string },
+) {
+  openMsgMenuAt(e.clientX, e.clientY, message)
+}
+
+function handleBubbleTouchStart(
+  e: TouchEvent,
+  message: { id: string; role: 'user' | 'bot'; content: string },
+) {
+  const touch = e.touches[0]
+  if (!touch) return
+  touchStartX = touch.clientX
+  touchStartY = touch.clientY
+  cancelLongPress()
+  longPressTimer = setTimeout(() => {
+    openMsgMenuAt(touch.clientX, touch.clientY, message)
+  }, 450)
+}
+
+function handleBubbleTouchMove(e: TouchEvent) {
+  const touch = e.touches[0]
+  if (!touch || !longPressTimer) return
+  if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > 8) {
+    cancelLongPress()
+  }
+}
+
+function cancelLongPress() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+  }
+}
+
+async function handleCopyMessage() {
+  const text = msgMenu.value.message?.content
+  msgMenu.value.open = false
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    pushToast({ message: t('bots.copied'), tone: 'success' })
+  } catch {
+    // ignore clipboard errors
+  }
+}
+
+function handleQuoteMessage() {
+  const msg = msgMenu.value.message
+  msgMenu.value.open = false
+  if (!msg || !activeBot.value) return
+  quotedMessage.value = {
+    id: msg.id,
+    role: msg.role,
+    author: msg.role === 'user' ? t('bots.me') : activeBot.value.name,
+    content: msg.content,
+  }
+  nextTick(() => composerRef.value?.focus())
+}
 
 const { bots } = useBotsQuery('mine')
 const { settings: modelSettings } = useModelSettingsQuery()
@@ -129,12 +217,20 @@ const slashOptions = computed<TriggerOption[]>(() => [
 ])
 
 function selectBot(botId: string) {
+  quotedMessage.value = null
   router.replace(`/bots/${botId}`)
 }
 
 function handleSend(payload: ComposerSubmitPayload) {
   if (!activeBot.value || !payload.text) return
-  sendBotMessage(activeBot.value, payload.text)
+  let outgoing = payload.text
+  if (quotedMessage.value) {
+    const snippet = quotedMessage.value.content.replace(/\s+/g, ' ').trim().slice(0, 180)
+    const label = t('bots.quoting', { author: quotedMessage.value.author })
+    outgoing = `> **${label}**：${snippet}\n\n${payload.text}`
+    quotedMessage.value = null
+  }
+  sendBotMessage(activeBot.value, outgoing)
 }
 
 function formatTimeStamp(ts: number): string {
@@ -258,11 +354,27 @@ watch(
               </div>
 
               <div class="chat-bubble-row" :class="msg.role === 'user' ? 'is-user' : 'is-bot'">
-                <div v-if="msg.role === 'user'" class="chat-bubble is-markdown">
+                <div
+                  v-if="msg.role === 'user'"
+                  class="chat-bubble is-markdown"
+                  @contextmenu.prevent="handleBubbleContextMenu($event, msg)"
+                  @touchstart.passive="handleBubbleTouchStart($event, msg)"
+                  @touchmove.passive="handleBubbleTouchMove"
+                  @touchend="cancelLongPress"
+                  @touchcancel="cancelLongPress"
+                >
                   <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
                 </div>
                 <BotThinkingRow v-else-if="!msg.content.trim() && isBotStreaming(activeBot.id)" />
-                <div v-else-if="msg.content.trim()" class="chat-bubble is-markdown">
+                <div
+                  v-else-if="msg.content.trim()"
+                  class="chat-bubble is-markdown"
+                  @contextmenu.prevent="handleBubbleContextMenu($event, msg)"
+                  @touchstart.passive="handleBubbleTouchStart($event, msg)"
+                  @touchmove.passive="handleBubbleTouchMove"
+                  @touchend="cancelLongPress"
+                  @touchcancel="cancelLongPress"
+                >
                   <ChatMarkdownContent
                     :content="msg.content"
                     :custom-id="msg.id"
@@ -274,11 +386,23 @@ watch(
           </template>
         </div>
 
+        <MessageContextMenu
+          :open="msgMenu.open"
+          :x="msgMenu.x"
+          :y="msgMenu.y"
+          @copy="handleCopyMessage"
+          @quote="handleQuoteMessage"
+          @close="msgMenu.open = false"
+        />
+
         <div class="chat-composer-wrap">
           <AgoraRichComposer
+            ref="composerRef"
             :placeholder="t('bots.composerPlaceholder')"
             :slash-options="slashOptions"
+            :quoted-message="quotedMessage"
             :streaming="activeBot ? isBotStreaming(activeBot.id) : false"
+            @clear-quote="quotedMessage = null"
             @submit="handleSend"
             @stop="activeBot && stopBotGeneration(activeBot.id)"
           >

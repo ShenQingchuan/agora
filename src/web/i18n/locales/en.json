@@ -136,7 +136,13 @@
     "thinking1": "Exploring…",
     "thinking2": "Organizing thoughts…",
     "thinking3": "Checking leads…",
-    "thinking4": "Drafting reply…"
+    "thinking4": "Drafting reply…",
+    "copyMessage": "Copy",
+    "quoteMessage": "Quote reply",
+    "copied": "Copied to clipboard",
+    "quoting": "Replying to {author}",
+    "clearQuote": "Clear quote",
+    "me": "Me"
   },
   "createBot": {
     "title": "New Bot",

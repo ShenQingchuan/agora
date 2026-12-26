@@ -18,6 +18,13 @@ import {
   type TriggerOption,
 } from '../composables/rich-composer'
 
+export interface ComposerQuotedMessage {
+  id: string
+  role: 'user' | 'bot'
+  author: string
+  content: string
+}
+
 const props = withDefaults(
   defineProps<{
     modelValue?: string
@@ -26,6 +33,7 @@ const props = withDefaults(
     streaming?: boolean
     mentionOptions?: TriggerOption[]
     slashOptions?: TriggerOption[]
+    quotedMessage?: ComposerQuotedMessage | null
   }>(),
   {
     modelValue: '',
@@ -34,6 +42,7 @@ const props = withDefaults(
     streaming: false,
     mentionOptions: () => [],
     slashOptions: () => [],
+    quotedMessage: null,
   },
 )
 
@@ -44,7 +53,12 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   submit: [payload: ComposerSubmitPayload]
   stop: []
+  'clear-quote': []
 }>()
+
+defineExpose({
+  focus: () => textareaRef.value?.focus(),
+})
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const highlightRef = ref<HTMLDivElement | null>(null)
@@ -348,6 +362,25 @@ function handleKeydown(e: KeyboardEvent) {
     </div>
 
     <div class="composer-shell">
+      <div v-if="quotedMessage" class="composer-quote-bar">
+        <div class="composer-quote-body">
+          <span class="composer-quote-author">
+            {{ t('bots.quoting', { author: quotedMessage.author }) }}
+          </span>
+          <span class="composer-quote-preview">
+            {{ quotedMessage.content.replace(/\s+/g, ' ').trim() }}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="composer-quote-close"
+          :aria-label="t('bots.clearQuote')"
+          @click="emit('clear-quote')"
+        >
+          ×
+        </button>
+      </div>
+
       <div class="composer-editor-wrap">
         <div ref="highlightRef" class="composer-highlight-layer" aria-hidden="true">
           <template v-for="(seg, idx) in highlightSegments" :key="idx">
@@ -430,6 +463,59 @@ function handleKeydown(e: KeyboardEvent) {
 
 .composer-shell:focus-within {
   box-shadow: var(--astryx-shadow-med);
+}
+
+.composer-quote-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--agora-neutral);
+  border-left: 2.5px solid var(--astryx-color-accent);
+}
+
+.composer-quote-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.composer-quote-author {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--astryx-color-text-primary);
+}
+
+.composer-quote-preview {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-quote-close {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.composer-quote-close:hover {
+  background: var(--agora-overlay-hover);
+  color: var(--astryx-color-text-primary);
 }
 
 .composer-context-tray {

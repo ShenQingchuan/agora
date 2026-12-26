@@ -41,6 +41,17 @@ const LOCAL_FALLBACK_SECRET = 'agora-local-dev-better-auth-secret-32chars'
 const ACTIVE_FALLBACK_ALARM_MS = 60_000
 const BOOTSTRAP_MARKER = '<!-- agora:bootstrap -->'
 
+function hasMurmurToolCall(content: unknown): boolean {
+  if (!Array.isArray(content)) return false
+  return content.some(
+    (b) =>
+      b &&
+      typeof b === 'object' &&
+      (b as { type?: string; name?: string }).type === 'toolCall' &&
+      (b as { name?: string }).name === 'murmur',
+  )
+}
+
 function extractTextFromContent(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
@@ -422,7 +433,13 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
           timestamp?: number
           model?: Array<{ content?: unknown; timestamp?: number }>
         }
-        const text = (assistantEntry.model ?? [])
+        const modelItems = assistantEntry.model ?? []
+        // If this assistant turn called `murmur`, skip its redundant text part because
+        // the paired `murmur` toolResult entry immediately follows as the progress bubble.
+        if (modelItems.some((m) => hasMurmurToolCall(m?.content))) {
+          continue
+        }
+        const text = modelItems
           .map((m) => extractTextFromContent(m?.content))
           .join('')
           .trim()
@@ -504,7 +521,9 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         const live = call.value.docs['pi.live'] as
           | { generation?: { partial?: { content?: unknown } } }
           | undefined
-        const partialText = extractTextFromContent(live?.generation?.partial?.content)
+        const partialContent = live?.generation?.partial?.content
+        if (hasMurmurToolCall(partialContent)) return
+        const partialText = extractTextFromContent(partialContent)
         if (partialText.length < streamedLen) {
           streamedLen = 0
           if (this.#activeRun) this.#activeRun.partialText = ''
