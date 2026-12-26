@@ -103,6 +103,13 @@ export default {
         openai: Boolean(env.OPENAI_API_KEY),
         google: Boolean(env.GEMINI_API_KEY),
       }),
+      getEnvProviderApiKey: (provider) => {
+        if (provider === 'opencode-go') return env.OPENCODE_API_KEY
+        if (provider === 'anthropic') return env.ANTHROPIC_API_KEY
+        if (provider === 'openai') return env.OPENAI_API_KEY
+        if (provider === 'google') return env.GEMINI_API_KEY
+        return undefined
+      },
       auth,
       sql: env.DB ? createD1Executor(env.DB) : undefined,
       botActors: env.BOT_ACTOR

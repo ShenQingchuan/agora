@@ -48,6 +48,27 @@
   box-sizing: border-box;
 }
 
+html {
+  text-underline-offset: 0.3em;
+}
+
+html:lang(zh),
+html:lang(ja),
+html:lang(ko) {
+  font-synthesis-style: none;
+}
+
+:lang(zh),
+:lang(ja) {
+  line-break: strict;
+}
+
+pre,
+code {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+
 html,
 body {
   margin: 0;

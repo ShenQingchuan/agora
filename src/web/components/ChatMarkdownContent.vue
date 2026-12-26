@@ -71,28 +71,28 @@ const codeBlockOptions = {
 
 <style scoped>
 .agora-markdown {
-  --ms-text-body: 0.875rem;
-  --ms-leading-body: 1.6;
-  --ms-text-h1: 1.375rem;
-  --ms-text-h2: 1.1875rem;
-  --ms-text-h3: 1.0625rem;
-  --ms-text-h4: 0.96875rem;
-  --ms-text-h5: 0.90625rem;
+  --ms-text-body: 0.9rem;
+  --ms-leading-body: 1.65;
+  --ms-text-h1: 1.25rem;
+  --ms-text-h2: 1.125rem;
+  --ms-text-h3: 1.03125rem;
+  --ms-text-h4: 0.9375rem;
+  --ms-text-h5: 0.9rem;
   --ms-text-h6: 0.875rem;
-  --ms-leading-h1: 1.3;
-  --ms-leading-h2: 1.35;
-  --ms-leading-h3: 1.38;
-  --ms-weight-h1: 700;
+  --ms-leading-h1: 1.32;
+  --ms-leading-h2: 1.36;
+  --ms-leading-h3: 1.4;
+  --ms-weight-h1: 650;
   --ms-weight-h2: 600;
   --ms-weight-h3: 600;
   --ms-weight-h4: 600;
-  --ms-flow-paragraph-y: 0.45em;
-  --ms-flow-list-item-y: 0.22em;
-  --ms-flow-heading-1-mt: 0.85em;
+  --ms-flow-paragraph-y: 0.5em;
+  --ms-flow-list-item-y: 0.25em;
+  --ms-flow-heading-1-mt: 0.9em;
   --ms-flow-heading-1-mb: 0.4em;
-  --ms-flow-heading-2-mt: 0.8em;
+  --ms-flow-heading-2-mt: 0.85em;
   --ms-flow-heading-2-mb: 0.35em;
-  --ms-flow-heading-3-mt: 0.7em;
+  --ms-flow-heading-3-mt: 0.75em;
   --ms-flow-heading-3-mb: 0.3em;
   --ms-flow-heading-4-mt: 0.6em;
   --ms-flow-heading-4-mb: 0.25em;
@@ -100,6 +100,11 @@ const codeBlockOptions = {
   --ms-flow-heading-5-mb: 0.2em;
   --ms-flow-heading-6-mt: 0.45em;
   --ms-flow-heading-6-mb: 0.2em;
+  font-size: var(--ms-text-body);
+  line-height: var(--ms-leading-body);
+  overflow-wrap: anywhere;
+  text-autospace: normal;
+  text-spacing-trim: normal;
 }
 
 .agora-markdown.markdown-renderer {
@@ -108,8 +113,22 @@ const codeBlockOptions = {
 }
 
 .agora-markdown :deep(p) {
-  margin: 0.45em 0;
-  line-height: 1.6;
+  margin: 0.5em 0;
+  line-height: var(--ms-leading-body);
+  text-wrap: pretty;
+}
+
+@supports (hanging-punctuation: first) {
+  .agora-markdown :deep(p:lang(ja)) {
+    text-wrap: wrap;
+  }
+}
+
+.agora-markdown :deep(p:lang(zh)),
+.agora-markdown :deep(li:lang(zh)),
+.agora-markdown :deep(p:lang(ja)),
+.agora-markdown :deep(li:lang(ja)) {
+  hanging-punctuation: allow-end;
 }
 
 .agora-markdown :deep(p:first-child) {
@@ -122,35 +141,57 @@ const codeBlockOptions = {
 
 .agora-markdown :deep(ul),
 .agora-markdown :deep(ol) {
-  margin: 0.42em 0;
-  padding-left: 1.35em;
+  margin: 0.48em 0;
+  padding-left: 1.4em;
 }
 
 .agora-markdown :deep(li) {
-  margin: 0.22em 0;
-  line-height: 1.55;
+  margin: 0.26em 0;
+  line-height: var(--ms-leading-body);
+}
+
+.agora-markdown :deep(li::marker) {
+  color: var(--agora-text-muted);
 }
 
 .agora-markdown :deep(li > p) {
   margin: 0.18em 0;
 }
 
+.agora-markdown :deep(strong) {
+  font-weight: 600;
+}
+
+.agora-markdown :deep(em:lang(zh)),
+.agora-markdown :deep(em:lang(ja)) {
+  font-style: normal;
+  font-weight: 500;
+}
+
+.agora-markdown :deep(h1),
+.agora-markdown :deep(h2),
+.agora-markdown :deep(h3),
+.agora-markdown :deep(h4) {
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
 .agora-markdown :deep(h1) {
-  margin: 1em 0 0.4em;
+  margin: 0.95em 0 0.4em;
   font-size: var(--ms-text-h1);
   font-weight: var(--ms-weight-h1);
   line-height: var(--ms-leading-h1);
 }
 
 .agora-markdown :deep(h2) {
-  margin: 1em 0 0.35em;
+  margin: 0.9em 0 0.35em;
   font-size: var(--ms-text-h2);
   font-weight: var(--ms-weight-h2);
   line-height: var(--ms-leading-h2);
 }
 
 .agora-markdown :deep(h3) {
-  margin: 0.7em 0 0.3em;
+  margin: 0.75em 0 0.3em;
   font-size: var(--ms-text-h3);
   font-weight: var(--ms-weight-h3);
   line-height: var(--ms-leading-h3);
@@ -160,7 +201,7 @@ const codeBlockOptions = {
   margin: 0.6em 0 0.25em;
   font-size: var(--ms-text-h4);
   font-weight: var(--ms-weight-h4);
-  line-height: 1.4;
+  line-height: 1.42;
 }
 
 .agora-markdown :deep(h5) {
@@ -190,14 +231,33 @@ const codeBlockOptions = {
 .agora-markdown :deep(a) {
   color: inherit;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: 0.28em;
+  transition: text-decoration-color 120ms ease;
+}
+
+.agora-markdown :deep(a:hover) {
+  text-decoration-color: currentColor;
+}
+
+.agora-markdown :deep(hr) {
+  border: none;
+  border-top: 1px solid var(--agora-border);
+  margin: 0.75em 0;
+}
+
+.agora-markdown :deep(pre),
+.agora-markdown :deep(code) {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
 }
 
 .agora-markdown :deep(pre),
 .agora-markdown :deep(.code-block-container),
 .agora-markdown :deep(blockquote) {
   max-width: 100%;
-  margin: 0.45em 0;
+  margin: 0.5em 0;
 }
 
 .agora-markdown :deep(blockquote) {

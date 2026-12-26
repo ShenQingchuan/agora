@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { getBuiltinFallbackCatalog, SUPPORTED_MODEL_PROVIDERS } from './actor/models'
 import { verifyAccessToken } from './auth'
-import { encryptSecret, maskApiKey } from './crypto/secret-box'
+import { decryptSecret, encryptSecret, maskApiKey } from './crypto/secret-box'
 import { AgoraRepository } from './db/repositories'
 
 export interface BotActorGateway {
@@ -18,6 +18,7 @@ export interface AgoraAppDeps {
   getAccessToken: () => string | undefined
   getMasterSecret?: () => string
   getEnvProviderFlags?: () => Partial<Record<SupportedModelProvider, boolean>>
+  getEnvProviderApiKey?: (provider: SupportedModelProvider) => string | undefined
   auth?: AgoraAuth
   sql?: SqlExecutor
   botActors?: BotActorGateway
@@ -508,6 +509,62 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<{ Variables: { user: Au
       defaultModelId: updated.defaultModelId,
       savedModels: updated.savedModels,
     })
+  })
+
+  app.get('/api/settings/usage/opencode-go', async (c) => {
+    const repo = requireRepo(deps.sql)
+    const user = c.get('user')
+    let apiKey: string | undefined
+
+    if (repo) {
+      const creds = await repo.listUserCredentials(user.id)
+      const saved = creds.find((item) => item.provider === 'opencode-go')
+      if (saved) {
+        const masterSecret =
+          deps.getMasterSecret?.() ||
+          deps.getAccessToken() ||
+          'agora-local-dev-better-auth-secret-32chars'
+        try {
+          apiKey = await decryptSecret(saved.encryptedApiKey, masterSecret)
+        } catch {
+          apiKey = undefined
+        }
+      }
+    }
+
+    if (!apiKey) {
+      apiKey = deps.getEnvProviderApiKey?.('opencode-go')
+    }
+
+    if (!apiKey) {
+      return c.json({ available: false, usage: null })
+    }
+
+    try {
+      const res = await fetch('https://opencode.ai/inference/go/v1/usage', {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!res.ok) {
+        return c.json({ available: false, usage: null })
+      }
+      const data = (await res.json()) as {
+        usage?: {
+          rolling?: { status?: string; percent?: number; resetsAt?: string }
+          weekly?: { status?: string; percent?: number; resetsAt?: string }
+          monthly?: { status?: string; percent?: number; resetsAt?: string }
+        }
+      }
+      if (!data.usage) {
+        return c.json({ available: false, usage: null })
+      }
+      return c.json({ available: true, usage: data.usage })
+    } catch {
+      return c.json({ available: false, usage: null })
+    }
   })
 
   return app

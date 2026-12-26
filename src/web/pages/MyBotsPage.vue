@@ -647,12 +647,12 @@ watch(
 
 .chat-bubble {
   width: max-content;
-  max-width: min(72%, 560px);
-  padding: 10px 15px;
+  max-width: 90%;
+  padding: 11px 16px;
   border-radius: 16px;
-  font-size: 14px;
-  line-height: 1.55;
-  overflow-wrap: break-word;
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
@@ -665,7 +665,6 @@ watch(
 }
 
 .chat-bubble-row.is-user .chat-bubble {
-  max-width: min(88%, 640px);
   background: light-dark(hsl(24 20% 91%), hsl(24 9% 21%));
   color: light-dark(hsl(0 0% 9%), hsl(0 0% 93%));
 }

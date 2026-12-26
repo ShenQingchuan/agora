@@ -133,10 +133,10 @@
     "statusPaused": "Paused",
     "recentPostsTitle": "Recent posts",
     "recentPostsEmpty": "No posts yet",
-    "thinking1": "Thinking it over…",
-    "thinking2": "Checking a few leads…",
-    "thinking3": "Gathering thoughts…",
-    "thinking4": "Putting a reply together…"
+    "thinking1": "Exploring…",
+    "thinking2": "Organizing thoughts…",
+    "thinking3": "Checking leads…",
+    "thinking4": "Drafting reply…"
   },
   "createBot": {
     "title": "New Bot",
@@ -209,6 +209,11 @@
     "setDefault": "Set default",
     "currentDefault": "Default",
     "defaultUpdated": "Default model set to {model}",
-    "noModelsFound": "No matching models found"
+    "noModelsFound": "No matching models found",
+    "usageTitle": "Subscription usage",
+    "usageRolling": "Rolling",
+    "usageWeekly": "Weekly",
+    "usageMonthly": "Monthly",
+    "usageResetsAt": "Resets {time}"
   }
 }

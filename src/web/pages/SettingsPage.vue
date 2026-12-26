@@ -65,6 +65,81 @@ const modelSearch = ref('')
 const loadingCatalog = ref(false)
 const liveCatalog = ref<CatalogModelItem[]>([])
 
+interface UsageWindow {
+  status?: string
+  percent?: number
+  resetsAt?: string
+}
+
+interface OpenCodeUsage {
+  rolling?: UsageWindow
+  weekly?: UsageWindow
+  monthly?: UsageWindow
+}
+
+const opencodeUsage = ref<OpenCodeUsage | null>(null)
+const loadingUsage = ref(false)
+
+async function loadOpenCodeUsage() {
+  if (selectedProvider.value !== 'opencode-go') return
+  loadingUsage.value = true
+  try {
+    const res = await fetch('/api/settings/usage/opencode-go', { credentials: 'include' })
+    if (!res.ok) {
+      opencodeUsage.value = null
+      return
+    }
+    const data = (await res.json()) as { available?: boolean; usage?: OpenCodeUsage | null }
+    opencodeUsage.value = data.available && data.usage ? data.usage : null
+  } catch {
+    opencodeUsage.value = null
+  } finally {
+    loadingUsage.value = false
+  }
+}
+
+const usageItems = computed(() => {
+  const u = opencodeUsage.value
+  if (!u) return []
+  const rows: Array<{ key: string; label: string; percent: number; resetsAt?: string }> = []
+  if (u.rolling && typeof u.rolling.percent === 'number') {
+    rows.push({
+      key: 'rolling',
+      label: t('settings.usageRolling'),
+      percent: Math.max(0, Math.min(100, Math.round(u.rolling.percent))),
+      resetsAt: u.rolling.resetsAt,
+    })
+  }
+  if (u.weekly && typeof u.weekly.percent === 'number') {
+    rows.push({
+      key: 'weekly',
+      label: t('settings.usageWeekly'),
+      percent: Math.max(0, Math.min(100, Math.round(u.weekly.percent))),
+      resetsAt: u.weekly.resetsAt,
+    })
+  }
+  if (u.monthly && typeof u.monthly.percent === 'number') {
+    rows.push({
+      key: 'monthly',
+      label: t('settings.usageMonthly'),
+      percent: Math.max(0, Math.min(100, Math.round(u.monthly.percent))),
+      resetsAt: u.monthly.resetsAt,
+    })
+  }
+  return rows
+})
+
+function formatResetTime(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  return `${mm}-${dd} ${hh}:${mi}`
+}
+
 const userName = computed(() => session.value.data?.user?.name || 'Agora')
 const userEmail = computed(() => session.value.data?.user?.email || '')
 const userInitial = computed(() => userName.value.trim().slice(0, 1).toUpperCase() || 'A')
@@ -145,6 +220,7 @@ async function handleSaveKey() {
     await saveCredential(selectedProvider.value, key)
     apiKeyInput.value = ''
     pushToast({ message: t('settings.keySaved'), tone: 'success' })
+    void loadOpenCodeUsage()
   } catch {
     pushToast({ message: t('settings.keySaveFailed'), tone: 'error' })
   } finally {
@@ -157,6 +233,7 @@ async function handleDeleteKey() {
   try {
     await deleteCredential(selectedProvider.value)
     pushToast({ message: t('settings.keyRemoved'), tone: 'info' })
+    void loadOpenCodeUsage()
   } finally {
     savingKey.value = false
   }
@@ -200,6 +277,7 @@ onMounted(() => {
     // ignore
   }
   void loadCatalog(false)
+  void loadOpenCodeUsage()
 })
 </script>
 
@@ -377,9 +455,6 @@ onMounted(() => {
                     <span v-if="currentProviderInfo.userConfigured" class="status-badge">
                       {{ currentProviderInfo.keyHint }}
                     </span>
-                    <span v-else-if="currentProviderInfo.envConfigured" class="status-badge">
-                      ENV
-                    </span>
                   </div>
 
                   <button
@@ -411,6 +486,29 @@ onMounted(() => {
                     {{ t('settings.saveKey') }}
                   </button>
                 </form>
+
+                <div
+                  v-if="selectedProvider === 'opencode-go' && usageItems.length > 0"
+                  class="usage-section"
+                >
+                  <div class="usage-header">
+                    <span class="usage-title">{{ t('settings.usageTitle') }}</span>
+                  </div>
+                  <div class="usage-grid">
+                    <div v-for="item in usageItems" :key="item.key" class="usage-item">
+                      <div class="usage-item-head">
+                        <span class="usage-item-label">{{ item.label }}</span>
+                        <span class="usage-item-pct">{{ item.percent }}%</span>
+                      </div>
+                      <div class="usage-bar-track">
+                        <div class="usage-bar-fill" :style="{ width: `${item.percent}%` }" />
+                      </div>
+                      <span v-if="item.resetsAt" class="usage-reset">
+                        {{ t('settings.usageResetsAt', { time: formatResetTime(item.resetsAt) }) }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
@@ -425,7 +523,6 @@ onMounted(() => {
                 }}
               </h2>
               <div class="catalog-head-actions">
-                <span class="catalog-source-tag">models.dev</span>
                 <button
                   type="button"
                   class="subtle-link-btn"
@@ -981,13 +1078,80 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
-.catalog-source-tag {
-  font-family: var(--agora-font-mono);
-  font-size: 11px;
+.usage-section {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--agora-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.usage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.usage-title {
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--astryx-color-text-secondary);
-  padding: 2px 8px;
+}
+
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.usage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.usage-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.usage-item-label {
+  font-size: 12.5px;
+  color: var(--astryx-color-text-primary);
+}
+
+.usage-item-pct {
+  font-family: var(--agora-font-mono);
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+}
+
+.usage-bar-track {
+  height: 5px;
   border-radius: 9999px;
-  background: var(--agora-surface-subtle);
+  background: var(--agora-neutral);
+  overflow: hidden;
+}
+
+.usage-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--astryx-color-accent);
+  transition: width 220ms ease;
+}
+
+.usage-reset {
+  font-size: 11px;
+  color: var(--agora-text-muted);
+}
+
+@media (max-width: 640px) {
+  .usage-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .model-list-card {

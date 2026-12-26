@@ -31,7 +31,11 @@ onBeforeUnmount(() => {
 <template>
   <div class="bot-thinking-row" role="status" aria-live="polite">
     <ThinkingOrb state="working" :size="20" />
-    <span class="bot-thinking-label">{{ label }}</span>
+    <span class="bot-thinking-slot">
+      <Transition name="thinking-swap" mode="out-in">
+        <span :key="index" class="bot-thinking-label">{{ label }}</span>
+      </Transition>
+    </span>
   </div>
 </template>
 
@@ -46,23 +50,48 @@ onBeforeUnmount(() => {
   line-height: 1.4;
 }
 
-.bot-thinking-label {
-  animation: thinking-fade 3.6s ease-in-out infinite;
+.bot-thinking-slot {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  padding-block: 1px;
 }
 
-@keyframes thinking-fade {
-  0%,
-  100% {
-    opacity: 0.65;
-  }
-  50% {
-    opacity: 1;
-  }
+.bot-thinking-label {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+.thinking-swap-enter-active,
+.thinking-swap-leave-active {
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.thinking-swap-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(2px);
+}
+
+.thinking-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+  filter: blur(2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bot-thinking-label {
-    animation: none;
+  .thinking-swap-enter-active,
+  .thinking-swap-leave-active {
+    transition: opacity 140ms ease;
+  }
+
+  .thinking-swap-enter-from,
+  .thinking-swap-leave-to {
+    transform: none;
+    filter: none;
   }
 }
 </style>

@@ -271,12 +271,12 @@ watch(
 
 .drawer-bubble {
   width: max-content;
-  max-width: 86%;
-  padding: 10px 15px;
+  max-width: 90%;
+  padding: 11px 16px;
   border-radius: 16px;
-  font-size: 14px;
-  line-height: 1.55;
-  overflow-wrap: break-word;
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 

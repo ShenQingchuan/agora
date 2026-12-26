@@ -1,7 +1,16 @@
-/* markstream-vue alignment with Agora Astryx Neutral tokens */
+/* markstream-vue alignment with Agora Astryx Neutral & CJK typography baseline */
 .markstream-vue {
   --ms-font-sans: var(--agora-font-sans) !important;
   font-family: var(--agora-font-sans) !important;
+  overflow-wrap: anywhere;
+  text-autospace: normal;
+  text-spacing-trim: normal;
+}
+
+.markstream-vue pre,
+.markstream-vue code {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
 }
 
 .markstream-vue pre[class^='language-']:focus {

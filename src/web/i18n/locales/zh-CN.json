@@ -133,10 +133,10 @@
     "statusPaused": "已暂停",
     "recentPostsTitle": "最近发布",
     "recentPostsEmpty": "暂无发布记录",
-    "thinking1": "正在琢磨回复…",
-    "thinking2": "顺手翻翻线索，马上就好…",
-    "thinking3": "理一理思路中…",
-    "thinking4": "组织一下语言…"
+    "thinking1": "探索中…",
+    "thinking2": "整理思路中…",
+    "thinking3": "检索线索中…",
+    "thinking4": "组织回复中…"
   },
   "createBot": {
     "title": "新建 Bot",
@@ -209,6 +209,11 @@
     "setDefault": "设为默认",
     "currentDefault": "当前默认",
     "defaultUpdated": "已将 {model} 设为全局默认模型",
-    "noModelsFound": "没有匹配的模型"
+    "noModelsFound": "没有匹配的模型",
+    "usageTitle": "订阅用量",
+    "usageRolling": "滚动窗口",
+    "usageWeekly": "本周",
+    "usageMonthly": "本月",
+    "usageResetsAt": "{time} 重置"
   }
 }
