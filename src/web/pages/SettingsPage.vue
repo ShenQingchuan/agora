@@ -2,7 +2,16 @@
 import type { SelectorOption } from '@astryx-vue/core'
 import { Selector } from '@astryx-vue/core'
 import type { SavedModelEntry, SupportedModelProvider } from '../../core/db/types'
-import { Cpu, KeyCard, Monitor, Moon, Search, Settings, Sun } from 'kubai-icons-vue/duotone'
+import {
+  Cpu,
+  KeyCard,
+  Monitor,
+  Moon,
+  RotateCw,
+  Search,
+  Settings,
+  Sun,
+} from 'kubai-icons-vue/duotone'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -228,12 +237,20 @@ onMounted(() => {
           <span>{{ t('settings.navModels') }}</span>
         </button>
       </nav>
+      <button
+        type="button"
+        class="settings-close-btn is-mobile-close"
+        :aria-label="t('drawer.closeLabel')"
+        @click="handleClose"
+      >
+        ×
+      </button>
     </aside>
 
     <main class="settings-main">
       <button
         type="button"
-        class="settings-close-btn"
+        class="settings-close-btn is-desktop-close"
         :aria-label="t('drawer.closeLabel')"
         @click="handleClose"
       >
@@ -331,19 +348,7 @@ onMounted(() => {
           <h1 class="settings-title">{{ t('settings.navModels') }}</h1>
 
           <section class="settings-group">
-            <div class="settings-group-head">
-              <h2 class="settings-group-label">{{ t('settings.providerSection') }}</h2>
-              <button
-                type="button"
-                class="subtle-link-btn"
-                :disabled="loadingCatalog"
-                @click="loadCatalog(true)"
-              >
-                {{
-                  loadingCatalog ? t('settings.refreshingCatalog') : t('settings.refreshCatalog')
-                }}
-              </button>
-            </div>
+            <h2 class="settings-group-label">{{ t('settings.providerSection') }}</h2>
 
             <div class="settings-card provider-tabpanel">
               <div class="provider-tabbar" role="tablist">
@@ -367,15 +372,15 @@ onMounted(() => {
 
               <div v-if="currentProviderInfo" class="credential-area">
                 <div class="credential-status">
-                  <span v-if="currentProviderInfo.userConfigured" class="status-pill is-ok">
-                    {{ t('settings.userKeyConfigured', { hint: currentProviderInfo.keyHint }) }}
-                  </span>
-                  <span v-else-if="currentProviderInfo.envConfigured" class="status-pill is-env">
-                    {{ t('settings.envKeyConfigured') }}
-                  </span>
-                  <span v-else class="status-pill is-missing">
-                    {{ t('settings.keyMissing') }}
-                  </span>
+                  <div class="credential-label-row">
+                    <span class="credential-field-label">API Key</span>
+                    <span v-if="currentProviderInfo.userConfigured" class="status-badge">
+                      {{ currentProviderInfo.keyHint }}
+                    </span>
+                    <span v-else-if="currentProviderInfo.envConfigured" class="status-badge">
+                      ENV
+                    </span>
+                  </div>
 
                   <button
                     v-if="currentProviderInfo.userConfigured"
@@ -419,7 +424,30 @@ onMounted(() => {
                   })
                 }}
               </h2>
-              <span class="catalog-source-tag">models.dev</span>
+              <div class="catalog-head-actions">
+                <span class="catalog-source-tag">models.dev</span>
+                <button
+                  type="button"
+                  class="subtle-link-btn"
+                  :disabled="loadingCatalog"
+                  @click="loadCatalog(true)"
+                >
+                  <RotateCw
+                    class="refresh-icon"
+                    :class="{ 'is-spinning': loadingCatalog }"
+                    :size="13"
+                    color="currentColor"
+                    trigger="parent"
+                  />
+                  <span>
+                    {{
+                      loadingCatalog
+                        ? t('settings.refreshingCatalog')
+                        : t('settings.refreshCatalog')
+                    }}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div class="search-field-wrap">
@@ -456,16 +484,6 @@ onMounted(() => {
                 </div>
 
                 <div class="model-actions">
-                  <button
-                    type="button"
-                    class="row-btn"
-                    :class="{ 'is-active': isSaved(m.provider, m.id) }"
-                    @click="toggleSavedModel(m)"
-                  >
-                    {{
-                      isSaved(m.provider, m.id) ? t('settings.saved') : t('settings.addToLibrary')
-                    }}
-                  </button>
                   <button
                     type="button"
                     class="row-btn"
@@ -553,11 +571,9 @@ onMounted(() => {
 }
 
 .settings-close-btn {
-  position: fixed;
-  top: 18px;
-  right: 22px;
   width: 34px;
   height: 34px;
+  padding: 0;
   border: none;
   border-radius: 9999px;
   background: transparent;
@@ -565,8 +581,20 @@ onMounted(() => {
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-close-btn.is-desktop-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+}
+
+.settings-close-btn.is-mobile-close {
+  display: none;
 }
 
 .settings-close-btn:hover {
@@ -610,19 +638,59 @@ onMounted(() => {
 }
 
 .subtle-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: none;
   background: transparent;
   color: var(--astryx-color-text-secondary);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
-  padding: 2px 6px;
+  padding: 3px 8px;
   border-radius: 6px;
 }
 
 .subtle-link-btn:hover {
   color: var(--astryx-color-text-primary);
   background: var(--agora-overlay-hover);
+}
+
+.catalog-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refresh-icon.is-spinning {
+  animation: agora-spin 0.9s linear infinite;
+}
+
+@keyframes agora-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.credential-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.credential-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--astryx-color-text-primary);
+}
+
+.status-badge {
+  font-family: var(--agora-font-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-secondary);
 }
 
 .settings-card {
@@ -1019,15 +1087,28 @@ onMounted(() => {
   }
 
   .settings-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     border-right: none;
     border-bottom: 1px solid var(--agora-border);
-    padding: 12px 16px;
+    padding: 10px 12px;
   }
 
   .settings-nav-list {
     position: static;
     flex-direction: row;
     overflow-x: auto;
+    min-width: 0;
+  }
+
+  .settings-close-btn.is-desktop-close {
+    display: none;
+  }
+
+  .settings-close-btn.is-mobile-close {
+    display: inline-flex;
   }
 
   .settings-nav-item {
