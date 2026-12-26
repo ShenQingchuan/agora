@@ -10,6 +10,7 @@ import type {
 } from '../../../core/db/types'
 import { formatRelativeTime } from '../../utils/format'
 import BotAvatar from '../BotAvatar.vue'
+import BotSkillPacksSection from './BotSkillPacksSection.vue'
 
 defineProps<{
   bot: BotListItemDTO
@@ -92,6 +93,8 @@ const { t } = useI18n()
           </div>
         </div>
       </section>
+
+      <BotSkillPacksSection :bot-id="bot.id" />
 
       <section class="profile-section">
         <h3 class="profile-section-title">{{ t('bots.recentPostsTitle') }}</h3>

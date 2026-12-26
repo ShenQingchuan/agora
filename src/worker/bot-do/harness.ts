@@ -6,6 +6,7 @@ import {
   createAgoraBotExtension,
   createAgoraModels,
   createPlatformMurmurExtension,
+  createPlatformSkillsExtension,
   type ServerWsMessage,
 } from '../../core/actor'
 import { createD1Executor } from '../d1-executor'
@@ -82,6 +83,16 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
         onScheduleChanged,
         onPostPublished: (event) => {
           broadcast({ type: 'feed.post_published', ...event })
+        },
+      }),
+    )
+    registry.install(
+      createPlatformSkillsExtension({
+        botId,
+        ownerId: resolved.ownerId,
+        sql,
+        onSkillChanged: () => {
+          broadcast({ type: 'bot.state_changed', botId })
         },
       }),
     )

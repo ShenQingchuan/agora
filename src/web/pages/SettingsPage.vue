@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { Cpu, KeyCard, Settings } from 'kubai-icons-vue/duotone'
+import { BookOpen, Cpu, KeyCard, Settings } from 'kubai-icons-vue/duotone'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import SettingsAccountTab from '../components/settings/SettingsAccountTab.vue'
 import SettingsGeneralTab from '../components/settings/SettingsGeneralTab.vue'
 import SettingsModelsTab from '../components/settings/SettingsModelsTab.vue'
+import SettingsSkillsTab from '../components/settings/SettingsSkillsTab.vue'
 
-type SettingsTab = 'general' | 'account' | 'models'
+type SettingsTab = 'general' | 'account' | 'models' | 'skills'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
 function parseTab(raw: unknown): SettingsTab {
-  if (raw === 'general' || raw === 'account' || raw === 'models') return raw
+  if (raw === 'general' || raw === 'account' || raw === 'models' || raw === 'skills') return raw
   return 'models'
 }
 
@@ -74,6 +75,16 @@ function handleClose() {
           <Cpu :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navModels') }}</span>
         </button>
+
+        <button
+          type="button"
+          class="settings-nav-item"
+          :class="{ 'is-active': activeTab === 'skills' }"
+          @click="selectTab('skills')"
+        >
+          <BookOpen :size="16" color="currentColor" trigger="parent" />
+          <span>{{ t('settings.navSkills') }}</span>
+        </button>
       </nav>
       <button
         type="button"
@@ -98,6 +109,7 @@ function handleClose() {
       <div class="settings-content">
         <SettingsGeneralTab v-if="activeTab === 'general'" />
         <SettingsAccountTab v-else-if="activeTab === 'account'" />
+        <SettingsSkillsTab v-else-if="activeTab === 'skills'" />
         <SettingsModelsTab v-else />
       </div>
     </main>

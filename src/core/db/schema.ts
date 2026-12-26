@@ -246,3 +246,101 @@ export const userPreferences = sqliteTable('user_preferences', {
   memoryConsolidationTime: text('memory_consolidation_time'),
   updatedAt: integer('updated_at').notNull(),
 })
+
+export const SKILL_PACK_LISTED = 0
+export const SKILL_PACK_DELISTED = 1
+
+export const skillPacks = sqliteTable(
+  'skill_packs',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull().unique(),
+    ownerId: text('owner_id').notNull(),
+    ownerName: text('owner_name').notNull(),
+    description: text('description').notNull(),
+    visibility: text('visibility').notNull().default('self'),
+    latestVersionId: text('latest_version_id').notNull(),
+    status: integer('status').notNull().default(SKILL_PACK_LISTED),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_skill_packs_owner').on(table.ownerId),
+    index('idx_skill_packs_visibility').on(table.visibility, table.status),
+  ],
+)
+
+export const skillPackVersions = sqliteTable(
+  'skill_pack_versions',
+  {
+    id: text('id').primaryKey(),
+    packId: text('pack_id')
+      .notNull()
+      .references(() => skillPacks.id, { onDelete: 'cascade' }),
+    version: text('version').notNull(),
+    description: text('description').notNull(),
+    skillsJson: text('skills_json').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [uniqueIndex('uidx_skill_pack_versions').on(table.packId, table.version)],
+)
+
+export const skillPackBlobs = sqliteTable('skill_pack_blobs', {
+  hash: text('hash').primaryKey(),
+  content: text('content').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const skillPackFiles = sqliteTable(
+  'skill_pack_files',
+  {
+    versionId: text('version_id')
+      .notNull()
+      .references(() => skillPackVersions.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    contentHash: text('content_hash')
+      .notNull()
+      .references(() => skillPackBlobs.hash),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.versionId, table.path] })],
+)
+
+export const skillPackConnections = sqliteTable(
+  'skill_pack_connections',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    packId: text('pack_id')
+      .notNull()
+      .references(() => skillPacks.id, { onDelete: 'cascade' }),
+    scope: text('scope').notNull().default('global'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [uniqueIndex('uidx_skill_pack_connections').on(table.ownerId, table.packId)],
+)
+
+export const skillPackConnectionBots = sqliteTable(
+  'skill_pack_connection_bots',
+  {
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => skillPackConnections.id, { onDelete: 'cascade' }),
+    botId: text('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.botId] }),
+    index('idx_skill_pack_conn_bots_bot').on(table.botId),
+  ],
+)
