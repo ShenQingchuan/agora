@@ -29,6 +29,7 @@ export interface ComposerQuotedMessage {
 const props = withDefaults(
   defineProps<{
     modelValue?: string
+    draftKey?: string
     placeholder?: string
     disabled?: boolean
     streaming?: boolean
@@ -38,6 +39,7 @@ const props = withDefaults(
   }>(),
   {
     modelValue: '',
+    draftKey: '',
     placeholder: '',
     disabled: false,
     streaming: false,
@@ -97,6 +99,47 @@ function handleTextareaBlur() {
     isMarkdownPreview.value = true
   }
 }
+
+function readStoredDraft(key: string): string {
+  if (!key || typeof window === 'undefined') return ''
+  try {
+    return window.localStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function writeStoredDraft(key: string, value: string): void {
+  if (!key || typeof window === 'undefined') return
+  try {
+    if (value) {
+      window.localStorage.setItem(key, value)
+    } else {
+      window.localStorage.removeItem(key)
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+watch(
+  () => props.draftKey,
+  (key) => {
+    if (!key) return
+    const saved = readStoredDraft(key)
+    draft.value = saved
+    isMarkdownPreview.value = false
+    emit('update:modelValue', saved)
+    nextTick(() => resizeTextarea())
+  },
+  { immediate: true },
+)
+
+watch(draft, (val) => {
+  if (props.draftKey) {
+    writeStoredDraft(props.draftKey, val)
+  }
+})
 
 watch(
   () => props.modelValue,

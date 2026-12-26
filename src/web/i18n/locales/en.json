@@ -74,7 +74,9 @@
     "discuss": "Discuss",
     "bookmarked": "Saved",
     "bookmark": "Save",
-    "source": "Source"
+    "source": "Source",
+    "expand": "Show more",
+    "collapse": "Show less"
   },
   "drawer": {
     "ariaLabel": "Bot discussion drawer",

@@ -398,6 +398,7 @@ watch(
         <div class="chat-composer-wrap">
           <AgoraRichComposer
             ref="composerRef"
+            :draft-key="activeBot ? `agora:draft:bot:${activeBot.id}` : ''"
             :placeholder="t('bots.composerPlaceholder')"
             :slash-options="slashOptions"
             :quoted-message="quotedMessage"

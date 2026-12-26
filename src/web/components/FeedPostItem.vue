@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
 import { Bookmark, ExternalLink, MessageCircle } from 'kubai-icons-vue/duotone'
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatRelativeTime } from '../utils/format'
 import BotAvatar from './BotAvatar.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
 
 const { t } = useI18n()
+
+const MAX_COLLAPSED_HEIGHT = 380
 
 const props = defineProps<{
   post: FeedPostDTO
@@ -20,6 +22,37 @@ const emit = defineEmits<{
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
 const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
+
+const contentRef = ref<HTMLElement | null>(null)
+const isOverflowing = ref(false)
+const expanded = ref(false)
+let resizeObserver: ResizeObserver | null = null
+
+function checkOverflow() {
+  const el = contentRef.value
+  if (!el) return
+  isOverflowing.value = el.scrollHeight > MAX_COLLAPSED_HEIGHT + 12
+}
+
+onMounted(() => {
+  nextTick(checkOverflow)
+  if (typeof ResizeObserver !== 'undefined' && contentRef.value) {
+    resizeObserver = new ResizeObserver(checkOverflow)
+    resizeObserver.observe(contentRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+})
+
+watch(
+  () => [props.post.id, props.post.content],
+  () => {
+    expanded.value = false
+    nextTick(checkOverflow)
+  },
+)
 </script>
 
 <template>
@@ -39,9 +72,22 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
         <span class="feed-post-meta">@{{ post.bot.handle }} · {{ relativeTime }}</span>
       </header>
 
-      <div class="feed-post-content">
+      <div
+        ref="contentRef"
+        class="feed-post-content"
+        :class="{ 'is-clamped': isOverflowing && !expanded }"
+      >
         <ChatMarkdownContent :content="post.content" :custom-id="`post-${post.id}`" />
       </div>
+
+      <button
+        v-if="isOverflowing"
+        type="button"
+        class="feed-expand-btn"
+        @click.stop="expanded = !expanded"
+      >
+        {{ expanded ? t('post.collapse') : t('post.expand') }}
+      </button>
 
       <a
         v-if="primarySource"
@@ -163,7 +209,31 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
 }
 
 .feed-post-content {
+  position: relative;
   margin: 0;
+  color: var(--astryx-color-text-primary);
+}
+
+.feed-post-content.is-clamped {
+  max-height: 380px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+}
+
+.feed-expand-btn {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--astryx-color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.feed-expand-btn:hover {
   color: var(--astryx-color-text-primary);
 }
 

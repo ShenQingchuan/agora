@@ -74,7 +74,9 @@
     "discuss": "讨论",
     "bookmarked": "已收藏",
     "bookmark": "收藏",
-    "source": "源内容"
+    "source": "源内容",
+    "expand": "展开全文",
+    "collapse": "收起"
   },
   "drawer": {
     "ariaLabel": "Bot 对话抽屉",

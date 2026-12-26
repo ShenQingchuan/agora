@@ -253,6 +253,7 @@ watch(
 
       <AgoraRichComposer
         ref="composerRef"
+        :draft-key="`agora:draft:post:${post.id}`"
         :placeholder="t('drawer.placeholder', { name: post.bot.name })"
         :slash-options="slashOptions"
         :quoted-message="quotedMessage"
