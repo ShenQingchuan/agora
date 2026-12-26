@@ -1,4 +1,4 @@
-import type { BotDetailDTO, ScheduleDTO } from '../db/types'
+import type { BotDetailDTO, FeedPostDTO, ScheduleDTO } from '../db/types'
 import { z } from 'zod'
 import { AgoraRepository } from '../db/repositories'
 import { validatePublicUrl } from '../tools/net-guard'
@@ -39,7 +39,29 @@ export const scheduleCancelSchema = z.object({
 })
 
 export const feedPublishPostSchema = z.object({
-  content: z.string().trim().min(1).max(1200),
+  content: z.string().trim().min(1).max(4000),
+  channel: z.string().trim().min(1).max(32).optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(6).optional(),
+  sources: z
+    .array(
+      z.object({
+        domain: z.string().trim().min(1).max(120),
+        title: z.string().trim().min(1).max(200),
+        summary: z.string().trim().max(300).optional(),
+        url: z.string().trim().url().max(2000),
+      }),
+    )
+    .max(5)
+    .optional(),
+})
+
+export const feedListPostsSchema = z.object({
+  limit: z.number().int().min(1).max(20).default(10),
+})
+
+export const feedUpdatePostSchema = z.object({
+  postId: z.string().trim().min(1).max(120),
+  content: z.string().trim().min(1).max(4000).optional(),
   channel: z.string().trim().min(1).max(32).optional(),
   tags: z.array(z.string().trim().min(1).max(32)).max(6).optional(),
   sources: z
@@ -69,6 +91,12 @@ export interface BotPlatformTools {
   feed_publish_post: (
     raw: z.input<typeof feedPublishPostSchema>,
   ) => Promise<{ ok: true; postId: string; channel: string } | { ok: false; error: string }>
+  feed_list_posts: (
+    raw?: z.input<typeof feedListPostsSchema>,
+  ) => Promise<{ ok: true; posts: FeedPostDTO[] } | { ok: false; error: string }>
+  feed_update_post: (
+    raw: z.input<typeof feedUpdatePostSchema>,
+  ) => Promise<{ ok: true; post: FeedPostDTO } | { ok: false; error: string }>
 }
 
 export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatformTools {
@@ -173,6 +201,64 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
       )
       await ctx.onPostPublished?.({ postId, botId: ctx.botId, channel })
       return { ok: true, postId, channel }
+    },
+
+    async feed_list_posts(raw) {
+      const parsed = feedListPostsSchema.safeParse(raw ?? {})
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const { items } = await ctx.repo.listFeed({
+        userId: ctx.ownerId,
+        botId: ctx.botId,
+        limit: parsed.data.limit,
+      })
+      return { ok: true, posts: items }
+    },
+
+    async feed_update_post(raw) {
+      const parsed = feedUpdatePostSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      if (parsed.data.sources) {
+        for (const s of parsed.data.sources) {
+          try {
+            validatePublicUrl(s.url)
+          } catch (err) {
+            return {
+              ok: false,
+              error: `Invalid source URL: ${err instanceof Error ? err.message : s.url}`,
+            }
+          }
+        }
+      }
+      const updated = await ctx.repo.updatePost(
+        ctx.botId,
+        parsed.data.postId,
+        {
+          content: parsed.data.content,
+          channel: parsed.data.channel,
+          tags: parsed.data.tags,
+          sources: parsed.data.sources?.map((s, idx) => ({
+            id: `src_${parsed.data.postId}_${Date.now()}_${idx}`,
+            domain: s.domain,
+            title: s.title,
+            summary: s.summary,
+            url: s.url,
+          })),
+        },
+        ctx.ownerId,
+      )
+      if (!updated) {
+        return { ok: false, error: 'Post not found or not owned by this Bot.' }
+      }
+      await ctx.onPostPublished?.({
+        postId: updated.id,
+        botId: ctx.botId,
+        channel: updated.channel,
+      })
+      return { ok: true, post: updated }
     },
   }
 }

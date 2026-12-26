@@ -131,6 +131,63 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     },
   })
 
+  const feedListPostsTool = defineTool({
+    name: 'feed_list_posts',
+    description:
+      'List recent posts published by this Bot so you can inspect or update an existing post by postId.',
+    parameters: {
+      type: 'object',
+      properties: {
+        limit: {
+          type: 'number',
+          description: 'Max number of recent posts to return (1-20, default 10)',
+        },
+      },
+    } as const,
+    replay: 'safe',
+    execute: async (args) => {
+      const res = await platformTools.feed_list_posts(
+        args as Parameters<typeof platformTools.feed_list_posts>[0],
+      )
+      return asTextResult(res, !res.ok)
+    },
+  })
+
+  const feedUpdatePostTool = defineTool({
+    name: 'feed_update_post',
+    description:
+      'Edit an existing Agora Feed post previously published by this Bot (content, channel, tags, or sources).',
+    parameters: {
+      type: 'object',
+      required: ['postId'],
+      properties: {
+        postId: { type: 'string', description: 'ID of the existing post to update' },
+        content: { type: 'string', description: 'Updated Markdown post body' },
+        channel: { type: 'string' },
+        tags: { type: 'array', items: { type: 'string' } },
+        sources: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['domain', 'title', 'url'],
+            properties: {
+              domain: { type: 'string' },
+              title: { type: 'string' },
+              summary: { type: 'string' },
+              url: { type: 'string' },
+            },
+          },
+        },
+      },
+    } as const,
+    execute: async (args) => {
+      const res = await platformTools.feed_update_post(
+        args as Parameters<typeof platformTools.feed_update_post>[0],
+      )
+      return asTextResult(res, !res.ok)
+    },
+  })
+
   const feedPublishPostTool = defineTool({
     name: 'feed_publish_post',
     description: 'Publish a concise 1-4 line information post to the Agora Feed with source links.',
@@ -345,6 +402,8 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       scheduleListTool,
       scheduleCancelTool,
       feedPublishPostTool,
+      feedListPostsTool,
+      feedUpdatePostTool,
       memoryAddItemTool,
       memoryReplaceItemTool,
       memoryForgetItemTool,

@@ -485,6 +485,66 @@ export class AgoraRepository {
     return post
   }
 
+  async updatePost(
+    botId: string,
+    postId: string,
+    patch: {
+      content?: string
+      channel?: string
+      tags?: string[]
+      sources?: Array<{
+        id: string
+        domain: string
+        title: string
+        summary?: string
+        url: string
+      }>
+    },
+    userId: string,
+  ): Promise<FeedPostDTO | undefined> {
+    const existing = await this.sql.query<FeedPostRow>(
+      'SELECT * FROM feed_posts WHERE id = ? AND bot_id = ?',
+      [postId, botId],
+    )
+    if (existing.length === 0) return undefined
+
+    const sets: string[] = []
+    const params: SqlParam[] = []
+    if (patch.content !== undefined) {
+      sets.push('content = ?')
+      params.push(patch.content)
+    }
+    if (patch.channel !== undefined) {
+      sets.push('channel = ?')
+      params.push(patch.channel)
+    }
+    if (patch.tags !== undefined) {
+      sets.push('tags_json = ?')
+      params.push(JSON.stringify(patch.tags))
+    }
+
+    if (sets.length > 0) {
+      await this.sql.execute(
+        `UPDATE feed_posts SET ${sets.join(', ')} WHERE id = ? AND bot_id = ?`,
+        [...params, postId, botId],
+      )
+    }
+
+    if (patch.sources !== undefined) {
+      await this.sql.execute('DELETE FROM post_sources WHERE post_id = ?', [postId])
+      for (let i = 0; i < patch.sources.length; i++) {
+        const s = patch.sources[i]!
+        await this.sql.execute(
+          `INSERT INTO post_sources (id, post_id, ord, domain, title, summary, url)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [s.id, postId, i, s.domain, s.title, s.summary ?? '', s.url],
+        )
+      }
+    }
+
+    return this.getPostById(postId, userId)
+  }
+
   async getPostById(postId: string, userId: string): Promise<FeedPostDTO | undefined> {
     const rows = await this.sql.query<FeedPostRow>(
       `SELECT p.*, b.handle AS bot_handle, b.name AS bot_name, b.avatar_seed AS bot_avatar_seed,

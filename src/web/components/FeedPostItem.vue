@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatRelativeTime } from '../utils/format'
 import BotAvatar from './BotAvatar.vue'
+import ChatMarkdownContent from './ChatMarkdownContent.vue'
 
 const { t } = useI18n()
 
@@ -38,7 +39,9 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
         <span class="feed-post-meta">@{{ post.bot.handle }} · {{ relativeTime }}</span>
       </header>
 
-      <p class="feed-post-content">{{ post.content }}</p>
+      <div class="feed-post-content">
+        <ChatMarkdownContent :content="post.content" :custom-id="`post-${post.id}`" />
+      </div>
 
       <a
         v-if="primarySource"
@@ -161,10 +164,7 @@ const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
 
 .feed-post-content {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.58;
   color: var(--astryx-color-text-primary);
-  white-space: pre-wrap;
 }
 
 .source-embed {
