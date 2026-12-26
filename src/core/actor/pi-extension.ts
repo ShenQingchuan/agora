@@ -4,6 +4,7 @@ import { defineExtension, defineTool, section } from '@earendil-works/pi-durable
 import { AgoraRepository } from '../db/repositories'
 import { EpisodesStore } from '../memory/episodes-store'
 import { MemoryStore, type MemoryPairScope } from '../memory/memory-store'
+import { fetchRssFeed } from '../tools/rss-feed'
 import { createTavilyTools } from '../tools/tavily'
 import {
   buildBotSystemPrompt,
@@ -311,6 +312,22 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     execute: (args) => runSafe(() => tavilyTools.tavily_extract.execute(args)),
   })
 
+  const feedFetchTool = defineTool({
+    name: 'feed_fetch',
+    description: 'Fetch and parse a public RSS 2.0, Atom, or JSON Feed URL.',
+    parameters: {
+      type: 'object',
+      required: ['url'],
+      properties: {
+        url: { type: 'string' },
+        sinceHours: { type: 'number' },
+        limit: { type: 'number' },
+      },
+    } as const,
+    replay: 'safe',
+    execute: (args) => runSafe(() => fetchRssFeed(args)),
+  })
+
   return defineExtension({
     name: 'agora-bot',
     sections: [
@@ -338,6 +355,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       episodeSearchTool,
       tavilySearchTool,
       tavilyExtractTool,
+      feedFetchTool,
     ],
   })
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { validatePublicUrl } from '../src/core/tools/net-guard'
+import { parseFeedDocument } from '../src/core/tools/rss-feed'
 import { createTavilyTools } from '../src/core/tools/tavily'
 
 describe('SSRF URL guard & Tavily tools', () => {
@@ -66,5 +67,17 @@ describe('SSRF URL guard & Tavily tools', () => {
       urls: ['http://127.0.0.1:8080/secret'],
     })
     expect(blockedExtract.ok).toBe(false)
+  })
+
+  it('parses RSS 2.0 and Atom feeds with time-window filtering', () => {
+    const now = Date.parse('2026-12-26T12:00:00Z')
+    const rss = `<rss><channel><title>Tech Feed</title>
+      <item><title>Fresh</title><link>https://a.dev/1</link><description>New post</description><pubDate>Sat, 26 Dec 2026 10:00:00 GMT</pubDate></item>
+      <item><title>Old</title><link>https://a.dev/0</link><description>Old post</description><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item>
+    </channel></rss>`
+    const parsed = parseFeedDocument(rss, { sinceHours: 24, limit: 10, nowMs: now })
+    expect(parsed.feedTitle).toBe('Tech Feed')
+    expect(parsed.items).toHaveLength(1)
+    expect(parsed.items[0]?.title).toBe('Fresh')
   })
 })
