@@ -63,6 +63,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #configFingerprint: string | null = null
   #hasConfiguredProvider = false
   #quotedPostByConv = new Map<string, string>()
+  #wakeTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(ctx: DurableObjectState, env: BotActorEnv) {
     super(ctx, env)
@@ -274,6 +275,19 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       }
 
       const onWake = (wake: Wake) => {
+        if (this.#wakeTimer) {
+          clearTimeout(this.#wakeTimer)
+          this.#wakeTimer = null
+        }
+        if (wake.at !== undefined && wake.at !== null) {
+          const delay = Math.max(50, wake.at - Date.now())
+          if (delay <= 30_000) {
+            this.#wakeTimer = setTimeout(() => {
+              this.#wakeTimer = null
+              this.#harness?.resume()
+            }, delay)
+          }
+        }
         void this.#armAlarm(wake).catch(() => {
           // Best-effort alarm update
         })
@@ -284,6 +298,14 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         {
           models,
           registry,
+          settings: {
+            retry: {
+              enabled: true,
+              maxRetries: 5,
+              baseDelayMs: 800,
+              maxAgentDelayMs: 10_000,
+            },
+          },
           onWake,
         },
         BACKGROUND_CONTEXT,
@@ -569,12 +591,28 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     })
 
     try {
-      const settled = await submission.wait(BACKGROUND_CONTEXT)
+      let settled = await submission.wait(BACKGROUND_CONTEXT)
+      // Retry transient network/TLS handshake drops so the Bot finishes its task cleanly.
+      let continueAttempts = 0
+      while (
+        settled.status === 'unanswered' &&
+        settled.reason === 'model_error' &&
+        continueAttempts < 3 &&
+        /tls|handshake|eof|connection|timeout|network|reset|502|503|429/i.test(
+          String(settled.detail ?? ''),
+        )
+      ) {
+        continueAttempts++
+        await new Promise((r) => setTimeout(r, 700 * continueAttempts))
+        const retrySub = await conv.submit({ type: 'continue' }, BACKGROUND_CONTEXT)
+        settled = await retrySub.wait(BACKGROUND_CONTEXT)
+      }
+
       let finalText = ''
       let modelError = ''
       let answerId = pendingMessageId
       let answerEntryNum = Date.now()
-      if (settled.status === 'done' && settled.type === 'input' && settled.answer) {
+      if (settled.status === 'done' && settled.answer) {
         answerId = String(settled.answer)
         const parsedNum = Number(settled.answer)
         if (Number.isFinite(parsedNum) && parsedNum > 0) answerEntryNum = parsedNum
@@ -594,7 +632,8 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         const errMsg = (modelMsgs ?? []).find((m) => m?.errorMessage)?.errorMessage
         if (errMsg) modelError = errMsg
       } else if (settled.status !== 'done') {
-        modelError = `生成未完成（${settled.status}）`
+        const detail = 'detail' in settled && settled.detail ? `：${settled.detail}` : ''
+        modelError = `生成未完成（${settled.status}${detail}）`
       }
 
       if (!finalText && modelError) {

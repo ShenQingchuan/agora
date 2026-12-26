@@ -40,7 +40,7 @@ function runAction(id: string, fn: () => void) {
 .agora-toast-stack {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  top: 20px;
   transform: translateX(-50%);
   z-index: 120;
   display: flex;
