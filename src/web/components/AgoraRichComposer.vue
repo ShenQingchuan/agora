@@ -1,19 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { EditorContent } from '@tiptap/vue-3'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ChatMarkdownContent from './ChatMarkdownContent.vue'
 import ComposerContextTray, { type ComposerAttachment } from './composer/ComposerContextTray.vue'
 import ComposerQuoteBar, { type ComposerQuotedMessage } from './composer/ComposerQuoteBar.vue'
 import ComposerToolbar from './composer/ComposerToolbar.vue'
 import ComposerTriggerPopover from './composer/ComposerTriggerPopover.vue'
-import { hasMarkdownSyntax, useComposerDraft } from './composer/useComposerDraft'
-import { useComposerTriggers } from './composer/useComposerTriggers'
-import {
-  createPastedSnippet,
-  shouldCollapsePaste,
-  type ComposerSubmitPayload,
-  type PastedSnippet,
-  type TriggerOption,
+import { useWysiwygEditor } from './composer/useWysiwygEditor'
+import type {
+  ComposerSubmitPayload,
+  PastedSnippet,
+  TriggerOption,
 } from '../composables/rich-composer'
 
 export type { ComposerQuotedMessage }
@@ -51,77 +48,31 @@ const emit = defineEmits<{
   'clear-quote': []
 }>()
 
-const textareaRef = ref<HTMLTextAreaElement | null>(null)
-const highlightRef = ref<HTMLDivElement | null>(null)
 const attachments = ref<ComposerAttachment[]>([])
 const pastes = ref<PastedSnippet[]>([])
 
-defineExpose({
-  focus: () => textareaRef.value?.focus(),
-})
-
-const showPopoverRef = computed(() => triggers.showPopover.value)
-
-const {
-  draft,
-  isMarkdownPreview,
-  highlightSegments,
-  resizeTextarea,
-  syncHighlightScroll,
-  enterMarkdownEdit,
-  handleTextareaBlur,
-} = useComposerDraft({
+const wysiwyg = useWysiwygEditor({
   modelValue: () => props.modelValue,
   draftKey: () => props.draftKey,
+  placeholder: () => resolvedPlaceholder.value,
+  disabled: () => props.disabled,
   mentionOptions: () => props.mentionOptions,
   slashOptions: () => props.slashOptions,
-  showPopover: showPopoverRef,
-  textareaRef,
-  highlightRef,
   onModelValueChange: (val) => emit('update:modelValue', val),
+  onCollapsedPaste: (snippet) => {
+    pastes.value = [...pastes.value, snippet]
+  },
+  onSubmit: submit,
 })
 
-const triggers = useComposerTriggers({
-  draft,
-  textareaRef,
-  mentionOptions: () => props.mentionOptions,
-  slashOptions: () => props.slashOptions,
-  onModelValueChange: (val) => emit('update:modelValue', val),
-  onResize: resizeTextarea,
-  onSubmit: submit,
+defineExpose({
+  focus: () => wysiwyg.focus(),
 })
 
 const canSubmit = computed(() => {
   if (props.disabled) return false
-  return draft.value.trim().length > 0 || pastes.value.length > 0
+  return wysiwyg.markdownText.value.trim().length > 0 || pastes.value.length > 0
 })
-
-function handleInput(e: Event) {
-  const target = e.target as HTMLTextAreaElement
-  draft.value = target.value
-  emit('update:modelValue', draft.value)
-  resizeTextarea()
-  triggers.updateTriggerFromCaret()
-}
-
-function handlePaste(e: ClipboardEvent) {
-  const pasted = e.clipboardData?.getData('text/plain')
-  if (!pasted) return
-  if (hasMarkdownSyntax(pasted)) {
-    e.preventDefault()
-    const el = textareaRef.value
-    const start = el?.selectionStart ?? draft.value.length
-    const end = el?.selectionEnd ?? draft.value.length
-    draft.value = `${draft.value.slice(0, start)}${pasted}${draft.value.slice(end)}`
-    emit('update:modelValue', draft.value)
-    isMarkdownPreview.value = true
-    nextTick(() => resizeTextarea())
-    return
-  }
-  if (!shouldCollapsePaste(pasted)) return
-  e.preventDefault()
-  pastes.value = [...pastes.value, createPastedSnippet(pasted)]
-}
 
 function submit() {
   if (props.streaming) {
@@ -130,17 +81,13 @@ function submit() {
   }
   if (!canSubmit.value) return
   emit('submit', {
-    text: draft.value.trim(),
-    tokens: [...triggers.tokens.value],
+    text: wysiwyg.markdownText.value.trim(),
+    tokens: [...wysiwyg.tokens.value],
     pastes: [...pastes.value],
   })
-  draft.value = ''
-  isMarkdownPreview.value = false
+  wysiwyg.clear()
   pastes.value = []
   attachments.value = []
-  triggers.resetTriggers()
-  emit('update:modelValue', '')
-  nextTick(() => resizeTextarea())
 }
 
 function removePaste(id: string) {
@@ -159,11 +106,11 @@ function removeAttachment(id: string) {
 <template>
   <div class="composer-inset">
     <ComposerTriggerPopover
-      :visible="triggers.showPopover.value"
-      :trigger-kind="triggers.activeTrigger.value?.kind ?? null"
-      :options="triggers.visibleOptions.value"
-      :highlighted-index="triggers.highlightedIndex.value"
-      @select="triggers.selectOption"
+      :visible="wysiwyg.showPopover.value"
+      :trigger-kind="wysiwyg.activeTrigger.value?.kind ?? null"
+      :options="wysiwyg.visibleOptions.value"
+      :highlighted-index="wysiwyg.highlightedIndex.value"
+      @select="wysiwyg.selectOption"
     />
 
     <ComposerContextTray
@@ -180,42 +127,8 @@ function removeAttachment(id: string) {
         @clear="emit('clear-quote')"
       />
 
-      <div
-        v-if="isMarkdownPreview && draft.trim()"
-        class="composer-markdown-preview"
-        role="button"
-        tabindex="0"
-        @click="enterMarkdownEdit"
-        @keydown.enter.prevent="submit"
-      >
-        <ChatMarkdownContent :content="draft" />
-      </div>
-
-      <div v-else class="composer-editor-wrap">
-        <div ref="highlightRef" class="composer-highlight-layer" aria-hidden="true">
-          <template v-for="(seg, idx) in highlightSegments" :key="idx">
-            <mark v-if="seg.kind !== 'plain'" class="inline-cmd-chip">{{ seg.text }}</mark>
-            <span v-else>{{ seg.text }}</span>
-          </template>
-          <span v-if="draft.endsWith('\n')">&#8203;</span>
-        </div>
-        <textarea
-          ref="textareaRef"
-          :value="draft"
-          :placeholder="resolvedPlaceholder"
-          :disabled="disabled"
-          rows="1"
-          class="composer-textarea"
-          @input="handleInput"
-          @blur="handleTextareaBlur"
-          @scroll="syncHighlightScroll"
-          @click="triggers.updateTriggerFromCaret"
-          @keyup="triggers.updateTriggerFromCaret"
-          @keydown="triggers.handleKeydown"
-          @paste="handlePaste"
-          @compositionstart="triggers.handleCompositionStart"
-          @compositionend="triggers.handleCompositionEnd"
-        />
+      <div class="composer-wysiwyg" @click.self="wysiwyg.focus()">
+        <EditorContent v-if="wysiwyg.editor.value" :editor="wysiwyg.editor.value" />
       </div>
 
       <ComposerToolbar
@@ -254,69 +167,117 @@ function removeAttachment(id: string) {
   box-shadow: var(--astryx-shadow-med);
 }
 
-.composer-markdown-preview {
+.composer-wysiwyg {
+  width: 100%;
+  min-height: 24px;
   max-height: 220px;
   overflow-y: auto;
-  padding: 2px 4px 2px 0;
   cursor: text;
-  border-radius: 8px;
 }
 
-.composer-markdown-preview:focus-visible {
+.composer-wysiwyg :deep(.composer-prosemirror) {
   outline: none;
+  font-family: var(--agora-font-sans);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--astryx-color-text-primary);
+  overflow-wrap: anywhere;
+  text-autospace: normal;
+  text-spacing-trim: normal;
 }
 
-.composer-editor-wrap {
-  position: relative;
-  width: 100%;
+.composer-wysiwyg :deep(.composer-prosemirror p) {
+  margin: 0 0 0.4em;
 }
 
-.composer-highlight-layer {
-  position: absolute;
-  inset: 0;
+.composer-wysiwyg :deep(.composer-prosemirror p:last-child) {
+  margin-bottom: 0;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
   pointer-events: none;
-  overflow: hidden;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  font-family: var(--agora-font-sans);
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: var(--astryx-color-text-primary);
-  padding: 0;
-}
-
-.inline-cmd-chip {
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-primary);
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--agora-neutral);
-  font-weight: 500;
-}
-
-.composer-textarea {
-  position: relative;
-  display: block;
-  width: 100%;
-  border: none;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: transparent;
-  caret-color: var(--astryx-color-text-primary);
-  font-family: var(--agora-font-sans);
-  font-size: 14.5px;
-  line-height: 1.55;
-  min-height: 24px;
-  max-height: 180px;
-  padding: 0;
-}
-
-.composer-textarea::selection {
-  background: rgba(120, 140, 255, 0.28);
-}
-
-.composer-textarea::placeholder {
   color: var(--astryx-color-text-secondary);
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror h1) {
+  margin: 0.7em 0 0.25em;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.28;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror h2) {
+  margin: 0.65em 0 0.25em;
+  font-size: 1.18rem;
+  font-weight: 650;
+  line-height: 1.32;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror h3),
+.composer-wysiwyg :deep(.composer-prosemirror h4) {
+  margin: 0.55em 0 0.2em;
+  font-size: 1.04rem;
+  font-weight: 600;
+  line-height: 1.38;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror :first-child) {
+  margin-top: 0;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror ul),
+.composer-wysiwyg :deep(.composer-prosemirror ol) {
+  margin: 0 0 0.4em;
+  padding-left: 1.35em;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror li) {
+  margin: 0.12em 0;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror li > p) {
+  margin: 0;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror blockquote) {
+  margin: 0.35em 0;
+  padding-left: 0.8em;
+  border-left: 2px solid var(--agora-border);
+  color: var(--astryx-color-text-secondary);
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror code) {
+  font-family: var(--agora-font-mono);
+  font-size: 0.85em;
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background: var(--agora-neutral);
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror pre) {
+  margin: 0.4em 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--agora-bg);
+  border: 1px solid var(--agora-border);
+  overflow-x: auto;
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror pre code) {
+  padding: 0;
+  background: transparent;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror a) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 </style>
