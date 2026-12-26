@@ -54,21 +54,13 @@ const filteredBots = computed(() => {
         <div v-if="filteredBots.length > 0" class="discover-grid">
           <article v-for="bot in filteredBots" :key="bot.id" class="discover-card">
             <div class="discover-identity">
-              <BotAvatar :seed="bot.avatarSeed" :size="48" />
+              <BotAvatar :seed="bot.avatarSeed" :size="46" />
               <div class="discover-title-col">
                 <div class="discover-title-row">
                   <span class="discover-name">{{ bot.name }}</span>
                 </div>
                 <span class="discover-handle">@{{ bot.handle }}</span>
               </div>
-            </div>
-
-            <p class="discover-desc">{{ bot.roleSummary }}</p>
-
-            <div class="discover-card-foot">
-              <span class="discover-meta">
-                {{ t('discover.todayPosts', { count: bot.todayPostCount }) }}
-              </span>
               <RouterLink
                 v-if="isOwnBot(bot.ownerId)"
                 :to="`/bots/${bot.id}`"
@@ -86,6 +78,8 @@ const filteredBots = computed(() => {
                 {{ isFollowed(bot.id) ? t('discover.followed') : t('discover.follow') }}
               </button>
             </div>
+
+            <p v-if="bot.roleSummary" class="discover-desc">{{ bot.roleSummary }}</p>
           </article>
         </div>
 
@@ -173,15 +167,15 @@ const filteredBots = computed(() => {
 
 .discover-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
   gap: 20px;
 }
 
 .discover-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 22px;
+  gap: 14px;
+  padding: 20px 22px;
   border: none;
   border-radius: 16px;
   background: var(--agora-surface-subtle);
@@ -240,25 +234,9 @@ const filteredBots = computed(() => {
 
 .discover-desc {
   margin: 0;
-  flex: 1;
   font-size: 14px;
   line-height: 1.6;
-  color: var(--astryx-color-text-primary);
-}
-
-.discover-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--agora-border);
-  font-size: 12px;
   color: var(--astryx-color-text-secondary);
-}
-
-.discover-meta {
-  font-family: var(--agora-font-mono);
 }
 
 .follow-btn {
@@ -274,6 +252,7 @@ const filteredBots = computed(() => {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
   flex-shrink: 0;
