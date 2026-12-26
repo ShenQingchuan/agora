@@ -13,6 +13,7 @@ import {
   type PastedSnippet,
   type TriggerOption,
 } from '../../composables/rich-composer'
+import { applyPendingMarkdownAfterIme, MarkdownLiveShortcuts } from './markdownShortcuts'
 
 export function hasMarkdownSyntax(text: string): boolean {
   const trimmed = text.trim()
@@ -141,6 +142,7 @@ export function useWysiwygEditor(options: UseWysiwygEditorOptions) {
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4] },
       }),
+      MarkdownLiveShortcuts,
       Markdown.configure({
         markedOptions: { gfm: true, breaks: true },
       }),
@@ -151,6 +153,15 @@ export function useWysiwygEditor(options: UseWysiwygEditorOptions) {
     editorProps: {
       attributes: {
         class: 'composer-prosemirror',
+      },
+      handleDOMEvents: {
+        compositionend: () => {
+          const ed = editor.value
+          if (ed) {
+            queueMicrotask(() => applyPendingMarkdownAfterIme(ed))
+          }
+          return false
+        },
       },
       handleKeyDown: (_view, e) => {
         if (e.isComposing || e.keyCode === 229) return false
@@ -184,8 +195,21 @@ export function useWysiwygEditor(options: UseWysiwygEditorOptions) {
           }
         }
 
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault()
+          options.onSubmit()
+          return true
+        }
+
         if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          if (editor.value?.isActive('codeBlock')) return false
+          const ed = editor.value
+          if (
+            ed?.isActive('codeBlock') ||
+            ed?.isActive('bulletList') ||
+            ed?.isActive('orderedList')
+          ) {
+            return false
+          }
           e.preventDefault()
           options.onSubmit()
           return true

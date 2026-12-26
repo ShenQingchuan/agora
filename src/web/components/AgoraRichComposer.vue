@@ -228,14 +228,29 @@ function removeAttachment(id: string) {
   margin-top: 0;
 }
 
-.composer-wysiwyg :deep(.composer-prosemirror ul),
+.composer-wysiwyg :deep(.composer-prosemirror strong) {
+  font-weight: 700;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror em) {
+  font-style: italic;
+}
+
+.composer-wysiwyg :deep(.composer-prosemirror ul) {
+  margin: 0 0 0.4em;
+  padding-left: 1.35em;
+  list-style-type: disc;
+}
+
 .composer-wysiwyg :deep(.composer-prosemirror ol) {
   margin: 0 0 0.4em;
   padding-left: 1.35em;
+  list-style-type: decimal;
 }
 
 .composer-wysiwyg :deep(.composer-prosemirror li) {
   margin: 0.12em 0;
+  display: list-item;
 }
 
 .composer-wysiwyg :deep(.composer-prosemirror li > p) {
