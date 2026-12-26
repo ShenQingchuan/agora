@@ -27,6 +27,21 @@
   --kd-b: color-mix(in srgb, currentColor 28%, var(--agora-bg));
 }
 
+/* Astryx Selector popover search: sticky top + subtle focus without harsh ring */
+.astryx-selector-search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--astryx-color-surface-elevated, var(--agora-bg));
+}
+
+.astryx-selector-search-input:focus,
+.astryx-selector-search-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--astryx-color-border-emphasized, var(--agora-border)) !important;
+}
+
 *,
 *::before,
 *::after {
