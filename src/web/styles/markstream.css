@@ -21,31 +21,37 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.8125rem;
-  margin: 0.5em 0;
+  font-variant-numeric: tabular-nums;
+  margin: 0.75em 0;
 }
 
 .markstream-vue table :is(th, td) {
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--agora-border);
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-bottom: 1px solid var(--agora-border);
   text-align: left;
   vertical-align: top;
 }
 
 .markstream-vue table th {
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-primary);
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
 }
 
+.markstream-vue table tr:last-child td {
+  border-bottom: none;
+}
+
 .markstream-vue :not(pre) > code {
-  padding: 0.1rem 0.35rem;
+  padding: 0.1em 0.38em;
   font-family: var(--agora-font-mono);
   border-radius: 5px;
-  border: 1px solid var(--agora-border);
+  border: none;
   background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
-  font-size: 0.8125rem;
+  font-size: 0.85em;
 }
 
 .markstream-vue .code-block-container {

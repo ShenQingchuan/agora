@@ -47,14 +47,14 @@ onBeforeUnmount(() => {
   padding: 4px 2px;
   color: var(--astryx-color-text-secondary);
   font-size: 13.5px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .bot-thinking-slot {
   display: inline-flex;
   align-items: center;
   overflow: hidden;
-  padding-block: 1px;
+  padding-block: 2px;
 }
 
 .bot-thinking-label {

@@ -71,37 +71,39 @@ const codeBlockOptions = {
 
 <style scoped>
 .agora-markdown {
-  --ms-text-body: 0.9rem;
+  --ms-text-body: 0.90625rem;
   --ms-leading-body: 1.65;
   --ms-text-h1: 1.25rem;
   --ms-text-h2: 1.125rem;
-  --ms-text-h3: 1.03125rem;
+  --ms-text-h3: 1rem;
   --ms-text-h4: 0.9375rem;
-  --ms-text-h5: 0.9rem;
+  --ms-text-h5: 0.90625rem;
   --ms-text-h6: 0.875rem;
-  --ms-leading-h1: 1.32;
-  --ms-leading-h2: 1.36;
-  --ms-leading-h3: 1.4;
+  --ms-leading-h1: 1.25;
+  --ms-leading-h2: 1.3;
+  --ms-leading-h3: 1.35;
   --ms-weight-h1: 650;
   --ms-weight-h2: 600;
   --ms-weight-h3: 600;
   --ms-weight-h4: 600;
-  --ms-flow-paragraph-y: 0.5em;
-  --ms-flow-list-item-y: 0.25em;
-  --ms-flow-heading-1-mt: 0.9em;
-  --ms-flow-heading-1-mb: 0.4em;
-  --ms-flow-heading-2-mt: 0.85em;
-  --ms-flow-heading-2-mb: 0.35em;
-  --ms-flow-heading-3-mt: 0.75em;
-  --ms-flow-heading-3-mb: 0.3em;
-  --ms-flow-heading-4-mt: 0.6em;
-  --ms-flow-heading-4-mb: 0.25em;
-  --ms-flow-heading-5-mt: 0.5em;
+  --ms-flow-paragraph-y: 0.7em;
+  --ms-flow-list-item-y: 0.22em;
+  --ms-flow-heading-1-mt: 1.35em;
+  --ms-flow-heading-1-mb: 0.35em;
+  --ms-flow-heading-2-mt: 1.25em;
+  --ms-flow-heading-2-mb: 0.3em;
+  --ms-flow-heading-3-mt: 1.15em;
+  --ms-flow-heading-3-mb: 0.25em;
+  --ms-flow-heading-4-mt: 1.1em;
+  --ms-flow-heading-4-mb: 0.2em;
+  --ms-flow-heading-5-mt: 1em;
   --ms-flow-heading-5-mb: 0.2em;
-  --ms-flow-heading-6-mt: 0.45em;
+  --ms-flow-heading-6-mt: 0.9em;
   --ms-flow-heading-6-mb: 0.2em;
   font-size: var(--ms-text-body);
   line-height: var(--ms-leading-body);
+  letter-spacing: -0.006em;
+  font-kerning: normal;
   overflow-wrap: anywhere;
   text-autospace: normal;
   text-spacing-trim: normal;
@@ -113,7 +115,7 @@ const codeBlockOptions = {
 }
 
 .agora-markdown :deep(p) {
-  margin: 0.5em 0;
+  margin: 0.7em 0;
   line-height: var(--ms-leading-body);
   text-wrap: pretty;
 }
@@ -141,12 +143,22 @@ const codeBlockOptions = {
 
 .agora-markdown :deep(ul),
 .agora-markdown :deep(ol) {
-  margin: 0.48em 0;
-  padding-left: 1.4em;
+  margin: 0.65em 0;
+  padding-left: 1.35em;
+}
+
+.agora-markdown :deep(ul:first-child),
+.agora-markdown :deep(ol:first-child) {
+  margin-top: 0;
+}
+
+.agora-markdown :deep(ul:last-child),
+.agora-markdown :deep(ol:last-child) {
+  margin-bottom: 0;
 }
 
 .agora-markdown :deep(li) {
-  margin: 0.26em 0;
+  margin: 0.22em 0;
   line-height: var(--ms-leading-body);
 }
 
@@ -155,7 +167,7 @@ const codeBlockOptions = {
 }
 
 .agora-markdown :deep(li > p) {
-  margin: 0.18em 0;
+  margin: 0.16em 0;
 }
 
 .agora-markdown :deep(strong) {
@@ -173,50 +185,53 @@ const codeBlockOptions = {
 .agora-markdown :deep(h3),
 .agora-markdown :deep(h4) {
   text-wrap: balance;
-  letter-spacing: -0.01em;
 }
 
 .agora-markdown :deep(h1) {
-  margin: 0.95em 0 0.4em;
+  margin: 1.35em 0 0.35em;
   font-size: var(--ms-text-h1);
   font-weight: var(--ms-weight-h1);
   line-height: var(--ms-leading-h1);
+  letter-spacing: -0.022em;
 }
 
 .agora-markdown :deep(h2) {
-  margin: 0.9em 0 0.35em;
+  margin: 1.25em 0 0.3em;
   font-size: var(--ms-text-h2);
   font-weight: var(--ms-weight-h2);
   line-height: var(--ms-leading-h2);
+  letter-spacing: -0.018em;
 }
 
 .agora-markdown :deep(h3) {
-  margin: 0.75em 0 0.3em;
+  margin: 1.15em 0 0.25em;
   font-size: var(--ms-text-h3);
   font-weight: var(--ms-weight-h3);
   line-height: var(--ms-leading-h3);
+  letter-spacing: -0.012em;
 }
 
 .agora-markdown :deep(h4) {
-  margin: 0.6em 0 0.25em;
+  margin: 1.1em 0 0.2em;
   font-size: var(--ms-text-h4);
   font-weight: var(--ms-weight-h4);
-  line-height: 1.42;
+  line-height: 1.4;
+  letter-spacing: -0.008em;
 }
 
 .agora-markdown :deep(h5) {
-  margin: 0.5em 0 0.2em;
+  margin: 1em 0 0.2em;
   font-size: var(--ms-text-h5);
   font-weight: 600;
   line-height: 1.45;
 }
 
 .agora-markdown :deep(h6) {
-  margin: 0.45em 0 0.2em;
+  margin: 0.9em 0 0.2em;
   font-size: var(--ms-text-h6);
   font-weight: 600;
   line-height: 1.45;
-  opacity: 0.85;
+  color: var(--astryx-color-text-secondary);
 }
 
 .agora-markdown :deep(.node-slot:first-child :is(h1, h2)),
