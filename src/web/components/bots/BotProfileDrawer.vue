@@ -239,17 +239,21 @@ const { t } = useI18n()
 
 .schedule-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .schedule-title {
+  min-width: 0;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .schedule-toggle {
+  flex-shrink: 0;
+  white-space: nowrap;
   border: none;
   border-radius: var(--astryx-radius-full);
   background: var(--astryx-color-neutral);

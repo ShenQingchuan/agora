@@ -72,4 +72,6 @@
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  /* Override markstream-vue singleton transform spring so tooltip appears in-place instead of gliding from previous link */
+  transition: opacity 140ms ease !important;
 }
