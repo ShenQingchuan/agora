@@ -17,6 +17,7 @@ import { openPersonalSettings } from './useModelsDev'
 import { pushToast } from './useToast'
 
 const liveChats = ref<Record<string, BotChatMessage[]>>({})
+const loadedChatHistory = ref<Record<string, boolean>>({})
 const followedIds = ref<Set<string>>(new Set())
 export const streamingBots = ref<Record<string, boolean>>({})
 
@@ -201,6 +202,10 @@ export function useAgoraActions() {
     return Boolean(streamingBots.value[botId])
   }
 
+  function isBotHistoryLoading(botId: string): boolean {
+    return !loadedChatHistory.value[botId] && (liveChats.value[botId]?.length ?? 0) === 0
+  }
+
   function connectBotSocket(botId: string): WebSocket | null {
     if (typeof window === 'undefined' || !botId) return null
     const existing = activeSockets.get(botId)
@@ -231,6 +236,10 @@ export function useAgoraActions() {
           liveChats.value = {
             ...liveChats.value,
             [botId]: msg.messages,
+          }
+          loadedChatHistory.value = {
+            ...loadedChatHistory.value,
+            [botId]: true,
           }
           return
         }
@@ -449,6 +458,7 @@ export function useAgoraActions() {
     toggleFollow,
     getBotChat,
     isBotStreaming,
+    isBotHistoryLoading,
     connectBotSocket,
     stopBotGeneration,
     sendBotMessage,

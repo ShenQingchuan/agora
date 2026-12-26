@@ -8,8 +8,9 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
+import ChatHistorySkeleton from '../components/ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
-import PulseMultiple from '../components/PulseMultiple.vue'
+import ThinkingOrb from '../components/ThinkingOrb.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
@@ -44,6 +45,7 @@ onMounted(() => {
 const {
   getBotChat,
   isBotStreaming,
+  isBotHistoryLoading,
   connectBotSocket,
   stopBotGeneration,
   sendBotMessage,
@@ -242,7 +244,9 @@ watch(
         </header>
 
         <div ref="chatScrollRef" class="chat-messages">
-          <div v-if="messages.length === 0" class="chat-empty">
+          <ChatHistorySkeleton v-if="isBotHistoryLoading(activeBot.id)" />
+
+          <div v-else-if="messages.length === 0" class="chat-empty">
             <BotAvatar :seed="activeBot.avatarSeed" :size="52" />
             <p>{{ t('bots.emptyChat') }}</p>
           </div>
@@ -265,9 +269,9 @@ watch(
                 <div v-else class="chat-bubble is-markdown">
                   <div
                     v-if="!msg.content.trim() && isBotStreaming(activeBot.id)"
-                    class="chat-loading-pulse"
+                    class="chat-loading-orb"
                   >
-                    <PulseMultiple :size="18" />
+                    <ThinkingOrb state="working" :size="20" />
                   </div>
                   <ChatMarkdownContent
                     v-else
@@ -671,11 +675,10 @@ watch(
   white-space: normal;
 }
 
-.chat-loading-pulse {
+.chat-loading-orb {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  color: var(--astryx-color-text-secondary);
 }
 
 .chat-bubble-row.is-bot .chat-bubble {
