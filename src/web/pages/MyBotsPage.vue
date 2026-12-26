@@ -8,9 +8,9 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraRichComposer from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
+import BotThinkingRow from '../components/BotThinkingRow.vue'
 import ChatHistorySkeleton from '../components/ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
-import ThinkingOrb from '../components/ThinkingOrb.vue'
 import { formatRelativeTime } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
@@ -266,15 +266,9 @@ watch(
                 <div v-if="msg.role === 'user'" class="chat-bubble is-markdown">
                   <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
                 </div>
-                <div v-else class="chat-bubble is-markdown">
-                  <div
-                    v-if="!msg.content.trim() && isBotStreaming(activeBot.id)"
-                    class="chat-loading-orb"
-                  >
-                    <ThinkingOrb state="working" :size="20" />
-                  </div>
+                <BotThinkingRow v-else-if="!msg.content.trim() && isBotStreaming(activeBot.id)" />
+                <div v-else-if="msg.content.trim()" class="chat-bubble is-markdown">
                   <ChatMarkdownContent
-                    v-else
                     :content="msg.content"
                     :custom-id="msg.id"
                     :streaming="isBotStreaming(activeBot.id) && idx === messages.length - 1"

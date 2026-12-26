@@ -7,8 +7,8 @@ import { formatRelativeTime, type BotChatMessage } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import AgoraRichComposer from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'
+import BotThinkingRow from './BotThinkingRow.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
-import ThinkingOrb from './ThinkingOrb.vue'
 
 const props = defineProps<{
   post: FeedPostDTO
@@ -98,11 +98,9 @@ watch(
             <div v-if="msg.role === 'user'" class="drawer-bubble is-markdown">
               <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
             </div>
+            <BotThinkingRow v-else-if="!msg.content.trim()" />
             <div v-else class="drawer-bubble is-markdown">
-              <div v-if="!msg.content.trim()" class="drawer-loading-pulse">
-                <ThinkingOrb state="working" :size="20" />
-              </div>
-              <ChatMarkdownContent v-else :content="msg.content" :custom-id="msg.id" />
+              <ChatMarkdownContent :content="msg.content" :custom-id="msg.id" />
             </div>
           </div>
         </div>

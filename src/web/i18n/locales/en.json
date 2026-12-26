@@ -132,7 +132,11 @@
     "statusActive": "Active",
     "statusPaused": "Paused",
     "recentPostsTitle": "Recent posts",
-    "recentPostsEmpty": "No posts yet"
+    "recentPostsEmpty": "No posts yet",
+    "thinking1": "Thinking it over…",
+    "thinking2": "Checking a few leads…",
+    "thinking3": "Gathering thoughts…",
+    "thinking4": "Putting a reply together…"
   },
   "createBot": {
     "title": "New Bot",
