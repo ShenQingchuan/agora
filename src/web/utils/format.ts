@@ -19,6 +19,26 @@ export function getChannelLabel(channelId: string): string {
   return key ? i18n.global.t(key) : channelId
 }
 
+export function stripMarkdown(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/(^|\n)\s{0,3}#{1,6}\s+/g, '$1')
+    .replace(/(^|\n)\s{0,3}>\s?/g, '$1')
+    .replace(/(^|\n)\s*[-*+]\s+/g, '$1')
+    .replace(/(^|\n)\s*\d+\.\s+/g, '$1')
+    .replace(/(\*\*|__|~~|`)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function extractPostSummary(md: string, maxLen = 84): string {
+  const plain = stripMarkdown(md)
+  if (plain.length <= maxLen) return plain
+  return `${plain.slice(0, maxLen).trimEnd()}…`
+}
+
 export function formatRelativeTime(timestampMs: number, now = Date.now()): string {
   const { t } = i18n.global
   const diffSec = Math.max(0, Math.floor((now - timestampMs) / 1000))

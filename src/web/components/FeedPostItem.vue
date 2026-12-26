@@ -21,6 +21,9 @@ const emit = defineEmits<{
 }>()
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
+const showSourceCard = computed(
+  () => props.post.sources.length === 1 && primarySource.value !== null,
+)
 const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
 
 const contentRef = ref<HTMLElement | null>(null)
@@ -98,7 +101,7 @@ watch(
       </button>
 
       <a
-        v-if="primarySource"
+        v-if="showSourceCard && primarySource"
         :href="primarySource.url"
         target="_blank"
         rel="noopener noreferrer"
@@ -107,9 +110,6 @@ watch(
       >
         <div class="source-embed-domain">
           <span>{{ primarySource.domain }}</span>
-          <span v-if="post.sources.length > 1" class="source-embed-more">
-            {{ t('post.moreSources', { count: post.sources.length - 1 }) }}
-          </span>
         </div>
         <div class="source-embed-title">{{ primarySource.title }}</div>
         <div v-if="primarySource.summary" class="source-embed-summary">

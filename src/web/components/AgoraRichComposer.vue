@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BotAvatar from './BotAvatar.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
+import { stripMarkdown } from '../utils/format'
 import {
   createPastedSnippet,
   filterTriggerOptions,
@@ -452,7 +453,7 @@ function handleKeydown(e: KeyboardEvent) {
             <span>{{ t('bots.quoting', { author: quotedMessage.author }) }}</span>
           </span>
           <span class="composer-quote-preview">
-            {{ quotedMessage.content.replace(/\s+/g, ' ').trim() }}
+            {{ stripMarkdown(quotedMessage.content) }}
           </span>
         </div>
         <button

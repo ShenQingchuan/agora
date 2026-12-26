@@ -12,7 +12,7 @@ import BotThinkingRow from '../components/BotThinkingRow.vue'
 import ChatHistorySkeleton from '../components/ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
 import MessageContextMenu from '../components/MessageContextMenu.vue'
-import { formatRelativeTime } from '../utils/format'
+import { extractPostSummary, formatRelativeTime, stripMarkdown } from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
 import {
@@ -216,6 +216,15 @@ const slashOptions = computed<TriggerOption[]>(() => [
   { id: 'compact', label: 'compact', description: t('composer.slashCompactDesc'), kind: 'slash' },
 ])
 
+const postMentionOptions = computed<TriggerOption[]>(() =>
+  recentPosts.value.slice(0, 12).map((p) => ({
+    id: p.id,
+    label: extractPostSummary(p.content, 36),
+    description: formatRelativeTime(p.publishedAt),
+    kind: 'mention',
+  })),
+)
+
 function selectBot(botId: string) {
   quotedMessage.value = null
   router.replace(`/bots/${botId}`)
@@ -225,7 +234,7 @@ function handleSend(payload: ComposerSubmitPayload) {
   if (!activeBot.value || !payload.text) return
   let outgoing = payload.text
   if (quotedMessage.value) {
-    const snippet = quotedMessage.value.content.replace(/\s+/g, ' ').trim().slice(0, 180)
+    const snippet = stripMarkdown(quotedMessage.value.content).slice(0, 140)
     const label = t('bots.quoting', { author: quotedMessage.value.author })
     outgoing = `> **${label}**：${snippet}\n\n${payload.text}`
     quotedMessage.value = null
@@ -446,6 +455,7 @@ watch(
             ref="composerRef"
             :draft-key="activeBot ? `agora:draft:bot:${activeBot.id}` : ''"
             :placeholder="t('bots.composerPlaceholder')"
+            :mention-options="postMentionOptions"
             :slash-options="slashOptions"
             :quoted-message="quotedMessage"
             :streaming="activeBot ? isBotStreaming(activeBot.id) : false"

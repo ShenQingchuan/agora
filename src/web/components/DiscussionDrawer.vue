@@ -3,8 +3,14 @@ import type { FeedPostDTO } from '../../core/db/types'
 import { CircleX, ExternalLink } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatRelativeTime, type BotChatMessage } from '../utils/format'
+import {
+  extractPostSummary,
+  formatRelativeTime,
+  stripMarkdown,
+  type BotChatMessage,
+} from '../utils/format'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
+import { useBotDetailQuery } from '../composables/useAgoraData'
 import AgoraRichComposer, { type ComposerQuotedMessage } from './AgoraRichComposer.vue'
 import BotAvatar from './BotAvatar.vue'
 import BotThinkingRow from './BotThinkingRow.vue'
@@ -100,17 +106,35 @@ function handleQuoteMessage() {
 }
 
 function handleComposerSubmit(payload: ComposerSubmitPayload) {
-  if (quotedMessage.value && payload.text) {
-    const snippet = quotedMessage.value.content.replace(/\s+/g, ' ').trim().slice(0, 180)
+  if (!payload.text) return
+  let outgoing = payload.text
+  if (quotedMessage.value) {
+    const snippet = stripMarkdown(quotedMessage.value.content).slice(0, 140)
     const label = t('bots.quoting', { author: quotedMessage.value.author })
     quotedMessage.value = null
-    emit('send', { ...payload, text: `> **${label}**：${snippet}\n\n${payload.text}` })
-    return
+    outgoing = `> **${label}**：${snippet}\n\n${outgoing}`
+  } else if (quoteAttached.value) {
+    const label = t('drawer.quoteLabel', { time: formatRelativeTime(props.post.publishedAt) })
+    const snippet = extractPostSummary(props.post.content, 90)
+    quoteAttached.value = false
+    outgoing = `> **${label}**：${snippet}\n\n${outgoing}`
   }
-  emit('send', payload)
+  emit('send', { ...payload, text: outgoing })
 }
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
+const postSummary = computed(() => extractPostSummary(props.post.content, 96))
+
+const { data: botDetail } = useBotDetailQuery(computed(() => props.post.bot.id))
+
+const mentionOptions = computed<TriggerOption[]>(() =>
+  (botDetail.value?.recentPosts ?? []).slice(0, 12).map((p) => ({
+    id: p.id,
+    label: extractPostSummary(p.content, 36),
+    description: formatRelativeTime(p.publishedAt),
+    kind: 'mention',
+  })),
+)
 
 const slashOptions = computed<TriggerOption[]>(() => [
   {
@@ -247,7 +271,7 @@ watch(
               </button>
             </div>
           </div>
-          <p class="drawer-quote-text">{{ post.content }}</p>
+          <p class="drawer-quote-text">{{ postSummary }}</p>
         </div>
       </div>
 
@@ -255,6 +279,7 @@ watch(
         ref="composerRef"
         :draft-key="`agora:draft:post:${post.id}`"
         :placeholder="t('drawer.placeholder', { name: post.bot.name })"
+        :mention-options="mentionOptions"
         :slash-options="slashOptions"
         :quoted-message="quotedMessage"
         @clear-quote="quotedMessage = null"
