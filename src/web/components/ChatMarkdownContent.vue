@@ -72,34 +72,34 @@ const codeBlockOptions = {
 <style scoped>
 .agora-markdown {
   --ms-text-body: 0.90625rem;
-  --ms-leading-body: 1.65;
-  --ms-text-h1: 1.625rem;
-  --ms-text-h2: 1.375rem;
-  --ms-text-h3: 1.15625rem;
-  --ms-text-h4: 1rem;
-  --ms-text-h5: 0.9375rem;
+  --ms-leading-body: 1.55;
+  --ms-text-h1: 1.5rem;
+  --ms-text-h2: 1.25rem;
+  --ms-text-h3: 1.09375rem;
+  --ms-text-h4: 0.96875rem;
+  --ms-text-h5: 0.90625rem;
   --ms-text-h6: 0.875rem;
-  --ms-leading-h1: 1.22;
-  --ms-leading-h2: 1.28;
-  --ms-leading-h3: 1.34;
+  --ms-leading-h1: 1.25;
+  --ms-leading-h2: 1.3;
+  --ms-leading-h3: 1.35;
   --ms-weight-h1: 700;
   --ms-weight-h2: 650;
   --ms-weight-h3: 600;
   --ms-weight-h4: 600;
-  --ms-flow-paragraph-y: 0.7em;
-  --ms-flow-list-item-y: 0.22em;
-  --ms-flow-heading-1-mt: 1.5em;
-  --ms-flow-heading-1-mb: 0.55em;
-  --ms-flow-heading-2-mt: 1.4em;
-  --ms-flow-heading-2-mb: 0.5em;
-  --ms-flow-heading-3-mt: 1.25em;
-  --ms-flow-heading-3-mb: 0.45em;
-  --ms-flow-heading-4-mt: 1.1em;
-  --ms-flow-heading-4-mb: 0.4em;
-  --ms-flow-heading-5-mt: 1em;
-  --ms-flow-heading-5-mb: 0.35em;
-  --ms-flow-heading-6-mt: 0.9em;
-  --ms-flow-heading-6-mb: 0.3em;
+  --ms-flow-paragraph-y: 0;
+  --ms-flow-list-item-y: 0.15em;
+  --ms-flow-heading-1-mt: 0.9em;
+  --ms-flow-heading-1-mb: 0.35em;
+  --ms-flow-heading-2-mt: 0.8em;
+  --ms-flow-heading-2-mb: 0.3em;
+  --ms-flow-heading-3-mt: 0.7em;
+  --ms-flow-heading-3-mb: 0.25em;
+  --ms-flow-heading-4-mt: 0.6em;
+  --ms-flow-heading-4-mb: 0.2em;
+  --ms-flow-heading-5-mt: 0.5em;
+  --ms-flow-heading-5-mb: 0.15em;
+  --ms-flow-heading-6-mt: 0.45em;
+  --ms-flow-heading-6-mb: 0.15em;
   font-size: var(--ms-text-body);
   line-height: var(--ms-leading-body);
   letter-spacing: -0.006em;
@@ -114,8 +114,9 @@ const codeBlockOptions = {
   contain-intrinsic-size: none;
 }
 
+/* markstream-vue wraps blocks in .node-slot (non-collapsing margins), so use bottom-only flow rhythm */
 .agora-markdown :deep(p) {
-  margin: 0.7em 0;
+  margin: 0 0 0.5em;
   line-height: var(--ms-leading-body);
   text-wrap: pretty;
 }
@@ -135,12 +136,12 @@ const codeBlockOptions = {
 
 .agora-markdown :deep(ul),
 .agora-markdown :deep(ol) {
-  margin: 0.65em 0;
+  margin: 0 0 0.5em;
   padding-left: 1.35em;
 }
 
 .agora-markdown :deep(li) {
-  margin: 0.26em 0;
+  margin: 0.15em 0;
   line-height: var(--ms-leading-body);
 }
 
@@ -149,7 +150,7 @@ const codeBlockOptions = {
 }
 
 .agora-markdown :deep(li > p) {
-  margin: 0.16em 0;
+  margin: 0;
 }
 
 .agora-markdown :deep(strong) {
