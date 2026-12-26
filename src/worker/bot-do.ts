@@ -323,22 +323,32 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         const userEntry = entry as unknown as {
           id: string | number
           timestamp?: number
-          model?: { content?: unknown }
+          model?:
+            | { content?: unknown; timestamp?: number }
+            | Array<{ content?: unknown; timestamp?: number }>
         }
-        const text = extractTextFromContent(userEntry.model?.content)
-        if (text.trim()) {
+        const modelItems = Array.isArray(userEntry.model)
+          ? userEntry.model
+          : userEntry.model
+            ? [userEntry.model]
+            : []
+        const text = modelItems
+          .map((m) => extractTextFromContent(m?.content))
+          .join('')
+          .trim()
+        if (text) {
           messages.push({
             id: String(userEntry.id),
             role: 'user',
             content: text,
-            createdAt: userEntry.timestamp ?? Date.now(),
+            createdAt: modelItems[0]?.timestamp ?? userEntry.timestamp ?? Date.now(),
           })
         }
       } else if (entry.kind === AssistantEntry.kind) {
         const assistantEntry = entry as unknown as {
           id: string | number
           timestamp?: number
-          model?: Array<{ content?: unknown }>
+          model?: Array<{ content?: unknown; timestamp?: number }>
         }
         const text = (assistantEntry.model ?? [])
           .map((m) => extractTextFromContent(m?.content))
@@ -349,7 +359,8 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
             id: String(assistantEntry.id),
             role: 'bot',
             content: text,
-            createdAt: assistantEntry.timestamp ?? Date.now(),
+            createdAt:
+              assistantEntry.model?.[0]?.timestamp ?? assistantEntry.timestamp ?? Date.now(),
           })
         }
       }

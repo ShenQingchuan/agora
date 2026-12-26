@@ -660,19 +660,28 @@ watch(
 }
 
 .chat-bubble {
-  max-width: min(74%, 520px);
-  padding: 10px 14px;
-  border-radius: 18px;
-  font-size: 14.5px;
+  width: max-content;
+  max-width: min(72%, 560px);
+  padding: 10px 15px;
+  border-radius: 16px;
+  font-size: 14px;
   line-height: 1.55;
-  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.chat-bubble:has(h1, h2, h3, h4, h5, h6, ul, ol, pre, blockquote) {
+  padding: 14px 18px;
+}
+
+.chat-bubble:has(.code-block-container) {
+  width: 100%;
 }
 
 .chat-bubble-row.is-user .chat-bubble {
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
-  border-radius: 18px 18px 4px 18px;
-  white-space: normal;
+  max-width: min(88%, 640px);
+  background: light-dark(hsl(24 20% 91%), hsl(24 9% 21%));
+  color: light-dark(hsl(0 0% 9%), hsl(0 0% 93%));
 }
 
 .chat-loading-orb {
@@ -682,11 +691,8 @@ watch(
 }
 
 .chat-bubble-row.is-bot .chat-bubble {
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  border-radius: 18px 18px 18px 4px;
-  white-space: normal;
-  max-width: min(82%, 620px);
+  background: light-dark(hsl(0 0% 93%), hsl(0 0% 18%));
+  color: light-dark(hsl(0 0% 9%), hsl(0 0% 93%));
 }
 
 .chat-composer-wrap {

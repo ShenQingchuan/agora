@@ -272,23 +272,28 @@ watch(
 }
 
 .drawer-bubble {
+  width: max-content;
   max-width: 86%;
-  padding: 10px 14px;
+  padding: 10px 15px;
+  border-radius: 16px;
   font-size: 14px;
   line-height: 1.55;
-  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.drawer-bubble:has(h1, h2, h3, h4, h5, h6, ul, ol, pre, blockquote) {
+  padding: 14px 18px;
 }
 
 .drawer-msg.is-user .drawer-bubble {
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
-  border-radius: 18px 18px 4px 18px;
+  background: light-dark(hsl(24 20% 91%), hsl(24 9% 21%));
+  color: light-dark(hsl(0 0% 9%), hsl(0 0% 93%));
 }
 
 .drawer-msg.is-bot .drawer-bubble {
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  border-radius: 18px 18px 18px 4px;
+  background: light-dark(hsl(0 0% 93%), hsl(0 0% 18%));
+  color: light-dark(hsl(0 0% 9%), hsl(0 0% 93%));
 }
 
 .drawer-footer {
