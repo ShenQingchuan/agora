@@ -21,6 +21,7 @@ import {
   mergeCatalogModels,
   useModelSettingsActions,
   useModelSettingsQuery,
+  useOpenCodeUsageQuery,
   type CatalogModelItem,
 } from '../composables/useModelsDev'
 import { pushToast } from '../composables/useToast'
@@ -65,38 +66,9 @@ const modelSearch = ref('')
 const loadingCatalog = ref(false)
 const liveCatalog = ref<CatalogModelItem[]>([])
 
-interface UsageWindow {
-  status?: string
-  percent?: number
-  resetsAt?: string
-}
-
-interface OpenCodeUsage {
-  rolling?: UsageWindow
-  weekly?: UsageWindow
-  monthly?: UsageWindow
-}
-
-const opencodeUsage = ref<OpenCodeUsage | null>(null)
-const loadingUsage = ref(false)
-
-async function loadOpenCodeUsage() {
-  if (selectedProvider.value !== 'opencode-go') return
-  loadingUsage.value = true
-  try {
-    const res = await fetch('/api/settings/usage/opencode-go', { credentials: 'include' })
-    if (!res.ok) {
-      opencodeUsage.value = null
-      return
-    }
-    const data = (await res.json()) as { available?: boolean; usage?: OpenCodeUsage | null }
-    opencodeUsage.value = data.available && data.usage ? data.usage : null
-  } catch {
-    opencodeUsage.value = null
-  } finally {
-    loadingUsage.value = false
-  }
-}
+const { usage: opencodeUsage } = useOpenCodeUsageQuery(
+  () => selectedProvider.value === 'opencode-go',
+)
 
 const usageItems = computed(() => {
   const u = opencodeUsage.value
@@ -220,7 +192,6 @@ async function handleSaveKey() {
     await saveCredential(selectedProvider.value, key)
     apiKeyInput.value = ''
     pushToast({ message: t('settings.keySaved'), tone: 'success' })
-    void loadOpenCodeUsage()
   } catch {
     pushToast({ message: t('settings.keySaveFailed'), tone: 'error' })
   } finally {
@@ -233,7 +204,6 @@ async function handleDeleteKey() {
   try {
     await deleteCredential(selectedProvider.value)
     pushToast({ message: t('settings.keyRemoved'), tone: 'info' })
-    void loadOpenCodeUsage()
   } finally {
     savingKey.value = false
   }
@@ -277,7 +247,6 @@ onMounted(() => {
     // ignore
   }
   void loadCatalog(false)
-  void loadOpenCodeUsage()
 })
 </script>
 

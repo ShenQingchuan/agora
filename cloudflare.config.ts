@@ -25,6 +25,7 @@ export default defineConfig({
       BOT_ACTOR: bindings.durableObject({ worker: 'agora', exportName: 'BotDurableObject' }),
       EMAIL: bindings.sendEmail(),
       OPENCODE_API_KEY: bindings.secret(),
+      TAVILY_API_KEY: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
     },
   },

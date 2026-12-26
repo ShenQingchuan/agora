@@ -1,0 +1,6 @@
+{
+  "i18n-ally.localesPaths": [
+    "src/web/i18n",
+    "src/web/i18n/locales"
+  ]
+}

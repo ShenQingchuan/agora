@@ -30,3 +30,4 @@
 2. 严禁未经用户明确确认执行破坏性数据清理或 `git push --force` 等不可逆操作。
 3. 严禁脱离 Astryx 设计语言与 `.agents/specs/` 已确立的契约擅自引入冲突的视觉风格或冗余一级导航。
 4. 严禁为 UI 表现层盲目堆砌无业务价值的单元测试（测试宁缺毋滥，只测核心业务、安全与数据不变式）。
+5. **前端数据请求统一使用 `@pinia/colada`（SWR 缓存与静默刷新）**：所有读接口（信息流、Bot 列表/详情、个人设置、订阅用量等）一律封装为 `useQuery`，配置合理的 `staleTime` / `gcTime` 并支持后台静默刷新；写操作后通过 `queryCache.invalidateQueries` 精准失效，禁止在组件 `onMounted` 中裸写 `fetch` + `ref` 拉取接口数据（详见 `.agents/rules/data-fetching.md`）。

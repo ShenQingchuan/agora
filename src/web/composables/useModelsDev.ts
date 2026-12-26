@@ -240,6 +240,38 @@ export function useModelSettingsQuery() {
   }
 }
 
+export interface OpenCodeUsageWindow {
+  status?: string
+  percent?: number
+  resetsAt?: string
+}
+
+export interface OpenCodeUsageDTO {
+  available: boolean
+  usage: {
+    rolling?: OpenCodeUsageWindow
+    weekly?: OpenCodeUsageWindow
+    monthly?: OpenCodeUsageWindow
+  } | null
+}
+
+export function useOpenCodeUsageQuery(enabled: () => boolean = () => true) {
+  const query = useQuery<OpenCodeUsageDTO>({
+    key: ['settings', 'usage', 'opencode-go'],
+    query: () => fetchJson<OpenCodeUsageDTO>('/api/settings/usage/opencode-go'),
+    enabled,
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    refetchOnWindowFocus: true,
+  })
+
+  return {
+    usage: computed(() => (query.data.value?.available ? query.data.value.usage : null)),
+    status: query.status,
+    refetch: query.refetch,
+  }
+}
+
 export function useModelSettingsActions() {
   const queryCache = useQueryCache()
 
@@ -249,14 +281,20 @@ export function useModelSettingsActions() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ apiKey }),
     })
-    await queryCache.invalidateQueries({ key: ['settings', 'models'] })
+    await Promise.all([
+      queryCache.invalidateQueries({ key: ['settings', 'models'] }),
+      queryCache.invalidateQueries({ key: ['settings', 'usage', provider] }),
+    ])
   }
 
   async function deleteCredential(provider: SupportedModelProvider) {
     await fetchJson(`/api/settings/credentials/${encodeURIComponent(provider)}`, {
       method: 'DELETE',
     })
-    await queryCache.invalidateQueries({ key: ['settings', 'models'] })
+    await Promise.all([
+      queryCache.invalidateQueries({ key: ['settings', 'models'] }),
+      queryCache.invalidateQueries({ key: ['settings', 'usage', provider] }),
+    ])
   }
 
   async function savePreferences(patch: {
