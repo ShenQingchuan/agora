@@ -11,7 +11,6 @@ import BotThinkingRow from '../BotThinkingRow.vue'
 import ChatHistorySkeleton from '../ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../ChatMarkdownContent.vue'
 import MessageContextMenu from '../MessageContextMenu.vue'
-import BotProgressFold from './BotProgressFold.vue'
 import { buildChatTimeline, formatTimeStamp, parseUserMessage } from './botMessageRef'
 
 const props = defineProps<{
@@ -214,27 +213,20 @@ watch(
           </div>
         </div>
 
-        <div v-else-if="item.kind === 'murmurs'" class="chat-bubble-row is-bot">
-          <BotProgressFold :steps="item.murmurs" />
-        </div>
-
         <div v-else class="chat-bubble-row is-bot">
-          <div class="bot-msg-stack">
-            <BotProgressFold v-if="item.murmurs.length > 0" :steps="item.murmurs" />
-            <div
-              class="chat-bubble is-markdown"
-              @contextmenu.prevent="handleBubbleContextMenu($event, item.message)"
-              @touchstart.passive="handleBubbleTouchStart($event, item.message)"
-              @touchmove.passive="handleBubbleTouchMove"
-              @touchend="cancelLongPress"
-              @touchcancel="cancelLongPress"
-            >
-              <ChatMarkdownContent
-                :content="item.message.content"
-                :custom-id="item.message.id"
-                :streaming="streaming && item.isLastBot"
-              />
-            </div>
+          <div
+            class="chat-bubble is-markdown"
+            @contextmenu.prevent="handleBubbleContextMenu($event, item.message)"
+            @touchstart.passive="handleBubbleTouchStart($event, item.message)"
+            @touchmove.passive="handleBubbleTouchMove"
+            @touchend="cancelLongPress"
+            @touchcancel="cancelLongPress"
+          >
+            <ChatMarkdownContent
+              :content="item.message.content"
+              :custom-id="item.message.id"
+              :streaming="streaming && item.isLastBot"
+            />
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import type { Conversation } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
-import { AssistantEntry, ToolResultEntry, UserEntry } from '@earendil-works/pi-durable'
-import { readMurmurFromToolResult, type SimpleChatMessage } from '../../core/actor'
+import { AssistantEntry, UserEntry } from '@earendil-works/pi-durable'
+import type { SimpleChatMessage } from '../../core/actor'
 import { BOOTSTRAP_MARKER } from './types'
 
 export function hasMurmurToolCall(content: unknown): boolean {
@@ -80,25 +80,6 @@ export async function loadSimpleHistory(
           createdAt: modelItems[0]?.timestamp ?? userEntry.timestamp ?? Date.now(),
         })
       }
-    } else if (entry.kind === ToolResultEntry.kind) {
-      const toolEntry = entry as unknown as {
-        id: string | number
-        timestamp?: number
-        model?: Array<{ timestamp?: number }>
-      }
-      const modelItems = Array.isArray(toolEntry.model) ? toolEntry.model : []
-      modelItems.forEach((m, index) => {
-        const murmurText = readMurmurFromToolResult(m)
-        if (murmurText) {
-          messages.push({
-            id: `murmur_${String(toolEntry.id)}_${index}`,
-            role: 'bot',
-            kind: 'murmur',
-            content: murmurText,
-            createdAt: m?.timestamp ?? toolEntry.timestamp ?? Date.now(),
-          })
-        }
-      })
     } else if (entry.kind === AssistantEntry.kind) {
       const assistantEntry = entry as unknown as {
         id: string | number

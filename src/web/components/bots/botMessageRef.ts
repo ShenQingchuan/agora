@@ -21,10 +21,8 @@ export type ChatTimelineItem =
       key: string
       createdAt: number
       message: BotChatMessage
-      murmurs: BotChatMessage[]
       isLastBot: boolean
     }
-  | { kind: 'murmurs'; key: string; createdAt: number; murmurs: BotChatMessage[] }
 
 export interface ChatTimelineState {
   items: ChatTimelineItem[]
@@ -91,15 +89,7 @@ export function buildChatTimeline(
     }
 
     if (msg.role === 'user') {
-      if (pendingMurmurs.length > 0) {
-        items.push({
-          kind: 'murmurs',
-          key: `murmurs-${pendingMurmurs[0]!.id}`,
-          createdAt: pendingMurmurs[0]!.createdAt,
-          murmurs: pendingMurmurs,
-        })
-        pendingMurmurs = []
-      }
+      pendingMurmurs = []
       items.push({ kind: 'user', key: msg.id, createdAt: msg.createdAt, message: msg })
       continue
     }
@@ -113,28 +103,19 @@ export function buildChatTimeline(
       continue
     }
 
+    // Murmurs are ephemeral while waiting; once the final Bot reply arrives, only the reply remains.
+    pendingMurmurs = []
     items.push({
       kind: 'bot',
       key: msg.id,
-      createdAt: pendingMurmurs[0]?.createdAt ?? msg.createdAt,
+      createdAt: msg.createdAt,
       message: msg,
-      murmurs: pendingMurmurs,
       isLastBot: i === lastNonEmptyBotIdx,
     })
-    pendingMurmurs = []
   }
 
-  if (pendingMurmurs.length > 0) {
-    if (streaming) {
-      liveMurmurs = pendingMurmurs
-    } else {
-      items.push({
-        kind: 'murmurs',
-        key: `murmurs-${pendingMurmurs[0]!.id}`,
-        createdAt: pendingMurmurs[0]!.createdAt,
-        murmurs: pendingMurmurs,
-      })
-    }
+  if (streaming && pendingMurmurs.length > 0) {
+    liveMurmurs = pendingMurmurs
   }
 
   const lastMsg = messages.at(-1)
