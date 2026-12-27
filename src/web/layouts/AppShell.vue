@@ -343,6 +343,7 @@ onBeforeUnmount(() => {
   position: sticky;
   top: 0;
   height: 100vh;
+  z-index: 30;
   border-right: 1px solid var(--agora-border);
   background: var(--agora-bg);
   transition: width 220ms cubic-bezier(0.24, 1, 0.4, 1);
