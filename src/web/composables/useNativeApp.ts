@@ -24,9 +24,14 @@ export function useNativeApp(): void {
   let observer: MutationObserver | null = null
 
   const syncStatusBar = () => {
-    const style = resolveIsDark() ? Style.Dark : Style.Light
+    const isDark = resolveIsDark()
+    const style = isDark ? Style.Dark : Style.Light
+    const color = isDark ? '#1B1B1B' : '#FFFFFF'
     void StatusBar.setStyle({ style }).catch(() => {
       // Ignore platforms where StatusBar plugin is unavailable
+    })
+    void StatusBar.setBackgroundColor({ color }).catch(() => {
+      // Ignore platforms where setBackgroundColor is unavailable
     })
   }
 
