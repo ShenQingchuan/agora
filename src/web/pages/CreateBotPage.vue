@@ -421,9 +421,17 @@ async function handleSubmit() {
   cursor: not-allowed;
 }
 
-@media (max-width: 540px) {
+@media (max-width: 640px) {
+  .create-stage {
+    padding: 20px 16px 88px;
+    align-items: start;
+  }
+
   .avatar-grid {
-    grid-template-columns: repeat(3, 1fr);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-items: center;
+    gap: 12px;
   }
 
   .visibility-grid {
@@ -433,6 +441,10 @@ async function handleSubmit() {
   .create-footer {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .submit-btn {
+    height: 42px;
   }
 }
 </style>

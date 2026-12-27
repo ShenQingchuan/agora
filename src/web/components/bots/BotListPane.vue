@@ -208,7 +208,8 @@ const filteredBots = computed(() => {
 
 @media (max-width: 767px) {
   .bot-list-pane {
-    display: none;
+    width: 100%;
+    border-right: none;
   }
 }
 </style>

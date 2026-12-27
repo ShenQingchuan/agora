@@ -52,7 +52,7 @@ function handleLanguageChange(value: string | number | null | undefined) {
 
   <section class="settings-group">
     <div class="settings-card">
-      <div class="settings-card-row">
+      <div class="settings-card-row is-theme-row">
         <div class="settings-card-copy">
           <div class="settings-card-title">{{ t('nav.appearance') }}</div>
         </div>
@@ -151,10 +151,12 @@ function handleLanguageChange(value: string | number | null | undefined) {
 .settings-card-title {
   font-size: 14.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .settings-lang-select {
   width: 148px;
+  flex-shrink: 0;
 }
 
 .theme-segment {
@@ -165,11 +167,13 @@ function handleLanguageChange(value: string | number | null | undefined) {
   border-radius: 9999px;
   background: var(--agora-bg);
   border: 1px solid var(--agora-border);
+  flex-shrink: 0;
 }
 
 .seg-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 30px;
   padding: 0 12px;
@@ -180,6 +184,7 @@ function handleLanguageChange(value: string | number | null | undefined) {
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -187,5 +192,29 @@ function handleLanguageChange(value: string | number | null | undefined) {
   background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
   font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .settings-card-row {
+    padding: 14px 16px;
+  }
+
+  .settings-card-row.is-theme-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .theme-segment {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .seg-btn {
+    padding: 0 8px;
+    height: 34px;
+    font-size: 13px;
+  }
 }
 </style>

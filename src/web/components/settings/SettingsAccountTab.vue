@@ -88,18 +88,25 @@ async function handleSignOut() {
 .settings-card-title {
   font-size: 14.5px;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-card-sub {
   font-size: 13px;
   color: var(--astryx-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-profile {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
+  flex: 1;
 }
 
 .account-avatar {

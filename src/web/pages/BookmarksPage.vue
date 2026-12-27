@@ -171,11 +171,17 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 
 @media (max-width: 760px) {
   .bookmarks-column {
-    padding: 20px 18px 80px;
+    padding: 20px 16px 80px;
+  }
+
+  .bookmarks-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 
   .bookmarks-stream {
-    margin: 0 -18px;
+    margin: 0 -16px;
   }
 }
 </style>

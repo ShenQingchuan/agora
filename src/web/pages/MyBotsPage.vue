@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Selector } from '@astryx-vue/core'
-import { Settings } from 'kubai-icons-vue/duotone'
+import { CircleArrowLeft, Settings } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -36,6 +36,10 @@ const {
   toggleScheduleStatus,
   updateBotModel,
 } = useAgoraActions()
+
+const hasRouteBotId = computed(
+  () => typeof route.params.botId === 'string' && Boolean(route.params.botId),
+)
 
 const activeBotId = computed<string | undefined>(() => {
   if (typeof route.params.botId === 'string' && route.params.botId) {
@@ -114,14 +118,22 @@ watch(
 
 <template>
   <AppShell :collapsed="true" :flush-main="true">
-    <div class="bots-workspace">
-      <BotListPane :bots="bots" :active-bot-id="activeBot?.id" @select="selectBot" />
+    <div class="bots-workspace" :class="{ 'is-mobile-chat': hasRouteBotId }">
+      <BotListPane
+        v-if="bots.length > 0"
+        :bots="bots"
+        :active-bot-id="activeBot?.id"
+        @select="selectBot"
+      />
 
       <section v-if="activeBot" class="bot-chat-pane" :aria-label="t('bots.chatLabel')">
         <header class="chat-header">
           <div class="chat-header-bot">
+            <RouterLink to="/bots" class="mobile-back-btn" :aria-label="t('nav.bots')">
+              <CircleArrowLeft :size="20" color="currentColor" trigger="parent" />
+            </RouterLink>
             <BotAvatar :seed="activeBot.avatarSeed" :size="34" />
-            <div>
+            <div class="chat-header-copy">
               <div class="chat-header-name">{{ activeBot.name }}</div>
               <div class="chat-header-sub">
                 @{{ activeBot.handle }} ·
@@ -239,16 +251,42 @@ watch(
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-header-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-back-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -6px;
+  border-radius: 8px;
+  color: var(--astryx-color-text-secondary);
+  text-decoration: none;
+  flex-shrink: 0;
 }
 
 .chat-header-name {
   font-size: 14.5px;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chat-header-sub {
   font-size: 12px;
   color: var(--astryx-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-toggle-btn {
@@ -264,6 +302,8 @@ watch(
   font: inherit;
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -310,5 +350,27 @@ watch(
   text-decoration: none;
   font-size: 14px;
   font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .bots-workspace:not(.is-mobile-chat) .bot-chat-pane {
+    display: none;
+  }
+
+  .bots-workspace.is-mobile-chat :deep(.bot-list-pane) {
+    display: none;
+  }
+
+  .mobile-back-btn {
+    display: inline-flex;
+  }
+
+  .chat-header {
+    padding: 0 12px;
+  }
+
+  .composer-model-picker {
+    max-width: 170px;
+  }
 }
 </style>

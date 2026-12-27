@@ -144,6 +144,20 @@ const { t } = useI18n()
   gap: 16px;
 }
 
+@media (max-width: 767px) {
+  .bot-profile-pane.is-open {
+    position: fixed;
+    inset: 0 0 56px 0;
+    width: 100%;
+    z-index: 35;
+    border-left: none;
+  }
+
+  .bot-profile-pane.is-open .bot-profile-inner {
+    width: 100%;
+  }
+}
+
 .profile-hero {
   position: relative;
   display: flex;
