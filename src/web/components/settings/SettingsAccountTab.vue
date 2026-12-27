@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { authClient, useAuthSession } from '../../composables/useAuth'
+import { signOut, useAuthSession } from '../../composables/useAuth'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -13,7 +13,7 @@ const userEmail = computed(() => session.value.data?.user?.email || '')
 const userInitial = computed(() => userName.value.trim().slice(0, 1).toUpperCase() || 'A')
 
 async function handleSignOut() {
-  await authClient.signOut()
+  await signOut()
   router.replace('/login')
 }
 </script>

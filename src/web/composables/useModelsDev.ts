@@ -7,6 +7,7 @@ import type {
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed } from 'vue'
 import { router } from '../router'
+import { apiFetch } from '../utils/runtime'
 
 const MODELS_DEV_URL = 'https://models.dev/api.json?type=all'
 const MODELS_DEV_TTL_MS = 6 * 60 * 60 * 1000
@@ -214,10 +215,7 @@ export function mergeCatalogModels(
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    ...init,
-  })
+  const res = await apiFetch(url, init)
   if (!res.ok) {
     const body = await res.text().catch(() => '')
     throw new Error(body || `HTTP ${res.status}`)

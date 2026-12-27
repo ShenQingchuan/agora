@@ -14,7 +14,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
-import { authClient, useAuthSession } from '../composables/useAuth'
+import { signOut, useAuthSession } from '../composables/useAuth'
 import { openPersonalSettings } from '../composables/useModelsDev'
 import { useLocale } from '../i18n'
 
@@ -55,7 +55,7 @@ function handleOpenSettings() {
 
 async function handleSignOut() {
   userMenuOpen.value = false
-  await authClient.signOut()
+  await signOut()
   router.replace('/login')
 }
 

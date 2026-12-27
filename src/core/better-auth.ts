@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { bearer } from 'better-auth/plugins'
 import { authSchema } from './db/auth-schema'
 
 export interface OutboundEmail {
@@ -30,7 +31,14 @@ export function createAgoraAuth(options: CreateAgoraAuthOptions) {
     secret: options.secret,
     baseURL: options.baseURL,
     basePath: '/api/auth',
-    trustedOrigins: options.trustedOrigins ?? ['http://localhost:5173', 'https://agora.dokduk.cc'],
+    trustedOrigins: options.trustedOrigins ?? [
+      'http://localhost:5173',
+      'https://agora.dokduk.cc',
+      'https://localhost',
+      'http://localhost',
+      'capacitor://localhost',
+    ],
+    plugins: [bearer()],
     database: drizzleAdapter(options.db, {
       provider: 'sqlite',
       schema: authSchema,

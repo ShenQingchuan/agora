@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
+    "build:mobile": "BUILD_TARGET=mobile VITE_API_ORIGIN=https://agora.dokduk.cc vp build",
+    "cap:sync": "pnpm build:mobile && npx cap sync android",
     "check": "vp check",
     "i18n:check": "x18n check",
     "test": "vp test run",
@@ -16,6 +18,10 @@
   "dependencies": {
     "@astryx-vue/core": "^0.60.0",
     "@astryx-vue/themes": "^0.60.0",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.3",
     "@earendil-works/chord": "^1.11.0",
     "@earendil-works/pi-ai": "^1.11.0",
     "@earendil-works/pi-durable": "^1.11.0",
@@ -40,6 +46,8 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
     "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261223.1",
     "@types/node": "^22.15.0",

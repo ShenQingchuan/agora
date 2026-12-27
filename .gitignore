@@ -8,3 +8,11 @@ dist/
 !.env.example
 !.dev.vars.example
 *.log
+
+# Mobile / Android Capacitor build artifacts & signing secrets
+dist-mobile/
+dist-apk/
+android/keystore/
+android/keystore.properties
+android/.gradle/
+android/app/build/

@@ -4,6 +4,7 @@ import type { BotChatMessage } from '../utils/format'
 import { useQueryCache } from '@pinia/colada'
 import { ref } from 'vue'
 import { i18n } from '../i18n'
+import { getAuthToken, isNativeApp, resolveWsUrl } from '../utils/runtime'
 import { openPersonalSettings } from './useModelsDev'
 import { pushToast } from './useToast'
 
@@ -15,8 +16,14 @@ const activeSockets = new Map<string, WebSocket>()
 const activeStreamingMsgId = new Map<string, string>()
 
 function buildWsUrl(botId: string): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${protocol}//${window.location.host}/ws/bots/${encodeURIComponent(botId)}?conv=primary`
+  const params = new URLSearchParams({ conv: 'primary' })
+  if (isNativeApp()) {
+    const token = getAuthToken()
+    if (token) {
+      params.set('token', token)
+    }
+  }
+  return resolveWsUrl(`/ws/bots/${encodeURIComponent(botId)}?${params.toString()}`)
 }
 
 function handleServerWsMessage(

@@ -4,9 +4,18 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite-plus'
 
 const isVitest = Boolean(process.env.VITEST)
+const isMobileBuild = process.env.BUILD_TARGET === 'mobile'
 
 export default defineConfig({
-  plugins: isVitest ? [vue()] : [vue(), cloudflare()],
+  plugins: isVitest || isMobileBuild ? [vue()] : [vue(), cloudflare()],
+  ...(isMobileBuild
+    ? {
+        build: {
+          outDir: 'dist-mobile',
+          emptyOutDir: true,
+        },
+      }
+    : {}),
   resolve: {
     alias: {
       '@core': fileURLToPath(new URL('./src/core', import.meta.url)),

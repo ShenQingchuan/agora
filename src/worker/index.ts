@@ -28,7 +28,14 @@ function buildAuth(request: Request, env: WorkerEnv) {
     db,
     secret,
     baseURL,
-    trustedOrigins: [baseURL, 'http://localhost:5173', 'https://agora.dokduk.cc'],
+    trustedOrigins: [
+      baseURL,
+      'http://localhost:5173',
+      'https://agora.dokduk.cc',
+      'https://localhost',
+      'http://localhost',
+      'capacitor://localhost',
+    ],
     emailFrom: env.EMAIL_FROM || 'noreply@mail.agora.dokduk.cc',
     sendEmail: env.EMAIL
       ? async (message) => {
@@ -60,6 +67,17 @@ export default {
         if (session?.user) {
           authorized = true
           userId = session.user.id
+        } else {
+          const queryToken = url.searchParams.get('token')
+          if (queryToken) {
+            const headers = new Headers(request.headers)
+            headers.set('authorization', `Bearer ${queryToken}`)
+            const tokenSession = await auth.api.getSession({ headers })
+            if (tokenSession?.user) {
+              authorized = true
+              userId = tokenSession.user.id
+            }
+          }
         }
       }
 

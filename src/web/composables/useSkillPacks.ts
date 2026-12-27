@@ -1,6 +1,7 @@
 import type { MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { toValue } from 'vue'
+import { apiFetch } from '../utils/runtime'
 import type {
   BotSkillPackDTO,
   SkillFileDTO,
@@ -18,10 +19,9 @@ export const skillFileKey = (pack: string, skill: string, path: string) =>
 export const botSkillPacksKey = (botId: string) => [...skillPacksRootKey, 'bot', botId] as const
 
 async function requestSkillApi<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    credentials: 'include',
-    headers: { 'content-type': 'application/json', ...init?.headers },
+  const res = await apiFetch(url, {
     ...init,
+    headers: { 'content-type': 'application/json', ...init?.headers },
   })
   const data = (await res.json().catch(() => ({}))) as {
     error?: { message?: string }

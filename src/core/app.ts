@@ -1,5 +1,6 @@
 import type { AgoraAppDeps, AgoraHonoEnv } from './routes/context'
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { verifyAccessToken } from './auth'
 import { createBotsRoutes } from './routes/bots'
 import { createFeedRoutes } from './routes/feed'
@@ -8,8 +9,27 @@ import { createSkillPacksRoutes } from './routes/skill-packs'
 
 export type { AgoraAppDeps, BotActorGateway } from './routes/context'
 
+const ALLOWED_CORS_ORIGINS = [
+  'https://agora.dokduk.cc',
+  'http://localhost:5173',
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+]
+
 export function createAgoraApp(deps: AgoraAppDeps): Hono<AgoraHonoEnv> {
   const app = new Hono<AgoraHonoEnv>()
+
+  app.use(
+    '/api/*',
+    cors({
+      origin: ALLOWED_CORS_ORIGINS,
+      credentials: true,
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['Content-Type', 'Authorization'],
+      exposeHeaders: ['set-auth-token'],
+    }),
+  )
 
   app.get('/api/health', (c) => {
     return c.json({
@@ -26,7 +46,11 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<AgoraHonoEnv> {
   }
 
   app.use('/api/*', async (c, next) => {
-    if (c.req.path === '/api/health' || c.req.path.startsWith('/api/auth/')) {
+    if (
+      c.req.method === 'OPTIONS' ||
+      c.req.path === '/api/health' ||
+      c.req.path.startsWith('/api/auth/')
+    ) {
       return next()
     }
 

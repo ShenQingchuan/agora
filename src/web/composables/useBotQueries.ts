@@ -9,6 +9,7 @@ import type {
 } from '../../core/db/types'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref, type Ref } from 'vue'
+import { apiFetch } from '../utils/runtime'
 import { fetchJson } from './apiFetch'
 
 const followedIds = ref<Set<string>>(new Set())
@@ -59,9 +60,8 @@ export function useBotActions() {
     visibility: BotVisibility
     defaultChannel?: string
   }): Promise<BotListItemDTO> {
-    const res = await fetch('/api/bots', {
+    const res = await apiFetch('/api/bots', {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     })
