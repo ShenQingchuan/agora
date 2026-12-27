@@ -4,6 +4,7 @@ import * as entrypoint from './src/worker/index.ts' with { type: 'cf-worker' }
 export default defineConfig({
   worker: {
     name: 'agora',
+    domains: ['agora.dokduk.cc'],
     compatibilityDate: '2026-12-24',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint,

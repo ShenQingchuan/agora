@@ -1,4 +1,3 @@
-import { extract as webxtract } from 'webxtract'
 import { z } from 'zod'
 import { safeFetch, validatePublicUrl } from './net-guard'
 
@@ -76,6 +75,7 @@ async function extractViaWebxtract(
     const html = res.text()
     if (!html.trim()) return null
 
+    const { extract: webxtract } = await import('webxtract')
     const extracted = await webxtract(html, {
       url: res.url,
       formats: ['markdown', 'text'],
