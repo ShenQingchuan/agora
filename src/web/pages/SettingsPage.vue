@@ -45,6 +45,17 @@ function handleClose() {
 <template>
   <div class="settings-page">
     <aside class="settings-nav" :aria-label="t('settings.title')">
+      <div class="settings-mobile-header">
+        <span class="settings-mobile-title">{{ t('nav.settings') }}</span>
+        <button
+          type="button"
+          class="settings-close-btn is-mobile-close"
+          :aria-label="t('drawer.closeLabel')"
+          @click="handleClose"
+        >
+          ×
+        </button>
+      </div>
       <nav class="settings-nav-list">
         <button
           type="button"
@@ -52,7 +63,7 @@ function handleClose() {
           :class="{ 'is-active': activeTab === 'general' }"
           @click="selectTab('general')"
         >
-          <Settings :size="16" color="currentColor" trigger="parent" />
+          <Settings class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navGeneral') }}</span>
         </button>
 
@@ -62,7 +73,7 @@ function handleClose() {
           :class="{ 'is-active': activeTab === 'account' }"
           @click="selectTab('account')"
         >
-          <KeyCard :size="16" color="currentColor" trigger="parent" />
+          <KeyCard class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navAccount') }}</span>
         </button>
 
@@ -72,7 +83,7 @@ function handleClose() {
           :class="{ 'is-active': activeTab === 'models' }"
           @click="selectTab('models')"
         >
-          <Cpu :size="16" color="currentColor" trigger="parent" />
+          <Cpu class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navModels') }}</span>
         </button>
 
@@ -82,18 +93,10 @@ function handleClose() {
           :class="{ 'is-active': activeTab === 'skills' }"
           @click="selectTab('skills')"
         >
-          <BookOpen :size="16" color="currentColor" trigger="parent" />
+          <BookOpen class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
           <span>{{ t('settings.navSkills') }}</span>
         </button>
       </nav>
-      <button
-        type="button"
-        class="settings-close-btn is-mobile-close"
-        :aria-label="t('drawer.closeLabel')"
-        @click="handleClose"
-      >
-        ×
-      </button>
     </aside>
 
     <main class="settings-main">
@@ -199,6 +202,10 @@ function handleClose() {
   right: 22px;
 }
 
+.settings-mobile-header {
+  display: none;
+}
+
 .settings-close-btn.is-mobile-close {
   display: none;
 }
@@ -219,31 +226,45 @@ function handleClose() {
 @media (max-width: 767px) {
   .settings-page {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     overflow-x: hidden;
   }
 
   .settings-nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
     min-width: 0;
     border-right: none;
     border-bottom: 1px solid var(--agora-border);
-    padding: 10px 12px;
+    background: var(--agora-bg);
+    padding: 0;
+  }
+
+  .settings-mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 48px;
+    padding: 0 12px 0 16px;
+  }
+
+  .settings-mobile-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--astryx-color-text-primary);
   }
 
   .settings-nav-list {
     position: static;
-    flex: 1;
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 8px;
     min-width: 0;
-    scrollbar-width: none;
-  }
-
-  .settings-nav-list::-webkit-scrollbar {
-    display: none;
   }
 
   .settings-close-btn.is-desktop-close {
@@ -254,13 +275,38 @@ function handleClose() {
     display: inline-flex;
   }
 
+  .settings-nav-icon {
+    display: none;
+  }
+
   .settings-nav-item {
-    width: auto;
+    position: relative;
+    justify-content: center;
+    height: 40px;
+    padding: 0 4px;
+    border-radius: 0;
+    font-size: 13.5px;
     white-space: nowrap;
   }
 
+  .settings-nav-item:hover,
+  .settings-nav-item.is-active {
+    background: transparent;
+  }
+
+  .settings-nav-item.is-active::after {
+    content: '';
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--astryx-color-text-primary);
+  }
+
   .settings-main {
-    padding: 24px 16px 48px;
+    padding: 20px 16px 48px;
   }
 }
 </style>
