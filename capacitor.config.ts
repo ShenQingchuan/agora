@@ -6,7 +6,9 @@ const config: CapacitorConfig = {
   appName: 'Agora',
   webDir: 'dist-mobile',
   server: {
+    url: 'https://agora.dokduk.cc',
     androidScheme: 'https',
+    allowNavigation: ['agora.dokduk.cc'],
   },
   plugins: {
     Keyboard: {

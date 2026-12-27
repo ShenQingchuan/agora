@@ -217,8 +217,15 @@ export function mergeCatalogModels(
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await apiFetch(url, init)
   if (!res.ok) {
-    const body = await res.text().catch(() => '')
-    throw new Error(body || `HTTP ${res.status}`)
+    const text = await res.text().catch(() => '')
+    let message = text || `HTTP ${res.status}`
+    try {
+      const parsed = JSON.parse(text) as { error?: { message?: string } }
+      if (parsed?.error?.message) message = parsed.error.message
+    } catch {
+      // keep raw text
+    }
+    throw new Error(message)
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
@@ -245,12 +252,14 @@ export interface OpenCodeUsageWindow {
 }
 
 export interface OpenCodeUsageDTO {
+  configured?: boolean
   available: boolean
   usage: {
     rolling?: OpenCodeUsageWindow
     weekly?: OpenCodeUsageWindow
     monthly?: OpenCodeUsageWindow
   } | null
+  error?: string
 }
 
 export function useOpenCodeUsageQuery(enabled: () => boolean = () => true) {
@@ -265,6 +274,11 @@ export function useOpenCodeUsageQuery(enabled: () => boolean = () => true) {
 
   return {
     usage: computed(() => (query.data.value?.available ? query.data.value.usage : null)),
+    usageError: computed(() =>
+      query.data.value?.configured && !query.data.value?.available
+        ? query.data.value.error || null
+        : null,
+    ),
     status: query.status,
     refetch: query.refetch,
   }
@@ -274,15 +288,49 @@ export function useModelSettingsActions() {
   const queryCache = useQueryCache()
 
   async function saveCredential(provider: SupportedModelProvider, apiKey: string) {
-    await fetchJson(`/api/settings/credentials/${encodeURIComponent(provider)}`, {
+    const result = await fetchJson<{
+      ok: boolean
+      provider: SupportedModelProvider
+      keyHint: string
+      verified?: boolean
+      usage?: OpenCodeUsageDTO['usage']
+    }>(`/api/settings/credentials/${encodeURIComponent(provider)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ apiKey }),
     })
+    if (provider === 'opencode-go' && result.usage) {
+      queryCache.setQueryData<OpenCodeUsageDTO>(['settings', 'usage', 'opencode-go'], {
+        configured: true,
+        available: true,
+        usage: result.usage,
+      })
+    }
     await Promise.all([
       queryCache.invalidateQueries({ key: ['settings', 'models'] }),
       queryCache.invalidateQueries({ key: ['settings', 'usage', provider] }),
     ])
+    return result
+  }
+
+  async function testCredential(provider: SupportedModelProvider, apiKey?: string) {
+    const result = await fetchJson<{
+      ok: boolean
+      verified: boolean
+      usage?: OpenCodeUsageDTO['usage']
+    }>(`/api/settings/credentials/${encodeURIComponent(provider)}/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(apiKey ? { apiKey } : {}),
+    })
+    if (provider === 'opencode-go' && result.usage) {
+      queryCache.setQueryData<OpenCodeUsageDTO>(['settings', 'usage', 'opencode-go'], {
+        configured: true,
+        available: true,
+        usage: result.usage,
+      })
+    }
+    return result
   }
 
   async function deleteCredential(provider: SupportedModelProvider) {
@@ -310,6 +358,7 @@ export function useModelSettingsActions() {
 
   return {
     saveCredential,
+    testCredential,
     deleteCredential,
     savePreferences,
   }

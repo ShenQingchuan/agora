@@ -1,57 +1,75 @@
-import { ref } from 'vue'
+import { Button, useToast as useAstryxToast } from '@astryx-vue/core'
+import { type Component, defineComponent, h } from 'vue'
 
 export interface ToastAction {
   label: string
   onClick: () => void
 }
 
-export interface ToastItem {
-  id: string
-  message: string
-  tone: 'info' | 'warning' | 'error' | 'success'
-  action?: ToastAction
-}
+export type ToastTone = 'info' | 'warning' | 'error' | 'success'
 
-const toasts = ref<ToastItem[]>([])
-const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const astryxToast = useAstryxToast()
+const dismissers = new Map<string, () => void>()
 
 export function dismissToast(id: string) {
-  const timer = timers.get(id)
-  if (timer) {
-    clearTimeout(timer)
-    timers.delete(id)
+  const close = dismissers.get(id)
+  if (close) {
+    dismissers.delete(id)
+    close()
+    return
   }
-  toasts.value = toasts.value.filter((t) => t.id !== id)
+  astryxToast.dismiss(id)
 }
 
 export function pushToast(options: {
   message: string
-  tone?: ToastItem['tone']
+  tone?: ToastTone
   action?: ToastAction
   durationMs?: number
 }): string {
   const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-  const item: ToastItem = {
-    id,
-    message: options.message,
-    tone: options.tone ?? 'info',
-    action: options.action,
-  }
-  toasts.value = [...toasts.value.slice(-3), item]
-
   const duration = options.durationMs ?? 5200
-  if (duration > 0) {
-    timers.set(
-      id,
-      setTimeout(() => dismissToast(id), duration),
-    )
-  }
+  let closeToast: () => void = () => {}
+
+  const endContent: Component | undefined = options.action
+    ? defineComponent({
+        name: 'AgoraToastAction',
+        setup() {
+          const action = options.action!
+          return () =>
+            h(
+              Button as Component,
+              {
+                size: 'sm',
+                variant: 'secondary',
+                onClick: () => {
+                  closeToast()
+                  action.onClick()
+                },
+              },
+              { default: () => action.label },
+            )
+        },
+      })
+    : undefined
+
+  closeToast = astryxToast({
+    type: options.tone ?? 'info',
+    body: options.message,
+    isAutoHide: duration > 0,
+    autoHideDuration: duration > 0 ? duration : 5200,
+    endContent,
+    onHide: () => {
+      dismissers.delete(id)
+    },
+  })
+
+  dismissers.set(id, closeToast)
   return id
 }
 
 export function useToast() {
   return {
-    toasts,
     pushToast,
     dismissToast,
   }

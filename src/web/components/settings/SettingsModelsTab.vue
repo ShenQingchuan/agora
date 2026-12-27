@@ -16,17 +16,20 @@ const route = useRoute()
 const { t } = useI18n()
 
 const { settings } = useModelSettingsQuery()
-const { saveCredential, deleteCredential } = useModelSettingsActions()
+const { saveCredential, testCredential, deleteCredential } = useModelSettingsActions()
 
 const selectedProvider = ref<SupportedModelProvider>(
   (route.query.provider as SupportedModelProvider) || 'opencode-go',
 )
 const apiKeyInput = ref('')
 const savingKey = ref(false)
+const testingKey = ref(false)
 
-const { usage: opencodeUsage } = useOpenCodeUsageQuery(
-  () => selectedProvider.value === 'opencode-go',
-)
+const {
+  usage: opencodeUsage,
+  usageError: opencodeUsageError,
+  refetch: refetchUsage,
+} = useOpenCodeUsageQuery(() => selectedProvider.value === 'opencode-go')
 
 const providers = computed(() => settings.value?.providers ?? [])
 const currentProviderInfo = computed(() =>
@@ -40,11 +43,30 @@ async function handleSaveKey() {
   try {
     await saveCredential(selectedProvider.value, key)
     apiKeyInput.value = ''
-    pushToast({ message: t('settings.keySaved'), tone: 'success' })
-  } catch {
-    pushToast({ message: t('settings.keySaveFailed'), tone: 'error' })
+    pushToast({ message: t('settings.keyVerifiedAndSaved'), tone: 'success' })
+  } catch (err) {
+    pushToast({
+      message: err instanceof Error && err.message ? err.message : t('settings.keySaveFailed'),
+      tone: 'error',
+    })
   } finally {
     savingKey.value = false
+  }
+}
+
+async function handleTestKey() {
+  testingKey.value = true
+  try {
+    const pendingKey = apiKeyInput.value.trim() || undefined
+    await testCredential(selectedProvider.value, pendingKey)
+    pushToast({ message: t('settings.keyTestPassed'), tone: 'success' })
+  } catch (err) {
+    pushToast({
+      message: err instanceof Error && err.message ? err.message : t('settings.keyTestFailed'),
+      tone: 'error',
+    })
+  } finally {
+    testingKey.value = false
   }
 }
 
@@ -94,15 +116,31 @@ async function handleDeleteKey() {
             </span>
           </div>
 
-          <button
-            v-if="currentProviderInfo.userConfigured"
-            type="button"
-            class="danger-link-btn"
-            :disabled="savingKey"
-            @click="handleDeleteKey"
-          >
-            {{ t('settings.removeKey') }}
-          </button>
+          <div class="credential-actions">
+            <button
+              v-if="
+                currentProviderInfo.userConfigured ||
+                currentProviderInfo.envConfigured ||
+                apiKeyInput.trim()
+              "
+              type="button"
+              class="subtle-link-btn"
+              :disabled="savingKey || testingKey"
+              @click="handleTestKey"
+            >
+              {{ testingKey ? t('settings.testingKey') : t('settings.testKey') }}
+            </button>
+
+            <button
+              v-if="currentProviderInfo.userConfigured"
+              type="button"
+              class="danger-link-btn"
+              :disabled="savingKey || testingKey"
+              @click="handleDeleteKey"
+            >
+              {{ t('settings.removeKey') }}
+            </button>
+          </div>
         </div>
 
         <form class="credential-form" @submit.prevent="handleSaveKey">
@@ -113,8 +151,12 @@ async function handleDeleteKey() {
             autocomplete="off"
             :placeholder="t('settings.apiKeyPlaceholder', { provider: currentProviderInfo.label })"
           />
-          <button type="submit" class="primary-btn" :disabled="savingKey || !apiKeyInput.trim()">
-            {{ t('settings.saveKey') }}
+          <button
+            type="submit"
+            class="primary-btn"
+            :disabled="savingKey || testingKey || !apiKeyInput.trim()"
+          >
+            {{ savingKey ? t('settings.verifyingKey') : t('settings.saveKey') }}
           </button>
         </form>
 
@@ -122,6 +164,16 @@ async function handleDeleteKey() {
           v-if="selectedProvider === 'opencode-go' && opencodeUsage"
           :usage="opencodeUsage"
         />
+        <div
+          v-else-if="selectedProvider === 'opencode-go' && opencodeUsageError"
+          class="usage-error-banner"
+          role="alert"
+        >
+          <span>{{ opencodeUsageError }}</span>
+          <button type="button" class="usage-retry-btn" @click="refetchUsage()">
+            {{ t('skillPacks.retry') }}
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -269,6 +321,58 @@ async function handleDeleteKey() {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+.credential-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.subtle-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.subtle-link-btn:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.subtle-link-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.usage-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--astryx-color-text-error) 30%, transparent);
+  background: color-mix(in srgb, var(--astryx-color-text-error) 8%, transparent);
+  color: var(--astryx-color-text-error);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.usage-retry-btn {
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--astryx-color-text-error) 40%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .credential-form {

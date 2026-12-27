@@ -227,7 +227,7 @@ function handleClose() {
   .settings-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .settings-nav {
