@@ -218,7 +218,8 @@ function handleClose() {
 
 @media (max-width: 767px) {
   .settings-page {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
   }
 
   .settings-nav {
@@ -226,6 +227,7 @@ function handleClose() {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-width: 0;
     border-right: none;
     border-bottom: 1px solid var(--agora-border);
     padding: 10px 12px;
@@ -233,9 +235,15 @@ function handleClose() {
 
   .settings-nav-list {
     position: static;
+    flex: 1;
     flex-direction: row;
     overflow-x: auto;
     min-width: 0;
+    scrollbar-width: none;
+  }
+
+  .settings-nav-list::-webkit-scrollbar {
+    display: none;
   }
 
   .settings-close-btn.is-desktop-close {
