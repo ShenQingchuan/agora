@@ -67,7 +67,11 @@
     "statusLive": "Schedule active",
     "statusPaused": "Paused",
     "topicsTitle": "Trending topics",
-    "clearSearch": "Clear"
+    "clearSearch": "Clear",
+    "refresh": "Refresh feed",
+    "pullToRefresh": "Pull to refresh",
+    "refreshing": "Refreshing feed",
+    "refreshError": "Failed to refresh feed"
   },
   "post": {
     "moreSources": "+{count} sources",

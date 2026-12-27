@@ -67,7 +67,11 @@
     "statusLive": "定时活跃",
     "statusPaused": "已暂停",
     "topicsTitle": "今日高频主题",
-    "clearSearch": "清除"
+    "clearSearch": "清除",
+    "refresh": "刷新信息流",
+    "pullToRefresh": "下拉刷新",
+    "refreshing": "正在刷新信息流",
+    "refreshError": "刷新失败，请稍后重试"
   },
   "post": {
     "moreSources": "+{count} 个来源",

@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="bot-thinking-row" role="status" aria-live="polite">
-    <ThinkingOrb :state="resolvedOrbState" :size="20" />
+    <ThinkingOrb class="bot-thinking-orb" :state="resolvedOrbState" :size="20" />
     <span class="bot-thinking-slot">
       <Transition name="thinking-swap" mode="out-in">
         <span :key="transitionKey" class="bot-thinking-label">{{ label }}</span>
@@ -116,29 +116,34 @@ onBeforeUnmount(() => {
 <style scoped>
 .bot-thinking-row {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  max-width: min(100%, 540px);
+  max-width: 100%;
   padding: 4px 2px;
   color: var(--astryx-color-text-secondary);
   font-size: 13.5px;
   line-height: 1.5;
 }
 
+.bot-thinking-orb {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .bot-thinking-slot {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
-  overflow: hidden;
+  flex: 1 1 auto;
   padding-block: 2px;
 }
 
 .bot-thinking-label {
   display: inline-block;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   will-change: transform, opacity, filter;
 }
 

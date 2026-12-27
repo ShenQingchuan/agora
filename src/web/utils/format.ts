@@ -25,13 +25,30 @@ export function stripMarkdown(md: string): string {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*$/g, '$1')
+    .replace(/(^|\n)\s*([-*_]){3,}\s*(?=\n|$)/g, '$1')
     .replace(/(^|\n)\s{0,3}#{1,6}\s+/g, '$1')
     .replace(/(^|\n)\s{0,3}>\s?/g, '$1')
     .replace(/(^|\n)\s*[-*+]\s+/g, '$1')
     .replace(/(^|\n)\s*\d+\.\s+/g, '$1')
     .replace(/(\*\*|__|~~|`)/g, '')
+    .replace(/(^|[^\w*])\*([^*\n]+)\*(?=[^\w*]|$)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+export function extractPostPreview(md: string): { title: string; excerpt: string } {
+  const normalized = md.replace(/\r\n/g, '\n').trim()
+  if (!normalized) return { title: '', excerpt: '' }
+  const lines = normalized.split('\n')
+  const firstLine = lines[0]?.trim() ?? ''
+  const headingMatch = firstLine.match(/^#{1,6}\s+(.+)$/)
+  if (headingMatch) {
+    const title = stripMarkdown(headingMatch[1] ?? '')
+    const excerpt = stripMarkdown(lines.slice(1).join('\n'))
+    return { title, excerpt }
+  }
+  return { title: '', excerpt: stripMarkdown(normalized) }
 }
 
 export function extractPostSummary(md: string, maxLen = 84): string {

@@ -108,5 +108,6 @@ body {
   font-family: var(--agora-font-sans);
   font-size: 15px;
   line-height: 1.55;
+  overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
 }

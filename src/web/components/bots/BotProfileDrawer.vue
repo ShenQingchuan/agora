@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CircleX } from 'kubai-icons-vue/duotone'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type {
@@ -8,11 +9,11 @@ import type {
   ScheduleDTO,
   ScheduleStatus,
 } from '../../../core/db/types'
-import { formatRelativeTime } from '../../utils/format'
+import { extractPostPreview, formatRelativeTime } from '../../utils/format'
 import BotAvatar from '../BotAvatar.vue'
 import BotSkillPacksSection from './BotSkillPacksSection.vue'
 
-defineProps<{
+const props = defineProps<{
   bot: BotListItemDTO
   open: boolean
   schedules: ScheduleDTO[]
@@ -25,6 +26,13 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const recentPostItems = computed(() =>
+  props.recentPosts.map((post) => ({
+    post,
+    preview: extractPostPreview(post.content),
+  })),
+)
 </script>
 
 <template>
@@ -103,12 +111,19 @@ const { t } = useI18n()
         </div>
         <div v-else class="recent-post-list">
           <RouterLink
-            v-for="post in recentPosts"
+            v-for="{ post, preview } in recentPostItems"
             :key="post.id"
             :to="`/?post=${post.id}`"
             class="recent-post-item"
           >
-            <p class="recent-post-text">{{ post.content }}</p>
+            <p v-if="preview.title" class="recent-post-title">{{ preview.title }}</p>
+            <p
+              v-if="preview.excerpt"
+              class="recent-post-text"
+              :class="{ 'is-secondary': Boolean(preview.title) }"
+            >
+              {{ preview.excerpt }}
+            </p>
             <span class="recent-post-time">{{ formatRelativeTime(post.publishedAt) }}</span>
           </RouterLink>
         </div>
@@ -336,6 +351,17 @@ const { t } = useI18n()
   border-color: var(--astryx-color-border-emphasized);
 }
 
+.recent-post-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--astryx-color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .recent-post-text {
   margin: 0;
   font-size: 13px;
@@ -344,6 +370,11 @@ const { t } = useI18n()
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.recent-post-text.is-secondary {
+  font-size: 12.5px;
+  color: var(--astryx-color-text-secondary);
 }
 
 .recent-post-time {

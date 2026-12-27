@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { BotListItemDTO } from '../../../core/db/types'
-import { formatRelativeTime } from '../../utils/format'
+import { formatRelativeTime, stripMarkdown } from '../../utils/format'
 import BotAvatar from '../BotAvatar.vue'
 
 const props = defineProps<{
@@ -64,7 +64,7 @@ const filteredBots = computed(() => {
             </span>
           </div>
           <div class="bot-row-preview">
-            {{ bot.lastChatPreview || bot.roleSummary }}
+            {{ bot.lastChatPreview ? stripMarkdown(bot.lastChatPreview) : bot.roleSummary }}
           </div>
         </div>
       </button>
