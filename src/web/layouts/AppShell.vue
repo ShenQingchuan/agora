@@ -795,6 +795,49 @@ onBeforeUnmount(() => {
   }
 }
 
+@media (max-height: 520px) and (min-width: 768px) {
+  .agora-sidenav-inner {
+    padding: 8px 6px;
+    gap: 4px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .agora-sidenav-inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .agora-brand-link {
+    margin-bottom: 4px;
+    padding: 0;
+  }
+
+  .agora-nav-list {
+    gap: 2px;
+  }
+
+  .agora-nav-item {
+    height: 36px;
+    width: 36px;
+  }
+
+  .agora-create-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .agora-user-chip {
+    width: 36px;
+    height: 36px;
+  }
+
+  .agora-user-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 767px) {
   .agora-shell,
   .agora-shell[data-nav-mode='compact'],
