@@ -7,6 +7,7 @@ import {
   Home,
   Monitor,
   Moon,
+  Settings,
   Sun,
 } from 'kubai-icons-vue/duotone'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -312,6 +313,16 @@ onBeforeUnmount(() => {
         />
         <Bookmark v-else :size="20" color="currentColor" trigger="parent" />
         <span>{{ item.label }}</span>
+      </RouterLink>
+
+      <RouterLink
+        to="/settings"
+        class="agora-mobile-nav-item"
+        :class="{ 'is-active': route.path.startsWith('/settings') }"
+        :aria-current="route.path.startsWith('/settings') ? 'page' : undefined"
+      >
+        <Settings :size="20" color="currentColor" trigger="parent" />
+        <span>{{ t('nav.settings') }}</span>
       </RouterLink>
     </nav>
   </div>
@@ -809,9 +820,10 @@ onBeforeUnmount(() => {
     left: 0;
     right: 0;
     bottom: 0;
-    height: 56px;
+    min-height: 56px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     background: var(--agora-bg);
     border-top: 1px solid var(--agora-border);
     z-index: 40;
