@@ -1,23 +1,36 @@
 <script setup lang="ts">
-import { CirclePlus } from 'kubai-icons-vue/duotone'
+import { BookOpen, CirclePlus } from 'kubai-icons-vue/duotone'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { BotListItemDTO } from '../../../core/db/types'
+import type { SkillPackSummaryDTO } from '../../../core/skills/types'
 import { formatRelativeTime, stripMarkdown } from '../../utils/format'
 import BotAvatar from '../BotAvatar.vue'
 
+export type BotsWorkspaceMode = 'bots' | 'skills'
+
 const props = defineProps<{
+  mode: BotsWorkspaceMode
   bots: BotListItemDTO[]
   activeBotId?: string
+  skillPacks: SkillPackSummaryDTO[]
+  skillsLoading?: boolean
+  skillsError?: string
+  activePackName?: string
 }>()
 
 const emit = defineEmits<{
-  select: [botId: string]
+  'switch-mode': [mode: BotsWorkspaceMode]
+  'select-bot': [botId: string]
+  'select-pack': [packName: string]
+  'retry-skills': []
 }>()
 
 const { t } = useI18n()
 const botSearch = ref('')
+const skillSearch = ref('')
+const connectedOnly = ref(false)
 
 const filteredBots = computed(() => {
   const q = botSearch.value.trim().toLowerCase()
@@ -26,13 +39,54 @@ const filteredBots = computed(() => {
     (b) => b.name.toLowerCase().includes(q) || b.handle.toLowerCase().includes(q),
   )
 })
+
+const connectedSkillCount = computed(
+  () => props.skillPacks.filter((pack) => Boolean(pack.connection)).length,
+)
+
+const filteredSkillPacks = computed(() => {
+  const q = skillSearch.value.trim().toLocaleLowerCase()
+  return props.skillPacks.filter((pack) => {
+    if (connectedOnly.value && !pack.connection) return false
+    if (!q) return true
+    return `${pack.name} ${pack.description} ${pack.ownerName}`.toLocaleLowerCase().includes(q)
+  })
+})
 </script>
 
 <template>
-  <aside class="bot-list-pane" :aria-label="t('bots.listLabel')">
+  <aside
+    class="bot-list-pane"
+    :aria-label="mode === 'bots' ? t('bots.listLabel') : t('bots.tabSkills')"
+  >
     <header class="bot-list-head">
-      <h1>{{ t('bots.title') }}</h1>
+      <div class="pane-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="pane-tab"
+          :class="{ 'is-active': mode === 'bots' }"
+          :aria-selected="mode === 'bots'"
+          @click="emit('switch-mode', 'bots')"
+        >
+          <span>{{ t('bots.tabBots') }}</span>
+          <span v-if="mode === 'bots'" class="pane-tab-indicator" />
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="pane-tab"
+          :class="{ 'is-active': mode === 'skills' }"
+          :aria-selected="mode === 'skills'"
+          @click="emit('switch-mode', 'skills')"
+        >
+          <span>{{ t('bots.tabSkills') }}</span>
+          <span v-if="mode === 'skills'" class="pane-tab-indicator" />
+        </button>
+      </div>
+
       <RouterLink
+        v-if="mode === 'bots'"
         to="/bots/new"
         class="bot-add-btn"
         :title="t('bots.createLabel')"
@@ -42,33 +96,112 @@ const filteredBots = computed(() => {
       </RouterLink>
     </header>
 
-    <div class="bot-search-wrap">
-      <input v-model="botSearch" type="search" :placeholder="t('bots.searchPlaceholder')" />
-    </div>
+    <template v-if="mode === 'bots'">
+      <div class="bot-search-wrap">
+        <input v-model="botSearch" type="search" :placeholder="t('bots.searchPlaceholder')" />
+      </div>
 
-    <div class="bot-list-items">
-      <button
-        v-for="bot in filteredBots"
-        :key="bot.id"
-        type="button"
-        class="bot-row"
-        :class="{ 'is-active': activeBotId === bot.id }"
-        @click="emit('select', bot.id)"
-      >
-        <BotAvatar :seed="bot.avatarSeed" :size="40" />
-        <div class="bot-row-body">
-          <div class="bot-row-top">
-            <span class="bot-row-name">{{ bot.name }}</span>
-            <span v-if="bot.lastChatAt" class="bot-row-time">
-              {{ formatRelativeTime(bot.lastChatAt) }}
-            </span>
+      <div v-if="filteredBots.length > 0" class="bot-list-items">
+        <button
+          v-for="bot in filteredBots"
+          :key="bot.id"
+          type="button"
+          class="bot-row"
+          :class="{ 'is-active': activeBotId === bot.id }"
+          @click="emit('select-bot', bot.id)"
+        >
+          <BotAvatar :seed="bot.avatarSeed" :size="40" />
+          <div class="bot-row-body">
+            <div class="bot-row-top">
+              <span class="bot-row-name">{{ bot.name }}</span>
+              <span v-if="bot.lastChatAt" class="bot-row-time">
+                {{ formatRelativeTime(bot.lastChatAt) }}
+              </span>
+            </div>
+            <div class="bot-row-preview">
+              {{ bot.lastChatPreview ? stripMarkdown(bot.lastChatPreview) : bot.roleSummary }}
+            </div>
           </div>
-          <div class="bot-row-preview">
-            {{ bot.lastChatPreview ? stripMarkdown(bot.lastChatPreview) : bot.roleSummary }}
-          </div>
+        </button>
+      </div>
+
+      <div v-else class="pane-empty-wrap">
+        <div class="pane-empty-card">
+          <p class="pane-empty-title">{{ t('bots.noBotsTitle') }}</p>
+          <p class="pane-empty-desc">{{ t('bots.noBotsDesc') }}</p>
+          <RouterLink to="/bots/new" class="pane-empty-cta">{{ t('bots.createLabel') }}</RouterLink>
         </div>
-      </button>
-    </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <div class="bot-search-wrap">
+        <input
+          v-model="skillSearch"
+          type="search"
+          :placeholder="t('skillPacks.searchPlaceholder')"
+        />
+        <button
+          v-if="connectedSkillCount > 0"
+          type="button"
+          class="skill-filter-chip"
+          :class="{ 'is-active': connectedOnly }"
+          @click="connectedOnly = !connectedOnly"
+        >
+          {{ t('skillPacks.connectedCount', { count: connectedSkillCount }) }}
+        </button>
+      </div>
+
+      <div v-if="skillsLoading" class="pane-empty-wrap">
+        <div class="pane-empty-card" aria-busy="true">{{ t('skillPacks.loading') }}</div>
+      </div>
+
+      <div v-else-if="skillsError" class="pane-empty-wrap">
+        <div class="pane-empty-card is-error" role="alert">
+          <p class="pane-empty-desc">{{ skillsError }}</p>
+          <button type="button" class="pane-retry-btn" @click="emit('retry-skills')">
+            {{ t('skillPacks.retry') }}
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="filteredSkillPacks.length > 0" class="bot-list-items">
+        <button
+          v-for="pack in filteredSkillPacks"
+          :key="pack.name"
+          type="button"
+          class="bot-row"
+          :class="{ 'is-active': activePackName === pack.name }"
+          @click="emit('select-pack', pack.name)"
+        >
+          <span class="skill-row-icon">
+            <BookOpen :size="18" color="currentColor" trigger="none" />
+          </span>
+          <div class="bot-row-body">
+            <div class="bot-row-top">
+              <span class="bot-row-name">{{ pack.name }}</span>
+              <span
+                v-if="pack.connection"
+                class="skill-status-dot"
+                :class="pack.usable ? 'is-live' : 'is-muted'"
+                :title="pack.usable ? t('skillPacks.connected') : t('skillPacks.unavailable')"
+              />
+            </div>
+            <div class="bot-row-preview">
+              {{ pack.description || t('skillPacks.skillCount', { count: pack.skillCount }) }}
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <div v-else class="pane-empty-wrap">
+        <div class="pane-empty-card">
+          <p class="pane-empty-desc">
+            {{ skillSearch ? t('skillPacks.noMatch') : t('skillPacks.empty') }}
+          </p>
+        </div>
+      </div>
+    </template>
   </aside>
 </template>
 
@@ -84,21 +217,59 @@ const filteredBots = computed(() => {
 
 .bot-list-head {
   height: 54px;
-  padding: 0 16px;
+  padding: 0 14px 0 16px;
   border-bottom: 1px solid var(--agora-border);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-.bot-list-head h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+.pane-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  min-width: 0;
+}
+
+.pane-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--agora-text-muted);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 0;
+  transition: color 125ms ease;
+}
+
+.pane-tab:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.pane-tab.is-active {
+  color: var(--astryx-color-text-primary);
+  font-weight: 600;
+}
+
+.pane-tab-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--astryx-color-accent);
 }
 
 .bot-add-btn {
+  align-self: center;
   width: 32px;
   height: 32px;
   border-radius: 9999px;
@@ -107,6 +278,7 @@ const filteredBots = computed(() => {
   display: grid;
   place-items: center;
   text-decoration: none;
+  flex-shrink: 0;
   transition: background-color 140ms ease;
 }
 
@@ -116,6 +288,9 @@ const filteredBots = computed(() => {
 
 .bot-search-wrap {
   padding: 10px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .bot-search-wrap input {
@@ -129,6 +304,26 @@ const filteredBots = computed(() => {
   color: var(--astryx-color-text-primary);
   font: inherit;
   font-size: 13px;
+}
+
+.skill-filter-chip {
+  align-self: flex-start;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--agora-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--astryx-color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.skill-filter-chip.is-active {
+  background: var(--agora-neutral);
+  border-color: transparent;
+  color: var(--astryx-color-text-primary);
+  font-weight: 500;
 }
 
 .bot-list-items {
@@ -163,6 +358,18 @@ const filteredBots = computed(() => {
   background: var(--astryx-color-neutral);
 }
 
+.skill-row-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .bot-row-body {
   min-width: 0;
   flex: 1;
@@ -173,7 +380,7 @@ const filteredBots = computed(() => {
 
 .bot-row-top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
@@ -192,12 +399,91 @@ const filteredBots = computed(() => {
   flex-shrink: 0;
 }
 
+.skill-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.skill-status-dot.is-live {
+  background: var(--astryx-color-success);
+}
+
+.skill-status-dot.is-muted {
+  background: var(--astryx-color-text-disabled);
+}
+
 .bot-row-preview {
   font-size: 12.5px;
   color: var(--astryx-color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pane-empty-wrap {
+  padding: 12px;
+}
+
+.pane-empty-card {
+  padding: 28px 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--astryx-color-text-secondary);
+}
+
+.pane-empty-card.is-error {
+  color: var(--astryx-color-text-error, #ef4444);
+}
+
+.pane-empty-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--astryx-color-text-primary);
+}
+
+.pane-empty-desc {
+  margin: 0;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.pane-empty-cta {
+  margin-top: 4px;
+  padding: 6px 14px;
+  border-radius: var(--astryx-radius-full);
+  background: var(--astryx-color-accent);
+  color: var(--astryx-color-on-accent);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pane-retry-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--agora-border);
+  border-radius: 8px;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-primary);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .pane-empty-card {
+    padding: 24px 8px;
+  }
+
+  .pane-empty-title,
+  .pane-empty-cta {
+    display: none;
+  }
 }
 
 @media (max-width: 1023px) {

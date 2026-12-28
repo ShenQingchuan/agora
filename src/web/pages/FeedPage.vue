@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
-import { RotateCw } from 'kubai-icons-vue/duotone'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -154,17 +153,6 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
               <span v-if="activeChannel === ch.id" class="feed-tab-indicator" />
             </button>
           </div>
-          <button
-            type="button"
-            class="feed-refresh-btn"
-            :class="{ 'is-refreshing': isRefreshing }"
-            :disabled="isRefreshing"
-            :title="t('feed.refresh')"
-            :aria-label="t('feed.refresh')"
-            @click="handleManualRefresh"
-          >
-            <RotateCw :size="16" color="currentColor" trigger="parent" />
-          </button>
         </header>
 
         <FeedPullToRefresh
@@ -240,19 +228,12 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-right: 12px;
   background: color-mix(in srgb, var(--agora-bg) 88%, transparent);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--agora-border);
 }
 
 .feed-tabs {
-  flex: 1;
-  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
   display: flex;
@@ -264,46 +245,6 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 
 .feed-tabs::-webkit-scrollbar {
   display: none;
-}
-
-.feed-refresh-btn {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--agora-text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-}
-
-.feed-refresh-btn:hover:not(:disabled) {
-  background: var(--agora-overlay-hover);
-  color: var(--astryx-color-text-primary);
-}
-
-.feed-refresh-btn:disabled {
-  cursor: default;
-}
-
-.feed-refresh-btn.is-refreshing :deep(svg) {
-  animation: feed-refresh-spin 720ms linear infinite;
-}
-
-@keyframes feed-refresh-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .feed-tab {

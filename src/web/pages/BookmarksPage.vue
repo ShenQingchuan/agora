@@ -40,18 +40,17 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 
 <template>
   <AppShell>
-    <div class="bookmarks-layout">
-      <section class="bookmarks-column">
+    <div class="bookmarks-stage">
+      <div class="bookmarks-sticky-head">
         <header class="bookmarks-head">
-          <div class="bookmarks-head-copy">
-            <h1>{{ t('bookmarks.title') }}</h1>
-            <p>{{ t('bookmarks.subtitle') }}</p>
-          </div>
-          <span class="bookmarks-count">{{
+          <h1>{{ t('bookmarks.title') }}</h1>
+          <span v-if="bookmarks.length > 0" class="bookmarks-count">{{
             t('bookmarks.count', { count: bookmarks.length })
           }}</span>
         </header>
+      </div>
 
+      <section class="bookmarks-column">
         <div v-if="bookmarks.length === 0" class="bookmarks-empty">
           <p>{{ t('bookmarks.empty') }}</p>
           <RouterLink to="/" class="go-feed-btn">{{ t('bookmarks.goToFeed') }}</RouterLink>
@@ -80,56 +79,38 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 </template>
 
 <style scoped>
-.bookmarks-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.bookmarks-stage {
   min-height: 100vh;
   background: var(--agora-bg);
 }
 
-.bookmarks-layout.has-drawer {
-  grid-template-columns: minmax(0, 1fr) 448px;
-}
-
-.bookmarks-column {
-  width: 100%;
-  max-width: 860px;
-  margin: 0 auto;
-  min-height: 100vh;
-  padding: 28px 40px 64px;
-}
-
-.bookmarks-layout.has-drawer .bookmarks-column {
-  max-width: none;
-  padding: 20px 28px 48px;
-}
-
-.bookmarks-head {
-  padding: 0 0 20px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+.bookmarks-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 0 40px;
+  background: color-mix(in srgb, var(--agora-bg) 90%, transparent);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--agora-border);
 }
 
-.bookmarks-head-copy {
+.bookmarks-head {
+  width: 100%;
+  max-width: 780px;
+  min-height: 56px;
+  margin: 0 auto;
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .bookmarks-head h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.025em;
-}
-
-.bookmarks-head p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--astryx-color-text-secondary);
+  white-space: nowrap;
 }
 
 .bookmarks-count {
@@ -137,20 +118,30 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
   font-size: 12.5px;
   color: var(--astryx-color-text-secondary);
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.bookmarks-stream {
-  margin: 0 -20px;
+.bookmarks-column {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 20px 64px;
 }
 
 .bookmarks-empty {
-  padding: 64px 24px;
+  padding: 72px 24px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   color: var(--astryx-color-text-secondary);
+}
+
+.bookmarks-empty p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .go-feed-btn {
@@ -163,25 +154,22 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
   font-weight: 600;
 }
 
-@media (max-width: 1023px) {
-  .bookmarks-layout.has-drawer {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 760px) {
-  .bookmarks-column {
-    padding: 20px 16px 80px;
+  .bookmarks-sticky-head {
+    padding: 0 18px;
   }
 
   .bookmarks-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    min-height: 52px;
+    gap: 12px;
   }
 
-  .bookmarks-stream {
-    margin: 0 -16px;
+  .bookmarks-head h1 {
+    font-size: 20px;
+  }
+
+  .bookmarks-column {
+    padding: 0 0 80px;
   }
 }
 </style>

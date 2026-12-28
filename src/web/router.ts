@@ -34,6 +34,16 @@ export const router = createRouter({
       component: CreateBotPage,
     },
     {
+      path: '/bots/skills',
+      name: 'bot-skills',
+      component: MyBotsPage,
+    },
+    {
+      path: '/bots/skills/:packName',
+      name: 'bot-skill-detail',
+      component: MyBotsPage,
+    },
+    {
       path: '/bots/:botId',
       name: 'bot-detail',
       component: MyBotsPage,

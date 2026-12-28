@@ -8,12 +8,14 @@ import type { BotListItemDTO } from '../../core/db/types'
 import AgoraRichComposer, { type ComposerQuotedMessage } from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
 import BotChatMessageList from '../components/bots/BotChatMessageList.vue'
-import BotListPane from '../components/bots/BotListPane.vue'
+import BotListPane, { type BotsWorkspaceMode } from '../components/bots/BotListPane.vue'
 import BotProfileDrawer from '../components/bots/BotProfileDrawer.vue'
+import BotSkillsDetailPane from '../components/bots/BotSkillsDetailPane.vue'
 import { encodeUserMessageRef } from '../components/bots/botMessageRef'
 import { useBotModelPicker } from '../components/bots/useBotModelPicker'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
+import { useSkillPackCatalogQuery } from '../composables/useSkillPacks'
 import AppShell from '../layouts/AppShell.vue'
 import { extractPostSummary, formatRelativeTime, stripMarkdown } from '../utils/format'
 
@@ -26,6 +28,13 @@ const composerRef = ref<InstanceType<typeof AgoraRichComposer> | null>(null)
 const quotedMessage = ref<ComposerQuotedMessage | null>(null)
 
 const { bots } = useBotsQuery('mine')
+const skillCatalogQuery = useSkillPackCatalogQuery()
+const skillPacks = computed(() => skillCatalogQuery.data.value ?? [])
+const skillsLoading = computed(
+  () => skillCatalogQuery.asyncStatus.value === 'loading' && !skillCatalogQuery.data.value,
+)
+const skillsError = computed(() => skillCatalogQuery.error.value?.message ?? '')
+
 const {
   getBotChat,
   isBotStreaming,
@@ -37,11 +46,26 @@ const {
   updateBotModel,
 } = useAgoraActions()
 
-const hasRouteBotId = computed(
-  () => typeof route.params.botId === 'string' && Boolean(route.params.botId),
+const workspaceMode = computed<BotsWorkspaceMode>(() =>
+  route.name === 'bot-skills' || route.name === 'bot-skill-detail' ? 'skills' : 'bots',
 )
 
+const hasRouteDetail = computed(() => {
+  if (workspaceMode.value === 'skills') {
+    return typeof route.params.packName === 'string' && Boolean(route.params.packName)
+  }
+  return typeof route.params.botId === 'string' && Boolean(route.params.botId)
+})
+
+const activePackName = computed<string | undefined>(() => {
+  if (typeof route.params.packName === 'string' && route.params.packName) {
+    return decodeURIComponent(route.params.packName)
+  }
+  return skillPacks.value[0]?.name
+})
+
 const activeBotId = computed<string | undefined>(() => {
+  if (workspaceMode.value === 'skills') return undefined
   if (typeof route.params.botId === 'string' && route.params.botId) {
     return route.params.botId
   }
@@ -77,9 +101,22 @@ const postMentionOptions = computed<TriggerOption[]>(() =>
   })),
 )
 
+function switchWorkspaceMode(nextMode: BotsWorkspaceMode) {
+  if (nextMode === workspaceMode.value) return
+  if (nextMode === 'skills') {
+    router.push('/bots/skills')
+  } else {
+    router.push('/bots')
+  }
+}
+
 function selectBot(botId: string) {
   quotedMessage.value = null
-  router.replace(`/bots/${botId}`)
+  router.push(`/bots/${botId}`)
+}
+
+function selectSkillPack(packName: string) {
+  router.push(`/bots/skills/${encodeURIComponent(packName)}`)
 }
 
 function handleQuoteMessage(quoted: ComposerQuotedMessage) {
@@ -118,15 +155,28 @@ watch(
 
 <template>
   <AppShell :collapsed="true" :flush-main="true">
-    <div class="bots-workspace" :class="{ 'is-mobile-chat': hasRouteBotId }">
+    <div class="bots-workspace" :class="{ 'is-mobile-detail': hasRouteDetail }">
       <BotListPane
-        v-if="bots.length > 0"
+        :mode="workspaceMode"
         :bots="bots"
         :active-bot-id="activeBot?.id"
-        @select="selectBot"
+        :skill-packs="skillPacks"
+        :skills-loading="skillsLoading"
+        :skills-error="skillsError"
+        :active-pack-name="activePackName"
+        @switch-mode="switchWorkspaceMode"
+        @select-bot="selectBot"
+        @select-pack="selectSkillPack"
+        @retry-skills="skillCatalogQuery.refetch()"
       />
 
-      <section v-if="activeBot" class="bot-chat-pane" :aria-label="t('bots.chatLabel')">
+      <BotSkillsDetailPane
+        v-if="workspaceMode === 'skills'"
+        :pack-name="activePackName"
+        @back="router.push('/bots/skills')"
+      />
+
+      <section v-else-if="activeBot" class="bot-chat-pane" :aria-label="t('bots.chatLabel')">
         <header class="chat-header">
           <div class="chat-header-bot">
             <RouterLink to="/bots" class="mobile-back-btn" :aria-label="t('nav.bots')">
@@ -204,7 +254,7 @@ watch(
       </section>
 
       <BotProfileDrawer
-        v-if="activeBot"
+        v-if="workspaceMode === 'bots' && activeBot"
         :bot="activeBot"
         :open="showProfileDrawer"
         :schedules="schedules"
@@ -353,11 +403,13 @@ watch(
 }
 
 @media (max-width: 767px) {
-  .bots-workspace:not(.is-mobile-chat) .bot-chat-pane {
+  .bots-workspace:not(.is-mobile-detail) .bot-chat-pane,
+  .bots-workspace:not(.is-mobile-detail) .bot-chat-empty-pane,
+  .bots-workspace:not(.is-mobile-detail) :deep(.skills-detail-pane) {
     display: none;
   }
 
-  .bots-workspace.is-mobile-chat :deep(.bot-list-pane) {
+  .bots-workspace.is-mobile-detail :deep(.bot-list-pane) {
     display: none;
   }
 

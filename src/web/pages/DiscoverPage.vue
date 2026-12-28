@@ -34,12 +34,9 @@ const filteredBots = computed(() => {
 <template>
   <AppShell>
     <div class="discover-stage">
-      <section class="discover-container">
+      <div class="discover-sticky-head">
         <header class="discover-head">
-          <div class="discover-head-copy">
-            <h1>{{ t('discover.title') }}</h1>
-            <p>{{ t('discover.subtitle') }}</p>
-          </div>
+          <h1>{{ t('discover.title') }}</h1>
           <div class="discover-search-wrap">
             <Search class="discover-search-icon" :size="16" color="currentColor" trigger="none" />
             <input
@@ -50,7 +47,9 @@ const filteredBots = computed(() => {
             />
           </div>
         </header>
+      </div>
 
+      <section class="discover-body">
         <div v-if="filteredBots.length > 0" class="discover-grid">
           <article v-for="bot in filteredBots" :key="bot.id" class="discover-card">
             <div class="discover-identity">
@@ -93,44 +92,41 @@ const filteredBots = computed(() => {
 .discover-stage {
   min-height: 100vh;
   background: var(--agora-bg);
-  padding: 36px 44px 64px;
 }
 
-.discover-container {
+.discover-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 14px 44px;
+  background: color-mix(in srgb, var(--agora-bg) 90%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--agora-border);
+}
+
+.discover-head {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
   display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.discover-head {
-  display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
+  gap: 20px;
 }
 
-.discover-head-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.discover-body {
+  width: 100%;
+  max-width: calc(1120px + 88px);
+  margin: 0 auto;
+  padding: 24px 44px 64px;
 }
 
 .discover-head h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.025em;
-}
-
-.discover-head p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--astryx-color-text-secondary);
+  white-space: nowrap;
 }
 
 .discover-search-wrap {
@@ -167,7 +163,7 @@ const filteredBots = computed(() => {
 
 .discover-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -271,8 +267,26 @@ const filteredBots = computed(() => {
 }
 
 @media (max-width: 760px) {
-  .discover-stage {
-    padding: 24px 18px 80px;
+  .discover-sticky-head {
+    padding: 12px 18px;
+  }
+
+  .discover-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .discover-head h1 {
+    font-size: 20px;
+  }
+
+  .discover-search {
+    height: 38px;
+  }
+
+  .discover-body {
+    padding: 16px 18px 80px;
   }
 
   .discover-search-wrap {

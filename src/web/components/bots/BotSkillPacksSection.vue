@@ -2,6 +2,7 @@
 import { BookOpen } from 'kubai-icons-vue/duotone'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import type { BotSkillPackDTO } from '../../../core/skills/types'
 import { useBotSkillPacksQuery, useSkillPackActions } from '../../composables/useSkillPacks'
 
@@ -29,7 +30,12 @@ async function toggle(pack: BotSkillPackDTO) {
 
 <template>
   <section v-if="packsQuery.data.value?.length" class="profile-section">
-    <h3 class="profile-section-title">{{ t('skillPacks.botSection') }}</h3>
+    <div class="profile-section-head">
+      <h3 class="profile-section-title">{{ t('skillPacks.botSection') }}</h3>
+      <RouterLink to="/bots/skills" class="profile-section-link">
+        {{ t('skillPacks.manage') }}
+      </RouterLink>
+    </div>
     <ul class="bot-skill-list">
       <li v-for="pack in packsQuery.data.value" :key="pack.name" class="bot-skill-row">
         <BookOpen class="bot-skill-icon" :size="15" color="currentColor" trigger="none" />
@@ -63,11 +69,28 @@ async function toggle(pack: BotSkillPackDTO) {
   border-top: 1px solid var(--agora-border);
 }
 
+.profile-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .profile-section-title {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
+}
+
+.profile-section-link {
+  font-size: 12px;
+  color: var(--astryx-color-text-secondary);
+  text-decoration: none;
+}
+
+.profile-section-link:hover {
+  color: var(--astryx-color-text-primary);
 }
 
 .bot-skill-list {
@@ -87,7 +110,7 @@ async function toggle(pack: BotSkillPackDTO) {
 
 .bot-skill-icon {
   flex-shrink: 0;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
 }
 
 .bot-skill-copy {
@@ -111,7 +134,7 @@ async function toggle(pack: BotSkillPackDTO) {
 
 .bot-skill-meta {
   font-size: 11.5px;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
 }
 
 .bot-skill-toggle {
@@ -127,7 +150,7 @@ async function toggle(pack: BotSkillPackDTO) {
 }
 
 .bot-skill-toggle.is-active {
-  background: var(--agora-accent-soft);
+  background: var(--agora-neutral);
   border-color: transparent;
   color: var(--astryx-color-text-primary);
 }
@@ -135,6 +158,6 @@ async function toggle(pack: BotSkillPackDTO) {
 .bot-skill-error {
   margin: 0;
   font-size: 11.5px;
-  color: var(--astryx-color-danger, #ef4444);
+  color: var(--astryx-color-text-error, #ef4444);
 }
 </style>

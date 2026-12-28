@@ -12,6 +12,7 @@ const props = defineProps<{
   pack: SkillPackDetailDTO
   busy: string
   error: string
+  hideBack?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -112,7 +113,7 @@ function selectVisibility(vis: SkillPackVisibility) {
 
 <template>
   <section class="pack-detail">
-    <button type="button" class="back-btn" @click="emit('back')">
+    <button v-if="!props.hideBack" type="button" class="back-btn" @click="emit('back')">
       <CircleArrowLeft :size="16" color="currentColor" trigger="parent" />
       <span>{{ t('skillPacks.back') }}</span>
     </button>
@@ -262,7 +263,7 @@ function selectVisibility(vis: SkillPackVisibility) {
 }
 
 .back-btn:hover {
-  background: var(--agora-surface-hover);
+  background: var(--agora-overlay-hover);
   color: var(--astryx-color-text-primary);
 }
 
@@ -273,7 +274,7 @@ function selectVisibility(vis: SkillPackVisibility) {
   padding: 16px;
   border: 1px solid var(--agora-border);
   border-radius: 12px;
-  background: var(--agora-surface);
+  background: var(--agora-surface-subtle);
 }
 
 .pack-icon {
@@ -283,7 +284,7 @@ function selectVisibility(vis: SkillPackVisibility) {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--agora-accent-soft);
+  background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
   flex-shrink: 0;
 }
@@ -297,6 +298,7 @@ function selectVisibility(vis: SkillPackVisibility) {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .pack-title-row h2 {
@@ -308,7 +310,7 @@ function selectVisibility(vis: SkillPackVisibility) {
 .pack-version {
   font-family: var(--agora-font-mono);
   font-size: 12px;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
 }
 
 .pack-desc {
@@ -333,7 +335,7 @@ function selectVisibility(vis: SkillPackVisibility) {
 }
 
 .pack-action-btn.is-secondary {
-  background: var(--agora-surface-hover);
+  background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
   border: 1px solid var(--agora-border);
 }
@@ -347,7 +349,7 @@ function selectVisibility(vis: SkillPackVisibility) {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--agora-surface);
+  background: var(--agora-surface-subtle);
   border: 1px solid var(--agora-border);
   font-size: 12.5px;
   color: var(--astryx-color-text-secondary);
@@ -372,12 +374,12 @@ function selectVisibility(vis: SkillPackVisibility) {
 }
 
 .pack-tab:hover {
-  background: var(--agora-surface-hover);
+  background: var(--agora-overlay-hover);
   color: var(--astryx-color-text-primary);
 }
 
 .pack-tab.is-active {
-  background: var(--agora-accent-soft);
+  background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
 }
 
@@ -386,7 +388,7 @@ function selectVisibility(vis: SkillPackVisibility) {
   flex-direction: column;
   border: 1px solid var(--agora-border);
   border-radius: 12px;
-  background: var(--agora-surface);
+  background: var(--agora-surface-subtle);
   overflow: hidden;
 }
 
@@ -409,7 +411,7 @@ function selectVisibility(vis: SkillPackVisibility) {
 }
 
 .skill-row:hover {
-  background: var(--agora-surface-hover);
+  background: var(--agora-overlay-hover);
 }
 
 .skill-row-main {
@@ -431,14 +433,14 @@ function selectVisibility(vis: SkillPackVisibility) {
 }
 
 .skill-row-arrow {
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
   flex-shrink: 0;
 }
 
 .option-card {
   border: 1px solid var(--agora-border);
   border-radius: 12px;
-  background: var(--agora-surface);
+  background: var(--agora-surface-subtle);
   overflow: hidden;
 }
 
@@ -484,7 +486,7 @@ function selectVisibility(vis: SkillPackVisibility) {
   padding: 14px 16px;
   border: 1px solid var(--agora-border);
   border-radius: 12px;
-  background: var(--agora-surface);
+  background: var(--agora-surface-subtle);
 }
 
 .listing-copy {
@@ -495,6 +497,6 @@ function selectVisibility(vis: SkillPackVisibility) {
 .pack-error {
   margin: 0;
   font-size: 12.5px;
-  color: var(--astryx-color-danger, #ef4444);
+  color: var(--astryx-color-text-error, #ef4444);
 }
 </style>

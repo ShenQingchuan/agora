@@ -175,13 +175,13 @@ function onArticleClick(event: MouseEvent) {
 }
 
 .skill-file-back:hover {
-  background: var(--agora-surface-hover);
+  background: var(--agora-overlay-hover);
   color: var(--astryx-color-text-primary);
 }
 
 .skill-file-pack {
   font-size: 13px;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
 }
 
 .skill-file-header h3 {
@@ -203,7 +203,7 @@ function onArticleClick(event: MouseEvent) {
   gap: 16px;
   border: 1px solid var(--agora-border);
   border-radius: 12px;
-  background: var(--agora-surface);
+  background: var(--agora-surface-subtle);
   min-height: 320px;
   max-height: 540px;
   overflow: hidden;
@@ -222,7 +222,7 @@ function onArticleClick(event: MouseEvent) {
   padding: 6px 8px 2px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -247,12 +247,12 @@ function onArticleClick(event: MouseEvent) {
 }
 
 .skill-file-link:hover {
-  background: var(--agora-surface-hover);
+  background: var(--agora-overlay-hover);
   color: var(--astryx-color-text-primary);
 }
 
 .skill-file-link.is-active {
-  background: var(--agora-accent-soft);
+  background: var(--agora-neutral);
   color: var(--astryx-color-text-primary);
   font-weight: 500;
 }
@@ -265,12 +265,12 @@ function onArticleClick(event: MouseEvent) {
 
 .skill-file-state {
   font-size: 13px;
-  color: var(--astryx-color-text-muted);
+  color: var(--astryx-color-text-secondary);
   padding: 24px 0;
 }
 
 .skill-file-state.is-error {
-  color: var(--astryx-color-danger, #ef4444);
+  color: var(--astryx-color-text-error, #ef4444);
 }
 
 .skill-file-plain {

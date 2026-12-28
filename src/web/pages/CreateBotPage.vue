@@ -81,7 +81,6 @@ async function handleSubmit() {
       <form class="create-card" @submit.prevent="handleSubmit">
         <header class="create-head">
           <h1>{{ t('createBot.title') }}</h1>
-          <p>{{ t('createBot.subtitle') }}</p>
         </header>
 
         <section class="create-field">
@@ -196,17 +195,10 @@ async function handleSubmit() {
 }
 
 .create-head h1 {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-
-.create-head p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--astryx-color-text-secondary);
 }
 
 .create-field {

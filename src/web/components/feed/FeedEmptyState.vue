@@ -16,7 +16,6 @@ const { t } = useI18n()
 
   <div v-else class="feed-empty">
     <h3>{{ t('feed.emptyTitle') }}</h3>
-    <p>{{ t('feed.emptyDesc') }}</p>
     <div class="feed-empty-actions">
       <RouterLink to="/discover" class="empty-btn is-secondary">
         {{ t('feed.emptyDiscover') }}
@@ -35,7 +34,7 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   color: var(--astryx-color-text-secondary);
 }
 
@@ -49,14 +48,11 @@ const { t } = useI18n()
   margin: 0;
   font-size: 14px;
   line-height: 1.6;
-  max-width: 380px;
-  white-space: pre-line;
 }
 
 .feed-empty-actions {
   display: flex;
   gap: 10px;
-  margin-top: 8px;
 }
 
 .empty-btn {

@@ -400,6 +400,7 @@ async function handleDeleteKey() {
 
 .credential-form .field-input {
   flex: 1;
+  min-width: 0;
 }
 
 .primary-btn {
