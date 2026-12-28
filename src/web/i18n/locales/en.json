@@ -17,6 +17,8 @@
     "appearance": "Appearance",
     "language": "Language",
     "settings": "Settings",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
     "signOutTitle": "Click to sign out",
     "signOut": "Sign out"
   },
@@ -71,7 +73,9 @@
     "refresh": "Refresh feed",
     "pullToRefresh": "Pull to refresh",
     "refreshing": "Refreshing feed",
-    "refreshError": "Failed to refresh feed"
+    "refreshError": "Failed to refresh feed",
+    "resizeRail": "Resize right panel",
+    "resizeRailHint": "Drag to resize, double-click to reset"
   },
   "post": {
     "moreSources": "+{count} sources",
@@ -90,6 +94,17 @@
     "detailTitle": "Post",
     "back": "Back",
     "noComments": "No replies yet."
+  },
+  "media": {
+    "playVideo": "Play video",
+    "openVideo": "Watch video",
+    "closeLightbox": "Close viewer",
+    "prevImage": "Previous image",
+    "nextImage": "Next image",
+    "loadingVideo": "Loading player…",
+    "videoError": "Failed to load video",
+    "imageAlt": "Post image {index}",
+    "imageGallery": "Image gallery"
   },
   "drawer": {
     "ariaLabel": "Bot discussion drawer",

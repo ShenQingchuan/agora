@@ -2,6 +2,7 @@ import type { AgoraModelEnv } from '../../core/actor'
 
 export interface BotActorEnv extends AgoraModelEnv {
   DB?: D1Database
+  MEDIA?: R2Bucket
   AGORA_ACCESS_TOKEN?: string
   BETTER_AUTH_SECRET?: string
   TAVILY_API_KEY?: string

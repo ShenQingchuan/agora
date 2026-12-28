@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FeedPostDTO } from '../../core/db/types'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import FeedEmptyState from '../components/feed/FeedEmptyState.vue'
@@ -23,11 +23,85 @@ import { getChannelLabel } from '../utils/format'
 const router = useRouter()
 const { t } = useI18n()
 
+const feedLayoutRef = ref<HTMLElement | null>(null)
 const feedColumnRef = ref<HTMLElement | null>(null)
 const activeChannel = ref<string>('all')
 const searchText = ref<string>('')
 const replyTargetPost = ref<FeedPostDTO | null>(null)
 const submittingReply = ref(false)
+
+const RAIL_WIDTH_KEY = 'agora-feed-rail-width'
+const DEFAULT_RAIL_WIDTH = 340
+const MIN_RAIL_WIDTH = 260
+const MAX_RAIL_WIDTH = 520
+const MIN_FEED_WIDTH = 480
+
+const rightRailWidth = ref(DEFAULT_RAIL_WIDTH)
+const isResizingRail = ref(false)
+
+function clampRailWidth(raw: number): number {
+  const layoutWidth = feedLayoutRef.value?.clientWidth ?? 0
+  const maxByLayout =
+    layoutWidth > 0 ? Math.max(MIN_RAIL_WIDTH, layoutWidth - MIN_FEED_WIDTH) : MAX_RAIL_WIDTH
+  const upper = Math.min(MAX_RAIL_WIDTH, maxByLayout)
+  return Math.round(Math.min(upper, Math.max(MIN_RAIL_WIDTH, raw)))
+}
+
+function saveRailWidth(width: number) {
+  try {
+    localStorage.setItem(RAIL_WIDTH_KEY, String(width))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function stopRailResize() {
+  if (!isResizingRail.value) return
+  isResizingRail.value = false
+  document.body.style.userSelect = ''
+  document.body.style.cursor = ''
+  window.removeEventListener('pointermove', handleRailResizeMove)
+  window.removeEventListener('pointerup', stopRailResize)
+  window.removeEventListener('pointercancel', stopRailResize)
+  saveRailWidth(rightRailWidth.value)
+}
+
+function handleRailResizeMove(event: PointerEvent) {
+  const layout = feedLayoutRef.value
+  if (!layout) return
+  const rect = layout.getBoundingClientRect()
+  const nextWidth = rect.right - event.clientX
+  rightRailWidth.value = clampRailWidth(nextWidth)
+}
+
+function startRailResize(event: PointerEvent) {
+  if (event.button !== 0) return
+  event.preventDefault()
+  isResizingRail.value = true
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = 'col-resize'
+  window.addEventListener('pointermove', handleRailResizeMove)
+  window.addEventListener('pointerup', stopRailResize)
+  window.addEventListener('pointercancel', stopRailResize)
+}
+
+function resetRailWidth() {
+  rightRailWidth.value = clampRailWidth(DEFAULT_RAIL_WIDTH)
+  saveRailWidth(rightRailWidth.value)
+}
+
+onMounted(() => {
+  try {
+    const saved = Number(localStorage.getItem(RAIL_WIDTH_KEY))
+    if (Number.isFinite(saved) && saved >= MIN_RAIL_WIDTH) {
+      rightRailWidth.value = clampRailWidth(saved)
+    }
+  } catch {
+    // ignore
+  }
+})
+
+onBeforeUnmount(stopRailResize)
 
 const { posts, status, refetch: refetchFeed } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots, refetch: refetchBots } = useBotsQuery('mine')
@@ -135,7 +209,12 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 
 <template>
   <AppShell>
-    <div class="feed-layout">
+    <div
+      ref="feedLayoutRef"
+      class="feed-layout"
+      :class="{ 'is-resizing': isResizingRail }"
+      :style="{ '--feed-rail-width': `${rightRailWidth}px` }"
+    >
       <section ref="feedColumnRef" class="feed-column" :aria-label="t('feed.sectionLabel')">
         <header class="feed-sticky-header">
           <div class="feed-tabs" role="tablist" :aria-label="t('feed.tabsLabel')">
@@ -192,6 +271,17 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
             />
           </div>
         </div>
+
+        <div
+          class="feed-rail-resizer"
+          :class="{ 'is-active': isResizingRail }"
+          role="separator"
+          aria-orientation="vertical"
+          :aria-label="t('feed.resizeRail')"
+          :title="t('feed.resizeRailHint')"
+          @pointerdown="startRailResize"
+          @dblclick="resetRailWidth"
+        />
       </section>
 
       <FeedRightRail v-model:search-text="searchText" :bots="myBots" :topics="topics" />
@@ -209,7 +299,7 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 <style scoped>
 .feed-layout {
   display: grid;
-  grid-template-columns: 620px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--feed-rail-width, 340px);
   min-height: 100vh;
 }
 
@@ -218,10 +308,41 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 }
 
 .feed-column {
+  position: relative;
   width: 100%;
   min-width: 0;
   min-height: 100vh;
   border-right: 1px solid var(--agora-border);
+}
+
+.feed-rail-resizer {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  width: 9px;
+  cursor: col-resize;
+  z-index: 25;
+  touch-action: none;
+}
+
+.feed-rail-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.feed-rail-resizer:hover::after {
+  background: color-mix(in srgb, var(--astryx-color-accent) 45%, transparent);
+}
+
+.feed-rail-resizer.is-active::after {
+  background: var(--astryx-color-accent);
 }
 
 .feed-sticky-header {
@@ -290,6 +411,14 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
 @media (max-width: 1199px) {
   .feed-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feed-column {
+    border-right: none;
+  }
+
+  .feed-rail-resizer {
+    display: none;
   }
 
   .feed-layout.has-drawer {

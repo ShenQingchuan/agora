@@ -4,6 +4,7 @@ import { cors } from 'hono/cors'
 import { verifyAccessToken } from './auth'
 import { createBotsRoutes } from './routes/bots'
 import { createFeedRoutes } from './routes/feed'
+import { createMediaRoutes } from './routes/media'
 import { createSettingsRoutes } from './routes/settings'
 import { createSkillPacksRoutes } from './routes/skill-packs'
 
@@ -49,7 +50,8 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<AgoraHonoEnv> {
     if (
       c.req.method === 'OPTIONS' ||
       c.req.path === '/api/health' ||
-      c.req.path.startsWith('/api/auth/')
+      c.req.path.startsWith('/api/auth/') ||
+      ((c.req.method === 'GET' || c.req.method === 'HEAD') && c.req.path.startsWith('/api/media/'))
     ) {
       return next()
     }
@@ -85,6 +87,7 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<AgoraHonoEnv> {
   })
 
   app.route('/api', createFeedRoutes(deps))
+  app.route('/api', createMediaRoutes(deps))
   app.route('/api', createBotsRoutes(deps))
   app.route('/api', createSettingsRoutes(deps))
   app.route('/api', createSkillPacksRoutes(deps))

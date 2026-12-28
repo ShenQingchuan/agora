@@ -62,6 +62,32 @@ export const postSources = sqliteTable(
   (table) => [index('idx_sources_post').on(table.postId, table.ord)],
 )
 
+export const postMedia = sqliteTable(
+  'post_media',
+  {
+    id: text('id').primaryKey(),
+    postId: text('post_id')
+      .notNull()
+      .references(() => feedPosts.id, { onDelete: 'cascade' }),
+    ord: integer('ord').notNull().default(0),
+    kind: text('kind').notNull(),
+    url: text('url').notNull(),
+    storageKey: text('storage_key'),
+    posterUrl: text('poster_url'),
+    posterKey: text('poster_key'),
+    mimeType: text('mime_type'),
+    alt: text('alt').notNull().default(''),
+    title: text('title').notNull().default(''),
+    author: text('author').notNull().default(''),
+    provider: text('provider').notNull().default(''),
+    durationSec: integer('duration_sec'),
+    width: integer('width'),
+    height: integer('height'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_media_post').on(table.postId, table.ord)],
+)
+
 export const bookmarks = sqliteTable(
   'bookmarks',
   {

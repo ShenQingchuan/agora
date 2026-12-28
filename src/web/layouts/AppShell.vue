@@ -7,7 +7,9 @@ import {
   Home,
   Monitor,
   Moon,
+  PanelLeftClose,
   Settings,
+  Sidebar,
   Sun,
 } from 'kubai-icons-vue/duotone'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -36,7 +38,9 @@ const router = useRouter()
 const session = useAuthSession()
 const { t } = useI18n()
 const { toggleLocale, currentLocale } = useLocale()
+const SIDENAV_COLLAPSED_KEY = 'agora-sidenav-collapsed'
 const colorScheme = ref<'system' | 'light' | 'dark'>('system')
+const userCollapsed = ref(false)
 const userMenuOpen = ref(false)
 const userMenuRef = ref<HTMLElement | null>(null)
 
@@ -91,11 +95,23 @@ function isActive(key: 'feed' | 'bots' | 'discover' | 'bookmarks'): boolean {
   return false
 }
 
+const canToggleSidenav = computed(() => !props.collapsed)
+
 const navMode = computed(() => {
-  if (props.collapsed) return 'rail'
+  if (props.collapsed || userCollapsed.value) return 'rail'
   if (props.compact) return 'compact'
   return 'full'
 })
+
+function toggleSidenav() {
+  if (props.collapsed) return
+  userCollapsed.value = !userCollapsed.value
+  try {
+    localStorage.setItem(SIDENAV_COLLAPSED_KEY, userCollapsed.value ? '1' : '0')
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function applyColorScheme(mode: 'system' | 'light' | 'dark') {
   colorScheme.value = mode
@@ -130,6 +146,9 @@ onMounted(() => {
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       applyColorScheme(saved)
     }
+    if (localStorage.getItem(SIDENAV_COLLAPSED_KEY) === '1') {
+      userCollapsed.value = true
+    }
   } catch {
     // ignore
   }
@@ -147,10 +166,23 @@ onBeforeUnmount(() => {
   <div class="agora-shell" :data-nav-mode="navMode" :data-flush="flushMain ? 'true' : 'false'">
     <aside class="agora-sidenav" :aria-label="t('nav.mainLabel')">
       <div class="agora-sidenav-inner">
-        <RouterLink to="/" class="agora-brand-link" title="Agora">
-          <AgoraLogo :size="28" />
-          <span class="agora-brand-text">Agora</span>
-        </RouterLink>
+        <div class="agora-brand-row">
+          <RouterLink to="/" class="agora-brand-link" title="Agora">
+            <AgoraLogo :size="28" />
+            <span class="agora-brand-text">Agora</span>
+          </RouterLink>
+          <button
+            v-if="canToggleSidenav"
+            type="button"
+            class="agora-collapse-btn"
+            :title="navMode === 'rail' ? t('nav.expandSidebar') : t('nav.collapseSidebar')"
+            :aria-label="navMode === 'rail' ? t('nav.expandSidebar') : t('nav.collapseSidebar')"
+            @click="toggleSidenav"
+          >
+            <Sidebar v-if="navMode === 'rail'" :size="18" color="currentColor" trigger="parent" />
+            <PanelLeftClose v-else :size="18" color="currentColor" trigger="parent" />
+          </button>
+        </div>
 
         <nav class="agora-nav-list">
           <RouterLink
@@ -332,13 +364,13 @@ onBeforeUnmount(() => {
 .agora-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   background: var(--agora-bg);
   color: var(--astryx-color-text-primary);
 }
 
 .agora-shell[data-nav-mode='compact'] {
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 216px minmax(0, 1fr);
 }
 
 .agora-shell[data-nav-mode='rail'] {
@@ -377,6 +409,14 @@ onBeforeUnmount(() => {
   padding: 18px 0;
 }
 
+.agora-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .agora-brand-link {
   display: inline-flex;
   align-items: center;
@@ -385,7 +425,45 @@ onBeforeUnmount(() => {
   border-radius: var(--astryx-radius-element);
   text-decoration: none;
   color: var(--astryx-color-text-primary);
-  margin-bottom: 12px;
+}
+
+.agora-collapse-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--astryx-radius-element);
+  background: transparent;
+  color: var(--agora-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 125ms ease,
+    color 125ms ease;
+}
+
+.agora-collapse-btn:hover {
+  background: var(--agora-overlay-hover);
+  color: var(--astryx-color-text-primary);
+}
+
+.agora-shell[data-nav-mode='rail'] .agora-brand-row {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.agora-shell[data-nav-mode='rail'] .agora-brand-link {
+  padding: 0;
+}
+
+.agora-shell[data-nav-mode='rail'] .agora-collapse-btn {
+  width: 36px;
+  height: 36px;
 }
 
 .agora-brand-text {
@@ -765,7 +843,8 @@ onBeforeUnmount(() => {
   .agora-nav-label,
   .agora-create-label,
   .agora-theme-label,
-  .agora-user-meta {
+  .agora-user-meta,
+  .agora-collapse-btn {
     display: none;
   }
 

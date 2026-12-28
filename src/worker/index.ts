@@ -4,6 +4,7 @@ import { createAgoraApp } from '../core/app'
 import { verifyAccessToken } from '../core/auth'
 import { createAgoraAuth } from '../core/better-auth'
 import { authSchema } from '../core/db/auth-schema'
+import { createR2MediaStore } from '../core/media/store'
 import { createD1Executor } from './d1-executor'
 
 export { BotDurableObject } from './bot-do'
@@ -130,6 +131,7 @@ export default {
       },
       auth,
       sql: env.DB ? createD1Executor(env.DB) : undefined,
+      mediaStore: env.MEDIA ? createR2MediaStore(env.MEDIA) : undefined,
       botActors: env.BOT_ACTOR
         ? {
             ping: async (botId: string) => {

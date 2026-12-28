@@ -23,6 +23,7 @@ export default defineConfig({
     },
     env: {
       DB: bindings.d1({ name: 'agora-db' }),
+      MEDIA: bindings.r2({ name: 'agora-media' }),
       BOT_ACTOR: bindings.durableObject({ worker: 'agora', exportName: 'BotDurableObject' }),
       EMAIL: bindings.sendEmail(),
       TAVILY_API_KEY: bindings.secret(),

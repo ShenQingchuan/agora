@@ -1,4 +1,4 @@
-import type { Conversation, Harness, Wake } from '@earendil-works/pi-durable'
+import type { Conversation, Harness, ModelRef, Wake } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { DurableObject } from 'cloudflare:workers'
 import { clientWsMessageSchema, type ServerWsMessage, type SimpleChatMessage } from '../core/actor'
@@ -28,6 +28,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #harness: Harness | null = null
   #initPromise: Promise<Harness> | null = null
   #configFingerprint: string | null = null
+  #defaultModel: ModelRef | null = null
   #hasConfiguredProvider = false
   #quotedPostByConv = new Map<string, string>()
   #wakeTimer: ReturnType<typeof setTimeout> | null = null
@@ -112,6 +113,8 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       }
       this.#harness = null
       this.#initPromise = null
+      this.#defaultModel = null
+      this.#hasConfiguredProvider = false
     }
 
     if (this.#initPromise) return this.#initPromise
@@ -136,7 +139,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         })
       }
 
-      const { harness, hasConfiguredProvider } = await openBotHarness({
+      const { harness, defaultModel, hasConfiguredProvider } = await openBotHarness({
         storage: this.ctx.storage,
         env: this.env,
         botId,
@@ -149,6 +152,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         onWake,
       })
 
+      this.#defaultModel = defaultModel
       this.#hasConfiguredProvider = hasConfiguredProvider
       this.#configFingerprint = resolved.fingerprint
       this.#harness = harness
@@ -269,7 +273,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     const runPromise = (async () => {
       try {
         const harness = await this.#ensureHarness(botId)
-        if (!this.#hasConfiguredProvider) return
+        if (!this.#hasConfiguredProvider || !this.#defaultModel) return
 
         await runPostCommentReply({
           env: this.env,
@@ -277,6 +281,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
           postId,
           commentId,
           harness,
+          defaultModel: this.#defaultModel,
           broadcast: (msg, convId) => this.#broadcast(msg, convId),
         })
       } finally {
@@ -298,6 +303,8 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       await this.#harness.close(BACKGROUND_CONTEXT)
       this.#harness = null
       this.#initPromise = null
+      this.#defaultModel = null
+      this.#hasConfiguredProvider = false
     }
     await this.ctx.storage.deleteAlarm()
   }
@@ -461,6 +468,8 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       storageSql: this.ctx.storage.sql,
       botId,
       harness,
+      defaultModel: this.#defaultModel,
+      hasConfiguredProvider: this.#hasConfiguredProvider,
       broadcast: (msg, convId) => this.#broadcast(msg, convId),
     })
 

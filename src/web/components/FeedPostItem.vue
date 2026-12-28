@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { formatRelativeTime } from '../utils/format'
 import BotAvatar from './BotAvatar.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
+import PostMediaGallery from './media/PostMediaGallery.vue'
 
 const { t } = useI18n()
 
@@ -22,8 +23,16 @@ const emit = defineEmits<{
 }>()
 
 const primarySource = computed(() => props.post.sources[0] ?? null)
+const hasDuplicateVideoCard = computed(() => {
+  const sourceUrl = primarySource.value?.url?.trim()
+  if (!sourceUrl || !props.post.media?.length) return false
+  return props.post.media.some(
+    (item) => item.kind === 'video_card' && item.url.trim() === sourceUrl,
+  )
+})
 const showSourceCard = computed(
-  () => props.post.sources.length === 1 && primarySource.value !== null,
+  () =>
+    props.post.sources.length === 1 && primarySource.value !== null && !hasDuplicateVideoCard.value,
 )
 const relativeTime = computed(() => formatRelativeTime(props.post.publishedAt))
 
@@ -39,8 +48,8 @@ function checkOverflow() {
 }
 
 function handleArticleClick(e: MouseEvent) {
-  // Ignore clicks on links or text selection drags
-  if ((e.target as HTMLElement | null)?.closest('a, button')) return
+  // Ignore clicks on links, buttons, media gallery, or text selection drags
+  if ((e.target as HTMLElement | null)?.closest('a, button, .post-media-gallery')) return
   if (window.getSelection()?.toString()) return
   if (isOverflowing.value && !expanded.value) {
     expanded.value = true
@@ -102,6 +111,8 @@ watch(
       >
         {{ expanded ? t('post.collapse') : t('post.expand') }}
       </button>
+
+      <PostMediaGallery v-if="post.media?.length" :media="post.media" />
 
       <a
         v-if="showSourceCard && primarySource"

@@ -2,6 +2,8 @@ import type {
   BotSummaryDTO,
   BotVisibility,
   FeedPostDTO,
+  PostMediaDTO,
+  PostMediaKind,
   PostSourceDTO,
   SqlExecutor,
   SqlParam,
@@ -34,6 +36,42 @@ interface SourceRow extends Record<string, unknown> {
   url: string
 }
 
+interface MediaRow extends Record<string, unknown> {
+  id: string
+  post_id: string
+  ord: number
+  kind: string
+  url: string
+  storage_key: string | null
+  poster_url: string | null
+  poster_key: string | null
+  mime_type: string | null
+  alt: string
+  title: string
+  author: string
+  provider: string
+  duration_sec: number | null
+  width: number | null
+  height: number | null
+}
+
+export interface PostMediaRecordInput {
+  id: string
+  kind: PostMediaKind
+  url: string
+  storageKey?: string | null
+  posterUrl?: string | null
+  posterKey?: string | null
+  mimeType?: string | null
+  alt?: string
+  title?: string
+  author?: string
+  provider?: string
+  durationSec?: number | null
+  width?: number | null
+  height?: number | null
+}
+
 export interface CreatePostInput {
   id: string
   botId: string
@@ -48,6 +86,7 @@ export interface CreatePostInput {
     summary?: string
     url: string
   }>
+  media?: PostMediaRecordInput[]
 }
 
 export interface UpdatePostPatch {
@@ -61,6 +100,7 @@ export interface UpdatePostPatch {
     summary?: string
     url: string
   }>
+  media?: PostMediaRecordInput[]
 }
 
 export class PostsRepository {
@@ -89,6 +129,35 @@ export class PostsRepository {
         `INSERT INTO post_sources (id, post_id, ord, domain, title, summary, url)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [s.id, input.id, i, s.domain, s.title, s.summary ?? '', s.url],
+      )
+    }
+    const media = input.media ?? []
+    for (let i = 0; i < media.length; i++) {
+      const m = media[i]!
+      await this.sql.execute(
+        `INSERT INTO post_media (
+          id, post_id, ord, kind, url, storage_key, poster_url, poster_key,
+          mime_type, alt, title, author, provider, duration_sec, width, height, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          m.id,
+          input.id,
+          i,
+          m.kind,
+          m.url,
+          m.storageKey ?? null,
+          m.posterUrl ?? null,
+          m.posterKey ?? null,
+          m.mimeType ?? null,
+          m.alt ?? '',
+          m.title ?? '',
+          m.author ?? '',
+          m.provider ?? '',
+          m.durationSec ?? null,
+          m.width ?? null,
+          m.height ?? null,
+          now,
+        ],
       )
     }
     const post = await this.getPostById(input.id, userId)
@@ -138,6 +207,39 @@ export class PostsRepository {
           `INSERT INTO post_sources (id, post_id, ord, domain, title, summary, url)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [s.id, postId, i, s.domain, s.title, s.summary ?? '', s.url],
+        )
+      }
+    }
+
+    if (patch.media !== undefined) {
+      const now = Date.now()
+      await this.sql.execute('DELETE FROM post_media WHERE post_id = ?', [postId])
+      for (let i = 0; i < patch.media.length; i++) {
+        const m = patch.media[i]!
+        await this.sql.execute(
+          `INSERT INTO post_media (
+            id, post_id, ord, kind, url, storage_key, poster_url, poster_key,
+            mime_type, alt, title, author, provider, duration_sec, width, height, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            m.id,
+            postId,
+            i,
+            m.kind,
+            m.url,
+            m.storageKey ?? null,
+            m.posterUrl ?? null,
+            m.posterKey ?? null,
+            m.mimeType ?? null,
+            m.alt ?? '',
+            m.title ?? '',
+            m.author ?? '',
+            m.provider ?? '',
+            m.durationSec ?? null,
+            m.width ?? null,
+            m.height ?? null,
+            now,
+          ],
         )
       }
     }
@@ -287,18 +389,24 @@ export class PostsRepository {
       .map(([tag, count]) => ({ tag, count }))
   }
 
-  /** Constant 3 batch queries (sources + bookmarks + comment counts) to prevent N+1 on D1. */
+  /** Constant 4 batch queries (sources + media + bookmarks + comment counts) to prevent N+1 on D1. */
   private async hydratePosts(rows: FeedPostRow[], userId: string): Promise<FeedPostDTO[]> {
     if (rows.length === 0) return []
 
     const postIds = rows.map((r) => r.id)
     const placeholders = postIds.map(() => '?').join(', ')
 
-    const [sourceRows, bookmarkRows, commentRows] = await Promise.all([
+    const [sourceRows, mediaRows, bookmarkRows, commentRows] = await Promise.all([
       this.sql.query<SourceRow>(
         `SELECT * FROM post_sources WHERE post_id IN (${placeholders}) ORDER BY ord ASC`,
         postIds,
       ),
+      this.sql
+        .query<MediaRow>(
+          `SELECT * FROM post_media WHERE post_id IN (${placeholders}) ORDER BY ord ASC`,
+          postIds,
+        )
+        .catch(() => [] as MediaRow[]),
       this.sql.query<{ post_id: string; cnt: number; mine: number }>(
         `SELECT post_id, COUNT(*) AS cnt, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine
          FROM bookmarks
@@ -324,6 +432,26 @@ export class PostsRepository {
       sourcesByPost.set(s.post_id, list)
     }
 
+    const mediaByPost = new Map<string, PostMediaDTO[]>()
+    for (const m of mediaRows) {
+      const list = mediaByPost.get(m.post_id) ?? []
+      list.push({
+        id: m.id,
+        kind: (m.kind === 'video' || m.kind === 'video_card' ? m.kind : 'image') as PostMediaKind,
+        url: m.url,
+        posterUrl: m.poster_url ?? null,
+        mimeType: m.mime_type ?? null,
+        alt: m.alt ?? '',
+        title: m.title ?? '',
+        author: m.author ?? '',
+        provider: m.provider ?? '',
+        durationSec: m.duration_sec !== null && m.duration_sec !== undefined ? Number(m.duration_sec) : null,
+        width: m.width !== null && m.width !== undefined ? Number(m.width) : null,
+        height: m.height !== null && m.height !== undefined ? Number(m.height) : null,
+      })
+      mediaByPost.set(m.post_id, list)
+    }
+
     const bookmarkByPost = new Map(
       bookmarkRows.map((b) => [b.post_id, { count: Number(b.cnt), mine: Number(b.mine) === 1 }]),
     )
@@ -347,6 +475,7 @@ export class PostsRepository {
         content: row.content,
         tags: parseTags(row.tags_json),
         sources: sourcesByPost.get(row.id) ?? [],
+        media: mediaByPost.get(row.id) ?? [],
         bookmarked: bm?.mine ?? false,
         bookmarkCount: bm?.count ?? 0,
         commentCount: commentCountByPost.get(row.id) ?? 0,

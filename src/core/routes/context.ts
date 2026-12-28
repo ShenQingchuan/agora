@@ -1,5 +1,6 @@
 import type { AgoraAuth } from '../better-auth'
 import type { SqlExecutor, SupportedModelProvider } from '../db/types'
+import type { MediaObjectStore } from '../media/store'
 import { z } from 'zod'
 import { AgoraRepository } from '../db/repositories'
 
@@ -20,6 +21,7 @@ export interface AgoraAppDeps {
   getEnvProviderApiKey?: (provider: SupportedModelProvider) => string | undefined
   auth?: AgoraAuth
   sql?: SqlExecutor
+  mediaStore?: MediaObjectStore
   botActors?: BotActorGateway
 }
 

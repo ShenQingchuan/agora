@@ -47,6 +47,23 @@ export interface PostSourceDTO {
   url: string
 }
 
+export type PostMediaKind = 'image' | 'video' | 'video_card'
+
+export interface PostMediaDTO {
+  id: string
+  kind: PostMediaKind
+  url: string
+  posterUrl: string | null
+  mimeType: string | null
+  alt: string
+  title: string
+  author: string
+  provider: string
+  durationSec: number | null
+  width: number | null
+  height: number | null
+}
+
 export interface PostCommentDTO {
   id: string
   postId: string
@@ -67,6 +84,7 @@ export interface FeedPostDTO {
   content: string
   tags: string[]
   sources: PostSourceDTO[]
+  media: PostMediaDTO[]
   bookmarked: boolean
   bookmarkCount: number
   commentCount: number

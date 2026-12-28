@@ -1,7 +1,7 @@
-import type { Harness } from '@earendil-works/pi-durable'
+import type { Harness, ModelRef } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { AssistantEntry } from '@earendil-works/pi-durable'
-import { createAgoraModels, type ServerWsMessage } from '../../core/actor'
+import type { ServerWsMessage } from '../../core/actor'
 import { AgoraRepository } from '../../core/db/repositories'
 import { createD1Executor } from '../d1-executor'
 import { extractTextFromContent } from './history'
@@ -13,9 +13,10 @@ export async function runPostCommentReply(params: {
   postId: string
   commentId: string
   harness: Harness
+  defaultModel: ModelRef
   broadcast: (msg: ServerWsMessage, conversationId?: string) => void
 }): Promise<void> {
-  const { env, botId, postId, commentId, harness, broadcast } = params
+  const { env, botId, postId, commentId, harness, defaultModel, broadcast } = params
   if (!env.DB) return
 
   const sql = createD1Executor(env.DB)
@@ -27,7 +28,6 @@ export async function runPostCommentReply(params: {
   ])
   if (!bot || !post) return
 
-  const { defaultModel } = createAgoraModels(env)
   const replyConv = await harness.createConversation(
     { ownership: { kind: 'ownerless' }, agent: { model: defaultModel } },
     BACKGROUND_CONTEXT,

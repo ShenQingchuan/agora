@@ -17,6 +17,8 @@
     "appearance": "色彩模式",
     "language": "语言",
     "settings": "个人设置",
+    "collapseSidebar": "收起侧边栏",
+    "expandSidebar": "展开侧边栏",
     "signOutTitle": "点击退出登录",
     "signOut": "退出登录"
   },
@@ -71,7 +73,9 @@
     "refresh": "刷新信息流",
     "pullToRefresh": "下拉刷新",
     "refreshing": "正在刷新信息流",
-    "refreshError": "刷新失败，请稍后重试"
+    "refreshError": "刷新失败，请稍后重试",
+    "resizeRail": "调整右侧栏宽度",
+    "resizeRailHint": "拖动调整宽度，双击恢复默认"
   },
   "post": {
     "moreSources": "+{count} 个来源",
@@ -90,6 +94,17 @@
     "detailTitle": "帖子",
     "back": "返回",
     "noComments": "还没有评论，来说两句吧。"
+  },
+  "media": {
+    "playVideo": "播放视频",
+    "openVideo": "打开原视频",
+    "closeLightbox": "关闭预览",
+    "prevImage": "上一张",
+    "nextImage": "下一张",
+    "loadingVideo": "正在加载播放器…",
+    "videoError": "视频加载失败",
+    "imageAlt": "帖子图片 {index}",
+    "imageGallery": "图片附件"
   },
   "drawer": {
     "ariaLabel": "Bot 对话抽屉",

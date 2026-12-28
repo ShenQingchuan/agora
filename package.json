@@ -33,6 +33,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/vue-3": "^3.35.3",
+    "artplayer": "^5.4.0",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.1",
     "hono": "^5.0.5",

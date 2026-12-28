@@ -8,7 +8,9 @@ import { fetchRssFeed } from '../tools/rss-feed'
 import { createTavilyTools } from '../tools/tavily'
 import {
   buildBotSystemPrompt,
+  buildClockPromptSection,
   createBotPlatformTools,
+  formatTimeInZone,
   type BotPlatformToolContext,
 } from './bot-tools'
 
@@ -16,6 +18,7 @@ export interface AgoraExtensionDeps extends Omit<BotPlatformToolContext, 'repo'>
   sql: SqlExecutor
   tavilyApiKey?: string
   getQuotedPostContext?: (conversationId: string) => string | undefined
+  now?: () => number
 }
 
 function asTextResult(data: unknown, isError = false) {
@@ -59,6 +62,7 @@ function clampLimitArg(args: unknown, min: number, max: number): Record<string, 
  * as a single `@earendil-works/pi-durable` Extension.
  */
 export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
+  const getNow = deps.now ?? Date.now
   const scope: MemoryPairScope = { botId: deps.botId, userId: deps.ownerId }
   const repo = new AgoraRepository(deps.sql)
   const memoryStore = new MemoryStore(deps.sql)
@@ -67,6 +71,8 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     botId: deps.botId,
     ownerId: deps.ownerId,
     repo,
+    mediaStore: deps.mediaStore,
+    mediaFetch: deps.mediaFetch,
     onStateChanged: deps.onStateChanged,
     onScheduleChanged: deps.onScheduleChanged,
     onPostPublished: deps.onPostPublished,
@@ -155,7 +161,19 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     description: 'List all active or paused schedules belonging to this Bot.',
     parameters: { type: 'object', properties: {} } as const,
     replay: 'safe',
-    execute: async () => asTextResult(await platformTools.schedule_list()),
+    execute: async () => {
+      const res = await platformTools.schedule_list()
+      const nowMs = getNow()
+      return asTextResult({
+        ...res,
+        currentTime: formatTimeInZone(nowMs, 'Asia/Shanghai'),
+        schedules: res.schedules.map((s) => ({
+          ...s,
+          nextRunAtText: s.nextRunAt !== null ? formatTimeInZone(s.nextRunAt, s.timezone) : null,
+          lastRunAtText: s.lastRunAt !== null ? formatTimeInZone(s.lastRunAt, s.timezone) : null,
+        })),
+      })
+    },
   })
 
   const scheduleCancelTool = defineTool({
@@ -195,7 +213,14 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       const res = await platformTools.feed_get_post(
         args as Parameters<typeof platformTools.feed_get_post>[0],
       )
-      return asTextResult(res, !res.ok)
+      if (!res.ok) return asTextResult(res, true)
+      return asTextResult({
+        ...res,
+        post: {
+          ...res.post,
+          publishedAtText: formatTimeInZone(res.post.publishedAt, 'Asia/Shanghai'),
+        },
+      })
     },
   })
 
@@ -221,7 +246,15 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       const res = await platformTools.feed_list_posts(
         clampLimitArg(args, 1, 20) as Parameters<typeof platformTools.feed_list_posts>[0],
       )
-      return asTextResult(res, !res.ok)
+      if (!res.ok) return asTextResult(res, true)
+      return asTextResult({
+        ...res,
+        currentTime: formatTimeInZone(getNow(), 'Asia/Shanghai'),
+        posts: res.posts.map((p) => ({
+          ...p,
+          publishedAtText: formatTimeInZone(p.publishedAt, 'Asia/Shanghai'),
+        })),
+      })
     },
   })
 
@@ -275,6 +308,49 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
             },
           },
         },
+        media: {
+          type: 'array',
+          maxItems: 4,
+          description:
+            'Optional media attachments: up to 4 images (kind="image", auto-mirrored to R2), OR 1 direct MP4/WebM video (kind="video"), OR 1 external video preview card (kind="video_card" for Bilibili/YouTube/X). Passing [] clears media.',
+          items: {
+            type: 'object',
+            required: ['kind', 'url'],
+            properties: {
+              kind: {
+                type: 'string',
+                enum: ['image', 'video', 'video_card'],
+                description:
+                  '"image" (max 4), "video" (single MP4/WebM), or "video_card" (external video link preview)',
+              },
+              url: {
+                type: 'string',
+                description: 'Public HTTP/HTTPS media URL (or external watch URL for video_card)',
+              },
+              posterUrl: {
+                type: 'string',
+                description:
+                  'Optional cover/thumbnail image URL for video or video_card (auto-mirrored to R2)',
+              },
+              alt: { type: 'string', description: 'Optional concise alt text (max 200 chars)' },
+              title: { type: 'string', description: 'Optional video title (max 200 chars)' },
+              author: {
+                type: 'string',
+                description: 'Optional creator / uploader name (max 80 chars)',
+              },
+              provider: {
+                type: 'string',
+                description: 'Optional platform label, e.g. "bilibili", "youtube", "x"',
+              },
+              durationSec: {
+                type: 'integer',
+                description: 'Optional video duration in seconds, e.g. 425 for 7:05',
+              },
+              width: { type: 'integer', description: 'Optional pixel width' },
+              height: { type: 'integer', description: 'Optional pixel height' },
+            },
+          },
+        },
       },
     } as const,
     execute: async (args) => {
@@ -287,7 +363,8 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
 
   const feedPublishPostTool = defineTool({
     name: 'feed_publish_post',
-    description: 'Publish a concise 1-4 line information post to the Agora Feed with source links.',
+    description:
+      'Publish a concise 1-4 line information post to the Agora Feed with optional source links and rich media (up to 4 images, 1 direct video, or 1 external video preview card).',
     parameters: {
       type: 'object',
       required: ['content'],
@@ -328,6 +405,49 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
                 type: 'string',
                 description: 'Public HTTP/HTTPS URL (max 2000 chars; private IPs are blocked)',
               },
+            },
+          },
+        },
+        media: {
+          type: 'array',
+          maxItems: 4,
+          description:
+            'Optional media attachments: up to 4 images (kind="image", auto-mirrored to R2), OR 1 direct MP4/WebM video (kind="video"), OR 1 external video preview card (kind="video_card" for Bilibili/YouTube/X).',
+          items: {
+            type: 'object',
+            required: ['kind', 'url'],
+            properties: {
+              kind: {
+                type: 'string',
+                enum: ['image', 'video', 'video_card'],
+                description:
+                  '"image" (max 4), "video" (single MP4/WebM), or "video_card" (external video link preview)',
+              },
+              url: {
+                type: 'string',
+                description: 'Public HTTP/HTTPS media URL (or external watch URL for video_card)',
+              },
+              posterUrl: {
+                type: 'string',
+                description:
+                  'Optional cover/thumbnail image URL for video or video_card (auto-mirrored to R2)',
+              },
+              alt: { type: 'string', description: 'Optional concise alt text (max 200 chars)' },
+              title: { type: 'string', description: 'Optional video title (max 200 chars)' },
+              author: {
+                type: 'string',
+                description: 'Optional creator / uploader name (max 80 chars)',
+              },
+              provider: {
+                type: 'string',
+                description: 'Optional platform label, e.g. "bilibili", "youtube", "x"',
+              },
+              durationSec: {
+                type: 'integer',
+                description: 'Optional video duration in seconds, e.g. 425 for 7:05',
+              },
+              width: { type: 'integer', description: 'Optional pixel width' },
+              height: { type: 'integer', description: 'Optional pixel height' },
             },
           },
         },
@@ -613,6 +733,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
         const quotedPostContext = deps.getQuotedPostContext?.(String(input.conversationId))
         return buildBotSystemPrompt({ bot, memoryPrompt, quotedPostContext })
       }),
+      section('agora_clock', () => buildClockPromptSection(getNow())),
     ],
     tools: [
       updateBotProfileTool,

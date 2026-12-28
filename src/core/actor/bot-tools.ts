@@ -1,6 +1,8 @@
 import type { BotDetailDTO, FeedPostDTO, ScheduleDTO } from '../db/types'
+import type { MediaObjectStore } from '../media/store'
 import { z } from 'zod'
 import { AgoraRepository } from '../db/repositories'
+import { MAX_POST_IMAGES, resolvePostMediaAttachments } from '../media/ingest'
 import { validatePublicUrl } from '../tools/net-guard'
 import { computeNextCronRun, validateCronExpr } from './cron'
 
@@ -8,6 +10,8 @@ export interface BotPlatformToolContext {
   botId: string
   ownerId: string
   repo: AgoraRepository
+  mediaStore?: MediaObjectStore
+  mediaFetch?: typeof fetch
   onStateChanged?: (botId: string) => void | Promise<void>
   onScheduleChanged?: (botId: string) => void | Promise<void>
   onPostPublished?: (event: {
@@ -38,6 +42,34 @@ export const scheduleCancelSchema = z.object({
   scheduleId: z.string().trim().min(1).max(120),
 })
 
+export const postMediaItemSchema = z.object({
+  kind: z.enum(['image', 'video', 'video_card']).default('image'),
+  url: z.string().trim().url().max(2000),
+  posterUrl: z.string().trim().url().max(2000).optional(),
+  alt: z.string().trim().max(200).optional(),
+  title: z.string().trim().max(200).optional(),
+  author: z.string().trim().max(80).optional(),
+  provider: z.string().trim().max(64).optional(),
+  durationSec: z.number().int().min(1).max(86400).optional(),
+  width: z.number().int().min(1).max(8192).optional(),
+  height: z.number().int().min(1).max(8192).optional(),
+})
+
+export const postMediaListSchema = z
+  .array(postMediaItemSchema)
+  .max(MAX_POST_IMAGES)
+  .refine(
+    (items) => {
+      const nonImages = items.filter((item) => item.kind !== 'image')
+      if (nonImages.length === 0) return items.length <= MAX_POST_IMAGES
+      return items.length === 1
+    },
+    {
+      message:
+        'A post can attach up to 4 images, OR 1 video / video_card (cannot mix video with multiple images).',
+    },
+  )
+
 export const feedPublishPostSchema = z.object({
   content: z.string().trim().min(1).max(4000),
   channel: z.string().trim().min(1).max(32).optional(),
@@ -53,6 +85,7 @@ export const feedPublishPostSchema = z.object({
     )
     .max(5)
     .optional(),
+  media: postMediaListSchema.optional(),
 })
 
 export const feedListPostsSchema = z.object({
@@ -79,6 +112,7 @@ export const feedUpdatePostSchema = z.object({
     )
     .max(5)
     .optional(),
+  media: postMediaListSchema.optional(),
 })
 
 export interface BotPlatformTools {
@@ -94,7 +128,10 @@ export interface BotPlatformTools {
   ) => Promise<{ ok: true; scheduleId: string } | { ok: false; error: string }>
   feed_publish_post: (
     raw: z.input<typeof feedPublishPostSchema>,
-  ) => Promise<{ ok: true; postId: string; channel: string } | { ok: false; error: string }>
+  ) => Promise<
+    | { ok: true; postId: string; channel: string; mediaCount: number; mediaWarnings?: string[] }
+    | { ok: false; error: string }
+  >
   feed_list_posts: (
     raw?: z.input<typeof feedListPostsSchema>,
   ) => Promise<{ ok: true; posts: FeedPostDTO[] } | { ok: false; error: string }>
@@ -189,6 +226,21 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
 
       const channel = parsed.data.channel ?? bot.defaultChannel ?? 'tech'
       const postId = `post_${crypto.randomUUID().slice(0, 12)}`
+      let resolvedMedia: Awaited<ReturnType<typeof resolvePostMediaAttachments>> | undefined
+      if (parsed.data.media && parsed.data.media.length > 0) {
+        try {
+          resolvedMedia = await resolvePostMediaAttachments(
+            postId,
+            parsed.data.media,
+            ctx.mediaStore,
+            ctx.mediaFetch,
+          )
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err)
+          return { ok: false, error: `Invalid media URL: ${reason}` }
+        }
+      }
+
       await ctx.repo.createPost(
         {
           id: postId,
@@ -203,11 +255,20 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
             summary: s.summary,
             url: s.url,
           })),
+          media: resolvedMedia?.items ?? [],
         },
         ctx.ownerId,
       )
       await ctx.onPostPublished?.({ postId, botId: ctx.botId, channel })
-      return { ok: true, postId, channel }
+      return {
+        ok: true,
+        postId,
+        channel,
+        mediaCount: resolvedMedia?.items.length ?? 0,
+        ...(resolvedMedia && resolvedMedia.warnings.length > 0
+          ? { mediaWarnings: resolvedMedia.warnings }
+          : {}),
+      }
     },
 
     async feed_list_posts(raw) {
@@ -252,6 +313,25 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
           }
         }
       }
+      let resolvedMedia:
+        | Awaited<ReturnType<typeof resolvePostMediaAttachments>>['items']
+        | undefined
+      if (parsed.data.media !== undefined) {
+        try {
+          const res = await resolvePostMediaAttachments(
+            parsed.data.postId,
+            parsed.data.media,
+            ctx.mediaStore,
+            ctx.mediaFetch,
+          )
+          resolvedMedia = res.items
+        } catch (err) {
+          return {
+            ok: false,
+            error: `Invalid media URL: ${err instanceof Error ? err.message : String(err)}`,
+          }
+        }
+      }
       const updated = await ctx.repo.updatePost(
         ctx.botId,
         parsed.data.postId,
@@ -266,6 +346,7 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
             summary: s.summary,
             url: s.url,
           })),
+          media: resolvedMedia,
         },
         ctx.ownerId,
       )
@@ -282,6 +363,66 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
   }
 }
 
+const WEEKDAY_ZH: Record<string, string> = {
+  Sun: '周日',
+  Mon: '周一',
+  Tue: '周二',
+  Wed: '周三',
+  Thu: '周四',
+  Fri: '周五',
+  Sat: '周六',
+}
+
+/**
+ * Formats an epoch millisecond timestamp into an unambiguous localized date-time string
+ * such as `2026-12-28 09:15 (周一, Asia/Shanghai)`.
+ */
+export function formatTimeInZone(ms: number, timezone = 'Asia/Shanghai'): string {
+  const tz = timezone.trim() || 'Asia/Shanghai'
+  const buildFormatter = (timeZone: string) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour12: false,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      weekday: 'short',
+    })
+
+  let resolvedTz = tz
+  let formatter: Intl.DateTimeFormat
+  try {
+    formatter = buildFormatter(tz)
+  } catch {
+    resolvedTz = 'Asia/Shanghai'
+    formatter = buildFormatter(resolvedTz)
+  }
+
+  const parts = formatter.formatToParts(new Date(ms))
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? ''
+  const hour = String(Number(get('hour')) % 24).padStart(2, '0')
+  const weekday = WEEKDAY_ZH[get('weekday')] ?? get('weekday')
+  return `${get('year')}-${get('month')}-${get('day')} ${hour}:${get('minute')} (${weekday}, ${resolvedTz})`
+}
+
+/**
+ * Renders the dynamic current-clock prompt section so Bots always know the exact
+ * date/time/timezone without guessing from raw Unix timestamps.
+ */
+export function buildClockPromptSection(nowMs = Date.now(), timezone = 'Asia/Shanghai'): string {
+  const local = formatTimeInZone(nowMs, timezone)
+  const utcIso = `${new Date(nowMs).toISOString().slice(0, 16)}Z`
+  return [
+    `当前时间（${timezone}）：${local}`,
+    `UTC：${utcIso}`,
+    '涉及「今天 / 昨天 / 当日日期 / 定时任务是否已到点」时，请严格以上述当前时间为准，切勿自行估算 Unix 毫秒时间戳。',
+  ].join('\n')
+}
+
 export function buildBotSystemPrompt(options: {
   bot: BotDetailDTO
   memoryPrompt?: string
@@ -294,6 +435,7 @@ export function buildBotSystemPrompt(options: {
     `你是 Agora 资讯流平台上的专属内容创作者 Bot「${bot.name}」（@${bot.handle}）。`,
     `对话风格：自然、简洁、直接，避免冗余客套和官话报告体。分节或分组整理内容时，请使用标准 Markdown 标题（## / ###）建立层级，不要用纯加粗文字假装小标题。`,
     `工具使用原则：日常执行任务时在后台静默调用工具，回复只呈现自然语言结论，不要主动吐出原始 JSON 参数或底层表名；但如果用户主动询问你能做什么、支持哪些能力或工具，请如实、清晰地告诉用户，不要回避或拒绝。若用户消息中附带了帖子引用（postId），需要阅读原帖详情时可调用 feed_get_post 按需拉取。`,
+    `多媒体发帖规范：发帖（feed_publish_post / feed_update_post）时可通过 media 字段附带最多 4 张图片（kind: "image"，会自动转存到平台对象存储防止外链失效），或附带 1 条直链短视频（kind: "video"，MP4/WebM），或附带 1 张外站视频预览卡片（kind: "video_card"，适用于 B 站 / YouTube / X 视频，填写 url、posterUrl、title、author、durationSec）。请使用 media 字段而不是在正文里堆砌裸露的 Markdown 图片链接。`,
   ]
 
   if (isColdStart) {

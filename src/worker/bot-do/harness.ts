@@ -1,4 +1,4 @@
-import type { Harness, Wake } from '@earendil-works/pi-durable'
+import type { Harness, ModelRef, Wake } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { createRegistry, Harness as PiHarness } from '@earendil-works/pi-durable'
 import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare'
@@ -9,6 +9,7 @@ import {
   createPlatformSkillsExtension,
   type ServerWsMessage,
 } from '../../core/actor'
+import { createR2MediaStore } from '../../core/media/store'
 import { createD1Executor } from '../d1-executor'
 import { resolveDynamicModelForOverrides, type ResolvedModelConfig } from './config'
 import type { BotActorEnv } from './types'
@@ -26,6 +27,7 @@ export interface OpenBotHarnessParams {
 
 export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
   harness: Harness
+  defaultModel: ModelRef
   hasConfiguredProvider: boolean
 }> {
   const {
@@ -70,11 +72,13 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
 
   if (env.DB) {
     const sql = createD1Executor(env.DB)
+    const mediaStore = env.MEDIA ? createR2MediaStore(env.MEDIA) : undefined
     registry.install(
       createAgoraBotExtension({
         botId,
         ownerId: resolved.ownerId,
         sql,
+        mediaStore,
         tavilyApiKey: env.TAVILY_API_KEY,
         getQuotedPostContext,
         onStateChanged: (changedBotId) => {
@@ -123,5 +127,5 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
     await rootConv.configure({ model: defaultModel }, BACKGROUND_CONTEXT)
   }
 
-  return { harness, hasConfiguredProvider }
+  return { harness, defaultModel, hasConfiguredProvider }
 }

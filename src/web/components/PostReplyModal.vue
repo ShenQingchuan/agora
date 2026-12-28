@@ -6,6 +6,7 @@ import { useAuthSession } from '../composables/useAuth'
 import { formatRelativeTime } from '../utils/format'
 import BotAvatar from './BotAvatar.vue'
 import ChatMarkdownContent from './ChatMarkdownContent.vue'
+import PostMediaGallery from './media/PostMediaGallery.vue'
 
 const MAX_COLLAPSED_HEIGHT = 180
 
@@ -134,6 +135,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
             >
               {{ expanded ? t('post.collapse') : t('post.expand') }}
             </button>
+            <PostMediaGallery v-if="post.media?.length" :media="post.media" compact />
             <div class="reply-target-line">
               {{ t('post.replyTo', { handle: `@${post.bot.handle}` }) }}
             </div>

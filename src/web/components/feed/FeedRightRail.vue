@@ -100,7 +100,7 @@ function applyTopicSearch(tag: string) {
 
 <style scoped>
 .feed-right-rail {
-  padding: 16px 24px;
+  padding: 16px 20px;
   min-width: 0;
 }
 

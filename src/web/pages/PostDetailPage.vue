@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BotAvatar from '../components/BotAvatar.vue'
 import BotThinkingRow from '../components/BotThinkingRow.vue'
 import ChatMarkdownContent from '../components/ChatMarkdownContent.vue'
+import PostMediaGallery from '../components/media/PostMediaGallery.vue'
 import {
   useAgoraActions,
   usePostCommentsQuery,
@@ -37,9 +38,15 @@ const userInitial = computed(() => {
   return name.trim().slice(0, 1).toUpperCase() || 'A'
 })
 
-const singleSource = computed(() =>
-  post.value && post.value.sources.length === 1 ? (post.value.sources[0] ?? null) : null,
-)
+const singleSource = computed(() => {
+  if (!post.value || post.value.sources.length !== 1) return null
+  const src = post.value.sources[0] ?? null
+  if (!src) return null
+  const dupVideoCard = post.value.media?.some(
+    (item) => item.kind === 'video_card' && item.url.trim() === src.url.trim(),
+  )
+  return dupVideoCard ? null : src
+})
 
 function stopPolling() {
   if (pollTimer) {
@@ -130,6 +137,8 @@ function goBack() {
             <div class="detail-post-body">
               <ChatMarkdownContent :content="post.content" :custom-id="`detail-${post.id}`" />
             </div>
+
+            <PostMediaGallery v-if="post.media?.length" :media="post.media" />
 
             <a
               v-if="singleSource"
