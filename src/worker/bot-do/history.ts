@@ -1,8 +1,275 @@
-import type { Conversation } from '@earendil-works/pi-durable'
+import type { Conversation, Cursor, EntryId } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { AssistantEntry, defineEntry, UserEntry } from '@earendil-works/pi-durable'
 import type { SimpleChatMessage } from '../../core/actor'
 import { BOOTSTRAP_MARKER } from './types'
+
+export const DEFAULT_HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000
+
+export interface SimpleHistoryPage {
+  messages: SimpleChatMessage[]
+  hasMore: boolean
+  nextBeforeEntryId?: string
+  foldedOlderCount: number
+  foldedOlderHasMore: boolean
+}
+
+export interface LoadSimpleHistoryPageOptions {
+  limit?: number
+  beforeEntryId?: string
+  recentWindowMs?: number
+  nowMs?: number
+}
+
+function projectEntryToMessage(entry: unknown): {
+  entryId: number
+  message: SimpleChatMessage
+} | null {
+  if (!entry || typeof entry !== 'object') return null
+  const record = entry as { id: string | number; kind?: string; timestamp?: number }
+  const entryId = Number(record.id)
+  if (!Number.isSafeInteger(entryId)) return null
+
+  if (record.kind === UserEntry.kind) {
+    const userEntry = entry as unknown as {
+      id: string | number
+      timestamp?: number
+      model?:
+        | { content?: unknown; timestamp?: number }
+        | Array<{ content?: unknown; timestamp?: number }>
+    }
+    const modelItems = Array.isArray(userEntry.model)
+      ? userEntry.model
+      : userEntry.model
+        ? [userEntry.model]
+        : []
+    const text = modelItems
+      .map((m) => extractTextFromContent(m?.content))
+      .join('')
+      .trim()
+    if (!text || text.startsWith(BOOTSTRAP_MARKER)) return null
+    return {
+      entryId,
+      message: {
+        id: String(userEntry.id),
+        role: 'user',
+        content: text,
+        createdAt: modelItems[0]?.timestamp ?? userEntry.timestamp ?? Date.now(),
+      },
+    }
+  }
+
+  if (record.kind === AssistantEntry.kind) {
+    const assistantEntry = entry as unknown as {
+      id: string | number
+      timestamp?: number
+      model?: Array<{ content?: unknown; timestamp?: number }>
+    }
+    const modelItems = assistantEntry.model ?? []
+    if (modelItems.some((m) => hasMurmurToolCall(m?.content))) {
+      return null
+    }
+    const text = modelItems
+      .map((m) => extractTextFromContent(m?.content))
+      .join('')
+      .trim()
+    if (!text) return null
+    return {
+      entryId,
+      message: {
+        id: String(assistantEntry.id),
+        role: 'bot',
+        content: text,
+        createdAt: assistantEntry.model?.[0]?.timestamp ?? assistantEntry.timestamp ?? Date.now(),
+      },
+    }
+  }
+
+  if (ScheduleReportEntry.is(entry as never)) {
+    const reportText = (entry as { data: ScheduleReportData }).data.text.trim()
+    if (!reportText) return null
+    return {
+      entryId,
+      message: {
+        id: String(record.id),
+        role: 'bot',
+        content: reportText,
+        createdAt: (entry as { data: ScheduleReportData }).data.createdAt || Date.now(),
+      },
+    }
+  }
+
+  return null
+}
+
+/**
+ * Loads chat history in pages:
+ * - Initial load (no `beforeEntryId`): loads at most `recentWindowMs` (default 24h) of messages
+ *   and stops right after crossing the 24h boundary, returning `foldedOlderCount` + `nextBeforeEntryId`
+ *   for the manual "Collapsed N(+) messages older than 24h" button.
+ * - Earlier page (`beforeEntryId` set): loads up to `limit` older visible messages using `maxEntryId`
+ *   cursor pagination for the manual "Earlier messages" button.
+ */
+export async function loadSimpleHistoryPage(
+  conv: Conversation,
+  options: LoadSimpleHistoryPageOptions = {},
+): Promise<SimpleHistoryPage> {
+  const limit = Math.max(1, Math.min(100, options.limit ?? 50))
+  const batchSize = Math.max(24, Math.min(80, limit))
+  const nowMs = options.nowMs ?? Date.now()
+
+  // Mode B: explicit earlier page load (clicked "collapsed >24h" or "earlier messages")
+  if (options.beforeEntryId !== undefined) {
+    const parsedMax = Number(options.beforeEntryId)
+    if (!Number.isSafeInteger(parsedMax) || parsedMax < 0) {
+      return {
+        messages: [],
+        hasMore: false,
+        foldedOlderCount: 0,
+        foldedOlderHasMore: false,
+      }
+    }
+
+    const collected: Array<{ entryId: number; message: SimpleChatMessage }> = []
+    let cursor: Cursor | undefined
+    let hasMoreVisible = false
+
+    for (let rounds = 0; rounds < 8; rounds++) {
+      const page = await conv.entries(
+        { order: 'descending', maxEntryId: parsedMax as EntryId },
+        batchSize,
+        cursor,
+        BACKGROUND_CONTEXT,
+      )
+      for (const entry of page.items) {
+        const projected = projectEntryToMessage(entry)
+        if (!projected) continue
+        if (collected.length < limit) {
+          collected.push(projected)
+        } else {
+          hasMoreVisible = true
+          break
+        }
+      }
+      if (hasMoreVisible || !page.next) {
+        if (!hasMoreVisible && page.next && collected.length >= limit) {
+          hasMoreVisible = true
+        }
+        break
+      }
+      cursor = page.next
+    }
+
+    const oldestEntryId = collected.at(-1)?.entryId
+    return {
+      messages: collected.map((c) => c.message).reverse(),
+      hasMore: hasMoreVisible && oldestEntryId !== undefined && oldestEntryId > 0,
+      nextBeforeEntryId:
+        hasMoreVisible && oldestEntryId !== undefined && oldestEntryId > 0
+          ? String(oldestEntryId - 1)
+          : undefined,
+      foldedOlderCount: 0,
+      foldedOlderHasMore: false,
+    }
+  }
+
+  // Mode A: initial load capped to the recent 24-hour window
+  const cutoffMs =
+    options.recentWindowMs === undefined
+      ? nowMs - DEFAULT_HISTORY_WINDOW_MS
+      : nowMs - options.recentWindowMs
+  const recent: Array<{ entryId: number; message: SimpleChatMessage }> = []
+  let foldedOlderCount = 0
+  let foldedOlderHasMore = false
+  let firstOlderEntryId: number | undefined
+  let hitLimitWithinWindow = false
+  let cursor: Cursor | undefined
+
+  for (let rounds = 0; rounds < 8; rounds++) {
+    const page = await conv.entries({ order: 'descending' }, batchSize, cursor, BACKGROUND_CONTEXT)
+
+    let crossedCutoff = false
+    for (const entry of page.items) {
+      const projected = projectEntryToMessage(entry)
+      if (!projected) continue
+
+      if (!crossedCutoff && projected.message.createdAt >= cutoffMs) {
+        if (recent.length < limit) {
+          recent.push(projected)
+        } else {
+          hitLimitWithinWindow = true
+          break
+        }
+      } else {
+        crossedCutoff = true
+        if (firstOlderEntryId === undefined) {
+          firstOlderEntryId = projected.entryId
+        }
+        foldedOlderCount += 1
+      }
+    }
+
+    if (hitLimitWithinWindow) {
+      break
+    }
+
+    if (crossedCutoff) {
+      foldedOlderHasMore = Boolean(page.next)
+      break
+    }
+
+    if (!page.next) {
+      break
+    }
+    cursor = page.next
+  }
+
+  if (hitLimitWithinWindow) {
+    const oldestRecentId = recent.at(-1)?.entryId
+    const canLoadMore = oldestRecentId !== undefined && oldestRecentId > 0
+    return {
+      messages: recent.map((c) => c.message).reverse(),
+      hasMore: canLoadMore,
+      nextBeforeEntryId: canLoadMore ? String(oldestRecentId - 1) : undefined,
+      foldedOlderCount: 0,
+      foldedOlderHasMore: false,
+    }
+  }
+
+  if (foldedOlderCount > 0 && firstOlderEntryId !== undefined) {
+    return {
+      messages: recent.map((c) => c.message).reverse(),
+      hasMore: true,
+      nextBeforeEntryId: String(firstOlderEntryId),
+      foldedOlderCount,
+      foldedOlderHasMore,
+    }
+  }
+
+  return {
+    messages: recent.map((c) => c.message).reverse(),
+    hasMore: false,
+    foldedOlderCount: 0,
+    foldedOlderHasMore: false,
+  }
+}
+
+export async function loadSimpleHistory(
+  conv: Conversation,
+  limit = 50,
+): Promise<SimpleChatMessage[]> {
+  const page = await conv.entries({ order: 'descending' }, limit * 2, undefined, BACKGROUND_CONTEXT)
+  const messages: SimpleChatMessage[] = []
+
+  for (const entry of [...page.items].reverse()) {
+    const projected = projectEntryToMessage(entry)
+    if (projected) {
+      messages.push(projected.message)
+    }
+  }
+
+  return messages.slice(-limit)
+}
 
 export interface ScheduleReportData {
   [key: string]: string | number
@@ -56,77 +323,4 @@ export function extractAssistantEntryTextAndError(entry: unknown): {
     .trim()
   const errorMessage = (modelMsgs ?? []).find((m) => m?.errorMessage)?.errorMessage ?? ''
   return { text, errorMessage }
-}
-
-export async function loadSimpleHistory(
-  conv: Conversation,
-  limit = 50,
-): Promise<SimpleChatMessage[]> {
-  const page = await conv.entries({ order: 'descending' }, limit * 2, undefined, BACKGROUND_CONTEXT)
-  const messages: SimpleChatMessage[] = []
-
-  for (const entry of [...page.items].reverse()) {
-    if (entry.kind === UserEntry.kind) {
-      const userEntry = entry as unknown as {
-        id: string | number
-        timestamp?: number
-        model?:
-          | { content?: unknown; timestamp?: number }
-          | Array<{ content?: unknown; timestamp?: number }>
-      }
-      const modelItems = Array.isArray(userEntry.model)
-        ? userEntry.model
-        : userEntry.model
-          ? [userEntry.model]
-          : []
-      const text = modelItems
-        .map((m) => extractTextFromContent(m?.content))
-        .join('')
-        .trim()
-      if (text && !text.startsWith(BOOTSTRAP_MARKER)) {
-        messages.push({
-          id: String(userEntry.id),
-          role: 'user',
-          content: text,
-          createdAt: modelItems[0]?.timestamp ?? userEntry.timestamp ?? Date.now(),
-        })
-      }
-    } else if (entry.kind === AssistantEntry.kind) {
-      const assistantEntry = entry as unknown as {
-        id: string | number
-        timestamp?: number
-        model?: Array<{ content?: unknown; timestamp?: number }>
-      }
-      const modelItems = assistantEntry.model ?? []
-      // If this assistant turn called `murmur`, skip its redundant text part because
-      // the paired `murmur` toolResult entry immediately follows as the progress bubble.
-      if (modelItems.some((m) => hasMurmurToolCall(m?.content))) {
-        continue
-      }
-      const text = modelItems
-        .map((m) => extractTextFromContent(m?.content))
-        .join('')
-        .trim()
-      if (text) {
-        messages.push({
-          id: String(assistantEntry.id),
-          role: 'bot',
-          content: text,
-          createdAt: assistantEntry.model?.[0]?.timestamp ?? assistantEntry.timestamp ?? Date.now(),
-        })
-      }
-    } else if (ScheduleReportEntry.is(entry)) {
-      const reportText = entry.data.text.trim()
-      if (reportText) {
-        messages.push({
-          id: String(entry.id),
-          role: 'bot',
-          content: reportText,
-          createdAt: entry.data.createdAt || Date.now(),
-        })
-      }
-    }
-  }
-
-  return messages.slice(-limit)
 }

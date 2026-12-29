@@ -13,6 +13,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:searchText': [value: string]
+  'hover-bot': [botId: string]
+  'leave-bot': [botId: string]
 }>()
 
 const { t } = useI18n()
@@ -51,6 +53,10 @@ function applyTopicSearch(tag: string) {
             :key="bot.id"
             :to="`/bots/${bot.id}`"
             class="rail-bot-item"
+            @pointerenter="emit('hover-bot', bot.id)"
+            @pointerleave="emit('leave-bot', bot.id)"
+            @focusin="emit('hover-bot', bot.id)"
+            @focusout="emit('leave-bot', bot.id)"
           >
             <BotAvatar :seed="bot.avatarSeed" :size="34" />
             <div class="rail-bot-meta">

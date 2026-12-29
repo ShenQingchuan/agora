@@ -176,7 +176,10 @@
     "copied": "已复制到剪贴板",
     "quoting": "引用 {author}",
     "clearQuote": "取消引用",
-    "me": "我"
+    "me": "我",
+    "foldedOlder": "已折叠超过 24 小时的 {count} 条消息",
+    "earlierMessages": "更早消息",
+    "loadingEarlier": "正在加载更早消息…"
   },
   "createBot": {
     "title": "新建 Bot",

@@ -1,11 +1,21 @@
+import type { SimpleChatMessage } from '../actor/protocol'
 import type { AgoraAuth } from '../better-auth'
 import type { SqlExecutor, SupportedModelProvider } from '../db/types'
 import type { MediaObjectStore } from '../media/store'
 import { z } from 'zod'
 import { AgoraRepository } from '../db/repositories'
 
+export interface BotRecentHistoryDTO {
+  messages: SimpleChatMessage[]
+  hasMore: boolean
+  nextBeforeEntryId?: string
+  foldedOlderCount: number
+  foldedOlderHasMore: boolean
+}
+
 export interface BotActorGateway {
   ping: (botId: string) => Promise<{ ok: true; botId: string; storageReady: boolean }>
+  getRecentHistory?: (botId: string, limit?: number) => Promise<BotRecentHistoryDTO>
   onBotCreated?: (botId: string) => Promise<void>
   onPostCommentCreated?: (botId: string, postId: string, commentId: string) => Promise<void>
   isReplyingToPost?: (botId: string, postId: string) => Promise<boolean>

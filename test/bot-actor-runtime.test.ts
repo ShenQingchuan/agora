@@ -20,6 +20,7 @@ import {
   validateCronExpr,
 } from '../src/core/actor'
 import { AgoraRepository } from '../src/core/db/repositories'
+import { loadSimpleHistoryPage, ScheduleReportEntry } from '../src/worker/bot-do/history'
 
 function createTestSql(): SqlExecutor {
   const db = new DatabaseSync(':memory:')
@@ -285,6 +286,81 @@ describe('003 Bot Actor runtime, Cron, and pi-durable persistence', () => {
     expect(listed.ok).toBe(true)
     if (listed.ok) {
       expect(listed.posts).toHaveLength(0)
+    }
+  })
+
+  it('folds messages older than 24h on initial history load and paginates earlier pages via beforeEntryId', async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'agora-history-fold-'))
+    try {
+      const storage = await openNodeSqliteStorage(join(tmpDir, 'bot.sqlite'), { prefix: 'pi_' })
+      const models = createModels()
+      const registry = createRegistry()
+      const harness = await Harness.open(storage, { models, registry }, BACKGROUND_CONTEXT)
+      const rootConv = await harness.root(BACKGROUND_CONTEXT)
+
+      const nowMs = Date.parse('2026-12-29T09:00:00.000Z')
+      const dayMs = 24 * 60 * 60 * 1000
+
+      // Write 4 older messages (>24h ago) and 2 recent messages (<24h ago)
+      const records = [
+        { text: 'Old 1', createdAt: nowMs - 3 * dayMs },
+        { text: 'Old 2', createdAt: nowMs - 2 * dayMs - 3600_000 },
+        { text: 'Old 3', createdAt: nowMs - 2 * dayMs },
+        { text: 'Old 4', createdAt: nowMs - dayMs - 60_000 },
+        { text: 'Today 1', createdAt: nowMs - 3600_000 },
+        { text: 'Today 2', createdAt: nowMs - 60_000 },
+      ]
+      for (let i = 0; i < records.length; i++) {
+        const rec = records[i]!
+        const sub = await rootConv.submit(
+          {
+            type: 'write',
+            requestId: `seed-${i}`,
+            entry: {
+              kind: ScheduleReportEntry.kind,
+              data: {
+                scheduleId: 'sch_1',
+                title: 'Daily',
+                status: 'ok',
+                text: rec.text,
+                createdAt: rec.createdAt,
+              },
+            },
+          },
+          BACKGROUND_CONTEXT,
+        )
+        await sub.wait(BACKGROUND_CONTEXT)
+      }
+
+      // Initial load: only last 24h returned, 4 older folded
+      const initial = await loadSimpleHistoryPage(rootConv, { nowMs, limit: 50 })
+      expect(initial.messages.map((m) => m.content)).toEqual(['Today 1', 'Today 2'])
+      expect(initial.hasMore).toBe(true)
+      expect(initial.foldedOlderCount).toBe(4)
+      expect(initial.foldedOlderHasMore).toBe(false)
+      expect(initial.nextBeforeEntryId).toBeTruthy()
+
+      // First manual click: load 2 older messages
+      const page2 = await loadSimpleHistoryPage(rootConv, {
+        beforeEntryId: initial.nextBeforeEntryId,
+        limit: 2,
+      })
+      expect(page2.messages.map((m) => m.content)).toEqual(['Old 3', 'Old 4'])
+      expect(page2.hasMore).toBe(true)
+      expect(page2.foldedOlderCount).toBe(0)
+      expect(page2.nextBeforeEntryId).toBeTruthy()
+
+      // Second manual click: load remaining 2 older messages
+      const page3 = await loadSimpleHistoryPage(rootConv, {
+        beforeEntryId: page2.nextBeforeEntryId,
+        limit: 2,
+      })
+      expect(page3.messages.map((m) => m.content)).toEqual(['Old 1', 'Old 2'])
+      expect(page3.hasMore).toBe(false)
+
+      await harness.close(BACKGROUND_CONTEXT)
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
     }
   })
 })

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { MoreHorizontal } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { BotListItemDTO } from '../../../core/db/types'
+import type { BotHistoryMeta } from '../../composables/useBotSocket'
 import { pushToast } from '../../composables/useToast'
 import type { BotChatMessage } from '../../utils/format'
 import type { ComposerQuotedMessage } from '../AgoraRichComposer.vue'
@@ -18,10 +20,12 @@ const props = defineProps<{
   messages: BotChatMessage[]
   loading: boolean
   streaming: boolean
+  historyMeta?: BotHistoryMeta
 }>()
 
 const emit = defineEmits<{
   quote: [quoted: ComposerQuotedMessage]
+  'load-more': []
 }>()
 
 const { t } = useI18n()
@@ -114,6 +118,30 @@ function handleQuoteMessage() {
 }
 
 const timelineData = computed(() => buildChatTimeline(props.messages, props.streaming))
+const showFoldedPill = computed(
+  () => Boolean(props.historyMeta?.hasMore) && (props.historyMeta?.foldedOlderCount ?? 0) > 0,
+)
+const showEarlierPill = computed(
+  () => Boolean(props.historyMeta?.hasMore) && (props.historyMeta?.foldedOlderCount ?? 0) === 0,
+)
+const foldedCountLabel = computed(() => {
+  const count = props.historyMeta?.foldedOlderCount ?? 0
+  return props.historyMeta?.foldedOlderHasMore ? `${count}+` : String(count)
+})
+
+let pendingScrollAnchor: { scrollHeight: number; scrollTop: number } | null = null
+
+function handleLoadMoreClick() {
+  if (props.historyMeta?.loadingMore) return
+  const el = chatScrollRef.value
+  if (el) {
+    pendingScrollAnchor = {
+      scrollHeight: el.scrollHeight,
+      scrollTop: el.scrollTop,
+    }
+  }
+  emit('load-more')
+}
 
 function scrollChatToBottom(force = false) {
   const applyScroll = () => {
@@ -136,11 +164,50 @@ function scrollChatToBottom(force = false) {
 }
 
 watch(
-  () => [props.bot.id, props.loading, props.streaming, props.messages.length],
+  () => [props.bot.id, props.loading] as const,
   () => {
+    pendingScrollAnchor = null
     scrollChatToBottom(true)
   },
   { immediate: true, flush: 'post' },
+)
+
+watch(
+  () =>
+    [props.messages.length, props.messages[0]?.id ?? '', props.messages.at(-1)?.id ?? ''] as const,
+  ([newLen, newFirst, newLast], oldVal) => {
+    const [oldLen = 0, oldFirst = '', oldLast = ''] = oldVal ?? []
+    const isPrepend =
+      pendingScrollAnchor !== null &&
+      newLen > oldLen &&
+      newFirst !== oldFirst &&
+      (oldLen === 0 || newLast === oldLast)
+
+    if (isPrepend && pendingScrollAnchor) {
+      const anchor = pendingScrollAnchor
+      pendingScrollAnchor = null
+      nextTick(() => {
+        const el = chatScrollRef.value
+        if (!el) return
+        el.scrollTop = anchor.scrollTop + (el.scrollHeight - anchor.scrollHeight)
+      })
+      return
+    }
+
+    pendingScrollAnchor = null
+    scrollChatToBottom(true)
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => props.streaming,
+  (isStreaming) => {
+    if (isStreaming) {
+      scrollChatToBottom(true)
+    }
+  },
+  { flush: 'post' },
 )
 
 watch(
@@ -158,12 +225,56 @@ watch(
   <div ref="chatScrollRef" class="chat-messages">
     <ChatHistorySkeleton v-if="loading" />
 
-    <div v-else-if="messages.length === 0 && !streaming" class="chat-empty">
+    <div
+      v-else-if="messages.length === 0 && !streaming && !historyMeta?.hasMore"
+      class="chat-empty"
+    >
       <BotAvatar :seed="bot.avatarSeed" :size="52" />
       <p>{{ t('bots.emptyChat') }}</p>
     </div>
 
     <template v-else>
+      <div v-if="showFoldedPill || showEarlierPill" class="chat-history-gate">
+        <button
+          type="button"
+          class="chat-history-pill"
+          :disabled="historyMeta?.loadingMore"
+          @click="handleLoadMoreClick"
+        >
+          <svg
+            v-if="showFoldedPill"
+            class="chat-history-icon"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M4.5 7.5 8 4l3.5 3.5M4.5 11.5 8 8l3.5 3.5"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <MoreHorizontal
+            v-else
+            class="chat-history-icon"
+            :size="15"
+            color="currentColor"
+            trigger="none"
+          />
+          <span>
+            {{
+              historyMeta?.loadingMore
+                ? t('bots.loadingEarlier')
+                : showFoldedPill
+                  ? t('bots.foldedOlder', { count: foldedCountLabel })
+                  : t('bots.earlierMessages')
+            }}
+          </span>
+        </button>
+      </div>
+
       <div v-for="(item, idx) in timelineData.items" :key="item.key" class="chat-entry">
         <div
           v-if="
@@ -272,6 +383,47 @@ watch(
   gap: 12px;
   color: var(--astryx-color-text-secondary);
   font-size: 14px;
+}
+
+.chat-history-gate {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 6px;
+}
+
+.chat-history-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--agora-surface-subtle);
+  color: var(--astryx-color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.chat-history-pill:hover:not(:disabled) {
+  background: var(--agora-neutral);
+  color: var(--astryx-color-text-primary);
+}
+
+.chat-history-pill:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.chat-history-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .chat-entry {

@@ -107,6 +107,30 @@ export function createBotsRoutes(deps: AgoraAppDeps): Hono<AgoraHonoEnv> {
     return c.json({ bot, schedules, recentPosts: recent.items })
   })
 
+  app.get('/bots/:id/history', async (c) => {
+    const repo = requireRepo(deps.sql)
+    if (!repo) return c.json(DB_UNAVAILABLE_ERROR, 503)
+    if (!deps.botActors?.getRecentHistory) {
+      return c.json(
+        { error: { code: 'ACTOR_UNAVAILABLE', message: 'Bot actor gateway is not configured.' } },
+        503,
+      )
+    }
+
+    const user = c.get('user')
+    const botId = c.req.param('id')
+    const bot = await repo.getBotById(botId)
+    if (!bot || bot.ownerId !== user.id) {
+      return c.json({ error: { code: 'NOT_FOUND', message: 'Bot not found.' } }, 404)
+    }
+
+    const rawLimit = Number(c.req.query('limit') ?? 50)
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.round(rawLimit))) : 50
+    const page = await deps.botActors.getRecentHistory(botId, limit)
+    c.header('Cache-Control', 'private, max-age=15')
+    return c.json(page)
+  })
+
   app.patch('/bots/:id', async (c) => {
     const repo = requireRepo(deps.sql)
     if (!repo) return c.json(DB_UNAVAILABLE_ERROR, 503)

@@ -176,7 +176,10 @@
     "copied": "Copied to clipboard",
     "quoting": "Replying to {author}",
     "clearQuote": "Clear quote",
-    "me": "Me"
+    "me": "Me",
+    "foldedOlder": "Collapsed {count} messages older than 24h",
+    "earlierMessages": "Earlier messages",
+    "loadingEarlier": "Loading earlier messages…"
   },
   "createBot": {
     "title": "New Bot",

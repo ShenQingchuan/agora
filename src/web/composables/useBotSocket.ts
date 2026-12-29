@@ -8,9 +8,61 @@ import { getAuthToken, isNativeApp, resolveWsUrl } from '../utils/runtime'
 import { openPersonalSettings } from './useModelsDev'
 import { pushToast } from './useToast'
 
+export interface BotHistoryMeta {
+  hasMore: boolean
+  nextBeforeEntryId?: string
+  foldedOlderCount: number
+  foldedOlderHasMore: boolean
+  loadingMore: boolean
+}
+
+const DEFAULT_HISTORY_META: BotHistoryMeta = {
+  hasMore: false,
+  foldedOlderCount: 0,
+  foldedOlderHasMore: false,
+  loadingMore: false,
+}
+
 const liveChats = ref<Record<string, BotChatMessage[]>>({})
 const loadedChatHistory = ref<Record<string, boolean>>({})
+const liveSocketSynced = ref<Record<string, boolean>>({})
+const chatHistoryMeta = ref<Record<string, BotHistoryMeta>>({})
 export const streamingBots = ref<Record<string, boolean>>({})
+
+export interface PrefetchedHistoryPage {
+  messages: BotChatMessage[]
+  hasMore: boolean
+  nextBeforeEntryId?: string
+  foldedOlderCount: number
+  foldedOlderHasMore: boolean
+}
+
+export function hasLoadedBotHistory(botId: string): boolean {
+  return Boolean(loadedChatHistory.value[botId])
+}
+
+export function hydratePrefetchedHistory(botId: string, page: PrefetchedHistoryPage): void {
+  // Never overwrite a conversation already synced or streaming via live WebSocket
+  if (liveSocketSynced.value[botId] || streamingBots.value[botId]) return
+  liveChats.value = {
+    ...liveChats.value,
+    [botId]: page.messages,
+  }
+  loadedChatHistory.value = {
+    ...loadedChatHistory.value,
+    [botId]: true,
+  }
+  chatHistoryMeta.value = {
+    ...chatHistoryMeta.value,
+    [botId]: {
+      hasMore: page.hasMore,
+      nextBeforeEntryId: page.nextBeforeEntryId,
+      foldedOlderCount: page.foldedOlderCount,
+      foldedOlderHasMore: page.foldedOlderHasMore,
+      loadingMore: false,
+    },
+  }
+}
 
 const activeSockets = new Map<string, WebSocket>()
 const activeStreamingMsgId = new Map<string, string>()
@@ -32,6 +84,27 @@ function handleServerWsMessage(
   queryCache: ReturnType<typeof useQueryCache>,
 ) {
   if (msg.type === 'chat.history_page') {
+    if (msg.mode === 'prepend') {
+      const existing = liveChats.value[botId] ?? []
+      const existingIds = new Set(existing.map((m) => m.id))
+      const older = msg.messages.filter((m) => !existingIds.has(m.id))
+      liveChats.value = {
+        ...liveChats.value,
+        [botId]: [...older, ...existing],
+      }
+      chatHistoryMeta.value = {
+        ...chatHistoryMeta.value,
+        [botId]: {
+          hasMore: msg.hasMore,
+          nextBeforeEntryId: msg.nextBeforeEntryId,
+          foldedOlderCount: 0,
+          foldedOlderHasMore: false,
+          loadingMore: false,
+        },
+      }
+      return
+    }
+
     const initialMessages =
       msg.running && msg.streamingMessage ? [...msg.messages, msg.streamingMessage] : msg.messages
     liveChats.value = {
@@ -41,6 +114,20 @@ function handleServerWsMessage(
     loadedChatHistory.value = {
       ...loadedChatHistory.value,
       [botId]: true,
+    }
+    liveSocketSynced.value = {
+      ...liveSocketSynced.value,
+      [botId]: true,
+    }
+    chatHistoryMeta.value = {
+      ...chatHistoryMeta.value,
+      [botId]: {
+        hasMore: msg.hasMore,
+        nextBeforeEntryId: msg.nextBeforeEntryId,
+        foldedOlderCount: msg.foldedOlderCount ?? 0,
+        foldedOlderHasMore: Boolean(msg.foldedOlderHasMore),
+        loadingMore: false,
+      },
     }
     streamingBots.value = {
       ...streamingBots.value,
@@ -212,6 +299,38 @@ export function useBotSocket() {
     return !loadedChatHistory.value[botId] && (liveChats.value[botId]?.length ?? 0) === 0
   }
 
+  function getBotHistoryMeta(botId: string): BotHistoryMeta {
+    return chatHistoryMeta.value[botId] ?? DEFAULT_HISTORY_META
+  }
+
+  function loadEarlierMessages(botId: string) {
+    const meta = chatHistoryMeta.value[botId]
+    if (!meta || meta.loadingMore || !meta.hasMore || !meta.nextBeforeEntryId) return
+
+    const sendRequest = (socket: WebSocket) => {
+      chatHistoryMeta.value = {
+        ...chatHistoryMeta.value,
+        [botId]: { ...meta, loadingMore: true },
+      }
+      socket.send(
+        JSON.stringify({
+          type: 'chat.history',
+          conversationId: 'primary',
+          beforeEntryId: meta.nextBeforeEntryId,
+          limit: 30,
+        }),
+      )
+    }
+
+    const ws = activeSockets.get(botId) ?? connectBotSocket(botId)
+    if (!ws) return
+    if (ws.readyState === WebSocket.OPEN) {
+      sendRequest(ws)
+    } else if (ws.readyState === WebSocket.CONNECTING) {
+      ws.addEventListener('open', () => sendRequest(ws), { once: true })
+    }
+  }
+
   function connectBotSocket(botId: string): WebSocket | null {
     if (typeof window === 'undefined' || !botId) return null
     const existing = activeSockets.get(botId)
@@ -245,6 +364,13 @@ export function useBotSocket() {
           activeSockets.delete(botId)
         }
         streamingBots.value = { ...streamingBots.value, [botId]: false }
+        const meta = chatHistoryMeta.value[botId]
+        if (meta?.loadingMore) {
+          chatHistoryMeta.value = {
+            ...chatHistoryMeta.value,
+            [botId]: { ...meta, loadingMore: false },
+          }
+        }
       })
 
       return ws
@@ -331,9 +457,11 @@ export function useBotSocket() {
 
   return {
     getBotChat,
+    getBotHistoryMeta,
     isBotStreaming,
     isBotHistoryLoading,
     connectBotSocket,
+    loadEarlierMessages,
     stopBotGeneration,
     sendBotMessage,
   }

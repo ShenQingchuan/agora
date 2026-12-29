@@ -15,6 +15,7 @@ import { encodeUserMessageRef } from '../components/bots/botMessageRef'
 import { useBotModelPicker } from '../components/bots/useBotModelPicker'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
+import { useBotChatPrefetch } from '../composables/useBotChatPrefetch'
 import { useSkillPackCatalogQuery } from '../composables/useSkillPacks'
 import AppShell from '../layouts/AppShell.vue'
 import { extractPostSummary, formatRelativeTime, stripMarkdown } from '../utils/format'
@@ -28,6 +29,7 @@ const composerRef = ref<InstanceType<typeof AgoraRichComposer> | null>(null)
 const quotedMessage = ref<ComposerQuotedMessage | null>(null)
 
 const { bots } = useBotsQuery('mine')
+const { scheduleHoverPrefetch, cancelHoverPrefetch } = useBotChatPrefetch()
 const skillCatalogQuery = useSkillPackCatalogQuery()
 const skillPacks = computed(() => skillCatalogQuery.data.value ?? [])
 const skillsLoading = computed(
@@ -37,9 +39,11 @@ const skillsError = computed(() => skillCatalogQuery.error.value?.message ?? '')
 
 const {
   getBotChat,
+  getBotHistoryMeta,
   isBotStreaming,
   isBotHistoryLoading,
   connectBotSocket,
+  loadEarlierMessages,
   stopBotGeneration,
   sendBotMessage,
   toggleScheduleStatus,
@@ -85,6 +89,9 @@ const { modelOptions, selectedBotModelValue, handleBotModelChange } = useBotMode
 const { data: detail } = useBotDetailQuery(activeBotId)
 
 const messages = computed(() => (activeBot.value ? getBotChat(activeBot.value.id) : []))
+const historyMeta = computed(() =>
+  activeBot.value ? getBotHistoryMeta(activeBot.value.id) : undefined,
+)
 const schedules = computed(() => detail.value?.schedules ?? [])
 const recentPosts = computed(() => detail.value?.recentPosts ?? [])
 
@@ -166,6 +173,8 @@ watch(
         :active-pack-name="activePackName"
         @switch-mode="switchWorkspaceMode"
         @select-bot="selectBot"
+        @hover-bot="scheduleHoverPrefetch"
+        @leave-bot="cancelHoverPrefetch"
         @select-pack="selectSkillPack"
         @retry-skills="skillCatalogQuery.refetch()"
       />
@@ -213,7 +222,9 @@ watch(
           :messages="messages"
           :loading="isBotHistoryLoading(activeBot.id)"
           :streaming="isBotStreaming(activeBot.id)"
+          :history-meta="historyMeta"
           @quote="handleQuoteMessage"
+          @load-more="activeBot && loadEarlierMessages(activeBot.id)"
         />
 
         <div class="chat-composer-wrap">

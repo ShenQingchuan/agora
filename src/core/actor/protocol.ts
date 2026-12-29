@@ -46,8 +46,12 @@ export type ServerWsMessage =
   | {
       type: 'chat.history_page'
       conversationId: string
+      mode?: 'initial' | 'prepend'
       messages: SimpleChatMessage[]
       hasMore: boolean
+      nextBeforeEntryId?: string
+      foldedOlderCount?: number
+      foldedOlderHasMore?: boolean
       running?: boolean
       streamingMessage?: SimpleChatMessage
     }

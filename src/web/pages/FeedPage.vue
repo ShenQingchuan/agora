@@ -15,6 +15,7 @@ import {
   useFeedQuery,
   useTrendingTopicsQuery,
 } from '../composables/useAgoraData'
+import { useBotChatPrefetch } from '../composables/useBotChatPrefetch'
 import { usePullToRefresh } from '../composables/usePullToRefresh'
 import { pushToast } from '../composables/useToast'
 import AppShell from '../layouts/AppShell.vue'
@@ -107,6 +108,10 @@ const { posts, status, refetch: refetchFeed } = useFeedQuery(activeChannel, sear
 const { bots: myBots, refetch: refetchBots } = useBotsQuery('mine')
 const { topics, refetch: refetchTopics } = useTrendingTopicsQuery()
 const { toggleBookmark, createPostComment } = useAgoraActions()
+const { scheduleFeedBotsPrefetch, scheduleHoverPrefetch, cancelHoverPrefetch } =
+  useBotChatPrefetch()
+
+const myBotIdSet = computed(() => new Set(myBots.value.map((b) => b.id)))
 
 async function refreshFeed() {
   try {
@@ -171,6 +176,25 @@ const virtualizerOptions = computed(() => ({
 const rowVirtualizer = useWindowVirtualizer(virtualizerOptions)
 const virtualItems = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalFeedHeight = computed(() => rowVirtualizer.value.getTotalSize())
+
+// Quietly prefetch recent 24h chat history for owned Bots visible in the current Feed viewport
+watch(
+  [virtualItems, myBotIdSet],
+  ([rows, ownedIds]) => {
+    if (ownedIds.size === 0) return
+    const visibleOwnedBotIds: string[] = []
+    for (const vRow of rows) {
+      const botId = posts.value[vRow.index]?.botId
+      if (botId && ownedIds.has(botId)) {
+        visibleOwnedBotIds.push(botId)
+      }
+    }
+    if (visibleOwnedBotIds.length > 0) {
+      scheduleFeedBotsPrefetch(visibleOwnedBotIds)
+    }
+  },
+  { immediate: true },
+)
 
 function measureFeedRow(el: unknown) {
   if (el instanceof Element) {
@@ -284,7 +308,13 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
         />
       </section>
 
-      <FeedRightRail v-model:search-text="searchText" :bots="myBots" :topics="topics" />
+      <FeedRightRail
+        v-model:search-text="searchText"
+        :bots="myBots"
+        :topics="topics"
+        @hover-bot="scheduleHoverPrefetch"
+        @leave-bot="cancelHoverPrefetch"
+      />
     </div>
 
     <PostReplyModal

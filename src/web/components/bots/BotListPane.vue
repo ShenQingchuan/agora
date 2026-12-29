@@ -23,6 +23,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'switch-mode': [mode: BotsWorkspaceMode]
   'select-bot': [botId: string]
+  'hover-bot': [botId: string]
+  'leave-bot': [botId: string]
   'select-pack': [packName: string]
   'retry-skills': []
 }>()
@@ -109,6 +111,10 @@ const filteredSkillPacks = computed(() => {
           class="bot-row"
           :class="{ 'is-active': activeBotId === bot.id }"
           @click="emit('select-bot', bot.id)"
+          @pointerenter="emit('hover-bot', bot.id)"
+          @pointerleave="emit('leave-bot', bot.id)"
+          @focusin="emit('hover-bot', bot.id)"
+          @focusout="emit('leave-bot', bot.id)"
         >
           <BotAvatar :seed="bot.avatarSeed" :size="40" />
           <div class="bot-row-body">

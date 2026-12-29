@@ -6,7 +6,7 @@ import { AgoraRepository } from '../core/db/repositories'
 import { runPostCommentReply } from './bot-do/comment-reply'
 import { computeNextAlarmTarget, resolveModelConfig } from './bot-do/config'
 import { openBotHarness } from './bot-do/harness'
-import { loadSimpleHistory } from './bot-do/history'
+import { loadSimpleHistoryPage, type LoadSimpleHistoryPageOptions } from './bot-do/history'
 import { executeDueSchedules } from './bot-do/schedules'
 import { runSubmissionStream } from './bot-do/stream-runner'
 import {
@@ -169,9 +169,9 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     return harness.root(BACKGROUND_CONTEXT)
   }
 
-  async #loadSimpleHistory(botId: string, limit = 50): Promise<SimpleChatMessage[]> {
+  async #loadSimpleHistoryPage(botId: string, options: LoadSimpleHistoryPageOptions = {}) {
     const conv = await this.#getPrimaryConversation(botId)
-    return loadSimpleHistory(conv, limit)
+    return loadSimpleHistoryPage(conv, options)
   }
 
   async bootstrapGreeting(botId: string): Promise<void> {
@@ -261,6 +261,11 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     }
   }
 
+  async getRecentHistory(botId: string, limit = 50) {
+    this.#persistBotId(botId)
+    return this.#loadSimpleHistoryPage(botId, { limit })
+  }
+
   async isReplyingToPost(postId: string): Promise<boolean> {
     return this.#replyingPosts.has(postId)
   }
@@ -323,8 +328,16 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     }
 
     if (url.pathname.endsWith('/history')) {
-      const messages = await this.#loadSimpleHistory(botId)
-      return Response.json({ conversationId, messages, hasMore: false })
+      const beforeEntryId = url.searchParams.get('beforeEntryId') ?? undefined
+      const page = await this.#loadSimpleHistoryPage(botId, { beforeEntryId })
+      return Response.json({
+        conversationId,
+        messages: page.messages,
+        hasMore: page.hasMore,
+        nextBeforeEntryId: page.nextBeforeEntryId,
+        foldedOlderCount: page.foldedOlderCount,
+        foldedOlderHasMore: page.foldedOlderHasMore,
+      })
     }
 
     return Response.json({ ok: true, botId })
@@ -359,12 +372,16 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     const msg = parsed.data
 
     if (msg.type === 'chat.history') {
-      const messages = await this.#loadSimpleHistory(botId, msg.limit ?? 50)
-      if (messages.length === 0 && !this.#activeRun) {
+      const isPrepend = Boolean(msg.beforeEntryId)
+      const page = await this.#loadSimpleHistoryPage(botId, {
+        beforeEntryId: msg.beforeEntryId,
+        limit: msg.limit ?? (isPrepend ? 30 : 50),
+      })
+      if (!isPrepend && page.messages.length === 0 && !page.hasMore && !this.#activeRun) {
         await this.bootstrapGreeting(botId).catch(() => undefined)
       }
       const isRunning = Boolean(
-        this.#activeRun && this.#activeRun.conversationId === msg.conversationId,
+        !isPrepend && this.#activeRun && this.#activeRun.conversationId === msg.conversationId,
       )
       const streamingMessage: SimpleChatMessage | undefined =
         isRunning && this.#activeRun?.partialText
@@ -378,10 +395,13 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       const reply: ServerWsMessage = {
         type: 'chat.history_page',
         conversationId: msg.conversationId,
-        messages,
-        hasMore: false,
-        running: isRunning,
-        streamingMessage,
+        mode: isPrepend ? 'prepend' : 'initial',
+        messages: page.messages,
+        hasMore: page.hasMore,
+        nextBeforeEntryId: page.nextBeforeEntryId,
+        foldedOlderCount: page.foldedOlderCount,
+        foldedOlderHasMore: page.foldedOlderHasMore,
+        ...(isPrepend ? {} : { running: isRunning, streamingMessage }),
       }
       ws.send(JSON.stringify(reply))
       return

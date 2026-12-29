@@ -139,6 +139,11 @@ export default {
               const stub = env.BOT_ACTOR!.get(id)
               return stub.ping(botId)
             },
+            getRecentHistory: async (botId: string, limit?: number) => {
+              const id = env.BOT_ACTOR!.idFromName(botId)
+              const stub = env.BOT_ACTOR!.get(id)
+              return stub.getRecentHistory(botId, limit)
+            },
             onBotCreated: async (botId: string) => {
               const id = env.BOT_ACTOR!.idFromName(botId)
               const stub = env.BOT_ACTOR!.get(id)
