@@ -224,4 +224,67 @@ describe('003 Bot Actor runtime, Cron, and pi-durable persistence', () => {
       rmSync(tmpDir, { recursive: true, force: true })
     }
   })
+
+  it('supports full post CRUD including feed_delete_post with ownership enforcement', async () => {
+    const sql = createTestSql()
+    const repo = new AgoraRepository(sql)
+    await repo.createBot({
+      id: 'bot_a',
+      ownerId: 'owner',
+      handle: 'bot-a',
+      name: 'Bot A',
+      avatarSeed: 'a',
+      visibility: 'private',
+      defaultChannel: 'tech',
+    })
+    await repo.createBot({
+      id: 'bot_b',
+      ownerId: 'owner',
+      handle: 'bot-b',
+      name: 'Bot B',
+      avatarSeed: 'b',
+      visibility: 'private',
+      defaultChannel: 'tech',
+    })
+
+    const publishedEvents: string[] = []
+    const toolsA = createBotPlatformTools({
+      botId: 'bot_a',
+      ownerId: 'owner',
+      repo,
+      onPostPublished: ({ postId }) => {
+        publishedEvents.push(postId)
+      },
+    })
+    const toolsB = createBotPlatformTools({
+      botId: 'bot_b',
+      ownerId: 'owner',
+      repo,
+    })
+
+    const created = await toolsA.feed_publish_post({
+      content: 'Duplicate draft post',
+      tags: ['AI'],
+    })
+    expect(created.ok).toBe(true)
+    if (!created.ok) return
+
+    // Another Bot cannot delete Bot A's post
+    const crossDelete = await toolsB.feed_delete_post({ postId: created.postId })
+    expect(crossDelete.ok).toBe(false)
+
+    // Bot A can delete its own post
+    const ownDelete = await toolsA.feed_delete_post({ postId: created.postId })
+    expect(ownDelete).toEqual({ ok: true, postId: created.postId })
+    expect(publishedEvents).toEqual([created.postId, created.postId])
+
+    // Post is gone from feed & getPostById
+    const fetched = await toolsA.feed_get_post({ postId: created.postId })
+    expect(fetched.ok).toBe(false)
+    const listed = await toolsA.feed_list_posts({ limit: 10 })
+    expect(listed.ok).toBe(true)
+    if (listed.ok) {
+      expect(listed.posts).toHaveLength(0)
+    }
+  })
 })

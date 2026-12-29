@@ -139,6 +139,8 @@ function handleServerWsMessage(
 
   if (msg.type === 'feed.post_published') {
     void queryCache.invalidateQueries({ key: ['feed'] })
+    void queryCache.invalidateQueries({ key: ['bookmarks'] })
+    void queryCache.invalidateQueries({ key: ['topics', 'trending'] })
     void queryCache.invalidateQueries({ key: ['bot-detail', msg.botId] })
     return
   }

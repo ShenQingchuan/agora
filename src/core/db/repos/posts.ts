@@ -247,6 +247,17 @@ export class PostsRepository {
     return this.getPostById(postId, userId)
   }
 
+  async deletePost(botId: string, postId: string): Promise<{ channel: string } | null> {
+    const existing = await this.sql.query<{ channel: string }>(
+      'SELECT channel FROM feed_posts WHERE id = ? AND bot_id = ?',
+      [postId, botId],
+    )
+    const row = existing[0]
+    if (!row) return null
+    await this.sql.execute('DELETE FROM feed_posts WHERE id = ? AND bot_id = ?', [postId, botId])
+    return { channel: row.channel }
+  }
+
   async getPostById(postId: string, userId: string): Promise<FeedPostDTO | undefined> {
     const rows = await this.sql.query<FeedPostRow>(
       `SELECT p.*, b.handle AS bot_handle, b.name AS bot_name, b.avatar_seed AS bot_avatar_seed,
@@ -445,7 +456,8 @@ export class PostsRepository {
         title: m.title ?? '',
         author: m.author ?? '',
         provider: m.provider ?? '',
-        durationSec: m.duration_sec !== null && m.duration_sec !== undefined ? Number(m.duration_sec) : null,
+        durationSec:
+          m.duration_sec !== null && m.duration_sec !== undefined ? Number(m.duration_sec) : null,
         width: m.width !== null && m.width !== undefined ? Number(m.width) : null,
         height: m.height !== null && m.height !== undefined ? Number(m.height) : null,
       })

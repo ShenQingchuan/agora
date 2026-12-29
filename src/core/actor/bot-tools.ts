@@ -96,6 +96,10 @@ export const feedGetPostSchema = z.object({
   postId: z.string().trim().min(1).max(120),
 })
 
+export const feedDeletePostSchema = z.object({
+  postId: z.string().trim().min(1).max(120),
+})
+
 export const feedUpdatePostSchema = z.object({
   postId: z.string().trim().min(1).max(120),
   content: z.string().trim().min(1).max(4000).optional(),
@@ -141,6 +145,9 @@ export interface BotPlatformTools {
   feed_update_post: (
     raw: z.input<typeof feedUpdatePostSchema>,
   ) => Promise<{ ok: true; post: FeedPostDTO } | { ok: false; error: string }>
+  feed_delete_post: (
+    raw: z.input<typeof feedDeletePostSchema>,
+  ) => Promise<{ ok: true; postId: string } | { ok: false; error: string }>
 }
 
 export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatformTools {
@@ -359,6 +366,24 @@ export function createBotPlatformTools(ctx: BotPlatformToolContext): BotPlatform
         channel: updated.channel,
       })
       return { ok: true, post: updated }
+    },
+
+    async feed_delete_post(raw) {
+      const parsed = feedDeletePostSchema.safeParse(raw)
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.map((i) => i.message).join('; ') }
+      }
+      const deleted = await ctx.repo.deletePost(ctx.botId, parsed.data.postId)
+      if (!deleted) {
+        return { ok: false, error: 'Post not found or not owned by this Bot.' }
+      }
+      await ctx.onPostPublished?.({
+        postId: parsed.data.postId,
+        botId: ctx.botId,
+        channel: deleted.channel,
+      })
+      await ctx.onStateChanged?.(ctx.botId)
+      return { ok: true, postId: parsed.data.postId }
     },
   }
 }

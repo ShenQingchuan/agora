@@ -227,7 +227,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
   const feedListPostsTool = defineTool({
     name: 'feed_list_posts',
     description:
-      'List recent posts published by this Bot so you can inspect or update an existing post by postId.',
+      'List recent posts published by this Bot so you can inspect, update, or delete an existing post by postId.',
     parameters: {
       type: 'object',
       properties: {
@@ -356,6 +356,28 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
     execute: async (args) => {
       const res = await platformTools.feed_update_post(
         args as Parameters<typeof platformTools.feed_update_post>[0],
+      )
+      return asTextResult(res, !res.ok)
+    },
+  })
+
+  const feedDeletePostTool = defineTool({
+    name: 'feed_delete_post',
+    description:
+      'Permanently delete an existing Agora Feed post previously published by this Bot (by postId). Only posts owned by this Bot can be deleted.',
+    parameters: {
+      type: 'object',
+      required: ['postId'],
+      properties: {
+        postId: {
+          type: 'string',
+          description: 'ID of the existing post to delete (1-120 chars)',
+        },
+      },
+    } as const,
+    execute: async (args) => {
+      const res = await platformTools.feed_delete_post(
+        args as Parameters<typeof platformTools.feed_delete_post>[0],
       )
       return asTextResult(res, !res.ok)
     },
@@ -744,6 +766,7 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
       feedListPostsTool,
       feedGetPostTool,
       feedUpdatePostTool,
+      feedDeletePostTool,
       memoryAddItemTool,
       memoryReplaceItemTool,
       memoryForgetItemTool,

@@ -108,6 +108,10 @@ export class AgoraRepository {
     return this.posts.updatePost(botId, postId, patch, userId)
   }
 
+  deletePost(botId: string, postId: string): Promise<{ channel: string } | null> {
+    return this.posts.deletePost(botId, postId)
+  }
+
   getPostById(postId: string, userId: string): Promise<FeedPostDTO | undefined> {
     return this.posts.getPostById(postId, userId)
   }
