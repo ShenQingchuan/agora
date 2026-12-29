@@ -20,6 +20,7 @@ import {
 } from '../src/core/actor'
 import { AgoraRepository } from '../src/core/db/repositories'
 import { runPostCommentReply } from '../src/worker/bot-do/comment-reply'
+import { loadSimpleHistory } from '../src/worker/bot-do/history'
 import { executeDueSchedules } from '../src/worker/bot-do/schedules'
 
 function createInMemoryD1AndSql(): {
@@ -251,6 +252,11 @@ describe('Scheduled execution & comment reply use resolved defaultModel and surf
 
       const storage = await openNodeSqliteStorage(join(tmpDir, 'bot.sqlite'), { prefix: 'pi_' })
       const harness = await Harness.open(storage, { models, registry }, BACKGROUND_CONTEXT)
+      // Ensure root conversation exists (mirrors real Bot lifecycle)
+      const rootConv = await harness.root(BACKGROUND_CONTEXT, {
+        agent: { model: { provider: 'user-opencode-go', modelId: 'muse-ember-1.1' } },
+      })
+      const broadcastEvents: Array<{ msg: unknown; convId?: string }> = []
 
       await executeDueSchedules({
         // Note: NO OPENCODE_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY in env!
@@ -260,7 +266,9 @@ describe('Scheduled execution & comment reply use resolved defaultModel and surf
         harness,
         defaultModel: { provider: 'user-opencode-go', modelId: 'muse-ember-1.1' },
         hasConfiguredProvider: true,
-        broadcast: () => {},
+        broadcast: (msg, convId) => {
+          broadcastEvents.push({ msg, convId })
+        },
       })
 
       const schedules = await repo.listBotSchedules('bot_sched_ok')
@@ -270,6 +278,25 @@ describe('Scheduled execution & comment reply use resolved defaultModel and surf
       const feed = await repo.listFeed({ userId: 'owner', botId: 'bot_sched_ok', limit: 10 })
       expect(feed.items).toHaveLength(1)
       expect(feed.items[0]?.content).toContain('定时任务成功发布')
+
+      // Primary Bot chat should receive the proactive completion report (both persisted & broadcast)
+      const chatHistory = await loadSimpleHistory(rootConv)
+      expect(chatHistory).toHaveLength(1)
+      expect(chatHistory[0]?.role).toBe('bot')
+      expect(chatHistory[0]?.content).toBe('已成功发布今日 AI 日报。')
+
+      const doneBroadcast = broadcastEvents.find(
+        (e) =>
+          e.convId === 'primary' &&
+          (e.msg as { type?: string; messageId?: string }).type === 'message.done',
+      )
+      expect(doneBroadcast).toBeDefined()
+      expect((doneBroadcast?.msg as { messageId?: string } | undefined)?.messageId).toMatch(
+        /^schedule:/,
+      )
+
+      const updatedBot = await repo.getBotById('bot_sched_ok')
+      expect(updatedBot?.lastChatPreview).toContain('已成功发布今日 AI 日报')
 
       // Prompt should include trigger time and explicit feed_publish_post guidance
       expect(capturedPromptText).toContain('触发时间：')

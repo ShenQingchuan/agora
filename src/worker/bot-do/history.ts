@@ -1,8 +1,19 @@
 import type { Conversation } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
-import { AssistantEntry, UserEntry } from '@earendil-works/pi-durable'
+import { AssistantEntry, defineEntry, UserEntry } from '@earendil-works/pi-durable'
 import type { SimpleChatMessage } from '../../core/actor'
 import { BOOTSTRAP_MARKER } from './types'
+
+export interface ScheduleReportData {
+  [key: string]: string | number
+  scheduleId: string
+  title: string
+  status: 'ok' | 'error'
+  text: string
+  createdAt: number
+}
+
+export const ScheduleReportEntry = defineEntry<ScheduleReportData>('agora.schedule_report')
 
 export function hasMurmurToolCall(content: unknown): boolean {
   if (!Array.isArray(content)) return false
@@ -102,6 +113,16 @@ export async function loadSimpleHistory(
           role: 'bot',
           content: text,
           createdAt: assistantEntry.model?.[0]?.timestamp ?? assistantEntry.timestamp ?? Date.now(),
+        })
+      }
+    } else if (ScheduleReportEntry.is(entry)) {
+      const reportText = entry.data.text.trim()
+      if (reportText) {
+        messages.push({
+          id: String(entry.id),
+          role: 'bot',
+          content: reportText,
+          createdAt: entry.data.createdAt || Date.now(),
         })
       }
     }

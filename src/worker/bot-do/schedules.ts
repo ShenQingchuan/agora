@@ -4,10 +4,67 @@ import { AssistantEntry } from '@earendil-works/pi-durable'
 import { computeNextCronRun, formatTimeInZone, type ServerWsMessage } from '../../core/actor'
 import { AgoraRepository } from '../../core/db/repositories'
 import { createD1Executor } from '../d1-executor'
-import { extractAssistantEntryTextAndError } from './history'
+import { extractAssistantEntryTextAndError, ScheduleReportEntry } from './history'
 import type { BotActorEnv } from './types'
 
 const TRANSIENT_MODEL_ERROR_RE = /tls|handshake|eof|connection|timeout|network|reset|502|503|429/i
+
+async function postScheduleReportToPrimaryChat(params: {
+  harness: Harness
+  repo: AgoraRepository
+  botId: string
+  scheduleId: string
+  title: string
+  runKey: string
+  status: 'ok' | 'error'
+  text: string
+  createdAt: number
+  broadcast: (msg: ServerWsMessage, conversationId?: string) => void
+}): Promise<void> {
+  const { harness, repo, botId, scheduleId, title, runKey, status, createdAt, broadcast } = params
+  const reportText = params.text.trim()
+  if (!reportText) return
+
+  let messageId = `schedule:${runKey}`
+  try {
+    const rootConv = await harness.root(BACKGROUND_CONTEXT)
+    const writeSub = await rootConv.submit(
+      {
+        type: 'write',
+        requestId: `schedule-report:${runKey}`,
+        entry: {
+          kind: ScheduleReportEntry.kind,
+          data: {
+            scheduleId,
+            title,
+            status,
+            text: reportText,
+            createdAt,
+          },
+        },
+      },
+      BACKGROUND_CONTEXT,
+    )
+    const settled = await writeSub.wait(BACKGROUND_CONTEXT)
+    if (settled.status === 'done' && settled.entry !== undefined) {
+      messageId = `schedule:${String(settled.entry)}`
+    }
+  } catch {
+    // Still surface preview & live notification even if passive transcript write fails
+  }
+
+  await repo.updateBotLastChat(botId, reportText.replace(/\s+/g, ' ').slice(0, 120), createdAt)
+  broadcast(
+    {
+      type: 'message.done',
+      conversationId: 'primary',
+      messageId,
+      content: reportText,
+      createdAt,
+    },
+    'primary',
+  )
+}
 
 export async function executeDueSchedules(params: {
   env: BotActorEnv
@@ -43,14 +100,35 @@ export async function executeDueSchedules(params: {
     const nextRunAt = computeNextCronRun(sch.cronExpr, now, sch.timezone)
     await repo.advanceScheduleRun(botId, sch.id, { nextRunAt })
 
-    if (!hasConfiguredProvider || !defaultModel) {
+    const finalizeRun = async (status: 'ok' | 'error', reportText: string) => {
+      const completedAt = Date.now()
+      const cleanText = reportText.trim() || '已完成定时任务执行。'
       await repo.advanceScheduleRun(botId, sch.id, {
         nextRunAt,
-        lastRunAt: Date.now(),
-        lastStatus: 'error',
-        lastSummary: '未配置可用的模型 API Key，请前往「个人设置」完成配置。',
+        lastRunAt: completedAt,
+        lastStatus: status,
+        lastSummary: cleanText.slice(0, 200),
+      })
+      await postScheduleReportToPrimaryChat({
+        harness,
+        repo,
+        botId,
+        scheduleId: sch.id,
+        title: sch.title,
+        runKey,
+        status,
+        text: cleanText,
+        createdAt: completedAt,
+        broadcast,
       })
       broadcast({ type: 'bot.state_changed', botId })
+    }
+
+    if (!hasConfiguredProvider || !defaultModel) {
+      await finalizeRun(
+        'error',
+        `定时任务「${sch.title}」未能执行：未配置可用的模型 API Key，请前往「个人设置」完成配置。`,
+      )
       continue
     }
 
@@ -63,8 +141,8 @@ export async function executeDueSchedules(params: {
       const triggerTimeText = formatTimeInZone(now, tz)
       const deliveryHint =
         sch.deliverKind === 'feed'
-          ? '投递要求：本定时任务面向公开资讯流（feed），请务必调用 feed_publish_post 工具正式发布帖子，不要只在回复中输出草稿。'
-          : '投递要求：本定时任务为私密巡逻简报（private），无需公开发帖，直接输出简洁结论即可。'
+          ? '投递要求：本定时任务面向公开资讯流（feed），符合发帖条件时请调用 feed_publish_post 工具正式发布帖子；最后请用 1-3 句自然简洁的话向用户汇报本次执行结果（这条汇报会直接发送到你与用户的私聊窗口中）。'
+          : '投递要求：本定时任务为私密巡逻简报（private），无需公开发帖，请直接输出简洁结论向用户汇报（会直接发送到你与用户的私聊窗口中）。'
       const content = [
         `[定时任务：${sch.title}]`,
         `触发时间：${triggerTimeText}`,
@@ -99,17 +177,11 @@ export async function executeDueSchedules(params: {
         const reason =
           'reason' in settled && settled.reason ? String(settled.reason) : settled.status
         const detail = 'detail' in settled && settled.detail ? `：${String(settled.detail)}` : ''
-        await repo.advanceScheduleRun(botId, sch.id, {
-          nextRunAt,
-          lastRunAt: Date.now(),
-          lastStatus: 'error',
-          lastSummary: `定时任务未完成（${reason}${detail}）`,
-        })
-        broadcast({ type: 'bot.state_changed', botId })
+        await finalizeRun('error', `定时任务「${sch.title}」未完成（${reason}${detail}）`)
         continue
       }
 
-      let summary = '已完成定时任务执行。'
+      let reportText = `定时任务「${sch.title}」已完成。`
       if (settled.answer) {
         const entry = await schedConv.commit(
           (tx) => tx.entry(AssistantEntry, settled.answer),
@@ -117,33 +189,16 @@ export async function executeDueSchedules(params: {
         )
         const { text, errorMessage } = extractAssistantEntryTextAndError(entry)
         if (!text && errorMessage) {
-          await repo.advanceScheduleRun(botId, sch.id, {
-            nextRunAt,
-            lastRunAt: Date.now(),
-            lastStatus: 'error',
-            lastSummary: `模型执行出错：${errorMessage}`,
-          })
-          broadcast({ type: 'bot.state_changed', botId })
+          await finalizeRun('error', `定时任务「${sch.title}」执行出错：${errorMessage}`)
           continue
         }
-        if (text) summary = text.slice(0, 200)
+        if (text) reportText = text
       }
 
-      await repo.advanceScheduleRun(botId, sch.id, {
-        nextRunAt,
-        lastRunAt: Date.now(),
-        lastStatus: 'ok',
-        lastSummary: summary,
-      })
-      broadcast({ type: 'bot.state_changed', botId })
+      await finalizeRun('ok', reportText)
     } catch (err) {
-      await repo.advanceScheduleRun(botId, sch.id, {
-        nextRunAt,
-        lastRunAt: Date.now(),
-        lastStatus: 'error',
-        lastSummary: err instanceof Error ? err.message : String(err),
-      })
-      broadcast({ type: 'bot.state_changed', botId })
+      const msg = err instanceof Error ? err.message : String(err)
+      await finalizeRun('error', `定时任务「${sch.title}」执行异常：${msg}`)
     }
   }
 }

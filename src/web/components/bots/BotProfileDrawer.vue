@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CircleX } from 'kubai-icons-vue/duotone'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type {
@@ -26,6 +26,14 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const expandedSummaries = ref<Record<string, boolean>>({})
+
+function toggleSummary(scheduleId: string) {
+  expandedSummaries.value = {
+    ...expandedSummaries.value,
+    [scheduleId]: !expandedSummaries.value[scheduleId],
+  }
+}
 
 const recentPostItems = computed(() =>
   props.recentPosts.map((post) => ({
@@ -81,23 +89,39 @@ const recentPostItems = computed(() =>
               </button>
             </div>
             <div class="schedule-meta">
-              <span
-                class="schedule-dot"
-                :class="
-                  sch.lastStatus === 'error'
-                    ? 'is-error'
-                    : sch.status === 'active'
-                      ? 'is-live'
-                      : 'is-paused'
-                "
-              />
-              <span>{{ sch.scheduleLabel }}</span>
-              <span>·</span>
-              <span>
-                {{ sch.status === 'active' ? t('bots.statusActive') : t('bots.statusPaused') }}
+              <span class="schedule-status">
+                <span
+                  class="schedule-dot"
+                  :class="
+                    sch.lastStatus === 'error'
+                      ? 'is-error'
+                      : sch.status === 'active'
+                        ? 'is-live'
+                        : 'is-paused'
+                  "
+                />
+                <span>
+                  {{ sch.status === 'active' ? t('bots.statusActive') : t('bots.statusPaused') }}
+                </span>
+              </span>
+              <span class="schedule-sep" aria-hidden="true">·</span>
+              <span class="schedule-cadence">{{ sch.scheduleLabel }}</span>
+            </div>
+            <div v-if="sch.lastSummary" class="schedule-last-run">
+              <p
+                class="schedule-summary"
+                :class="{
+                  'is-expanded': expandedSummaries[sch.id],
+                  'is-error': sch.lastStatus === 'error',
+                }"
+                @click="toggleSummary(sch.id)"
+              >
+                {{ sch.lastSummary }}
+              </p>
+              <span v-if="sch.lastRunAt" class="schedule-run-time">
+                {{ formatRelativeTime(sch.lastRunAt) }}
               </span>
             </div>
-            <p v-if="sch.lastSummary" class="schedule-summary">{{ sch.lastSummary }}</p>
           </div>
         </div>
       </section>
@@ -266,7 +290,7 @@ const recentPostItems = computed(() =>
   background: var(--agora-surface-subtle);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .schedule-head {
@@ -281,6 +305,7 @@ const recentPostItems = computed(() =>
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.4;
+  color: var(--astryx-color-text-primary);
 }
 
 .schedule-toggle {
@@ -293,22 +318,45 @@ const recentPostItems = computed(() =>
   font: inherit;
   font-size: 11.5px;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 4px 10px;
+  line-height: 1.2;
   cursor: pointer;
 }
 
 .schedule-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--astryx-color-text-secondary);
+}
+
+.schedule-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--astryx-color-text-primary);
+  font-weight: 500;
+}
+
+.schedule-sep {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.schedule-cadence {
+  min-width: 0;
 }
 
 .schedule-dot {
   width: 7px;
   height: 7px;
   border-radius: 9999px;
+  flex-shrink: 0;
 }
 
 .schedule-dot.is-live {
@@ -323,11 +371,38 @@ const recentPostItems = computed(() =>
   background: var(--astryx-color-error);
 }
 
+.schedule-last-run {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--agora-border);
+}
+
 .schedule-summary {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--astryx-color-text-secondary);
-  line-height: 1.45;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.schedule-summary.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+
+.schedule-summary.is-error {
+  color: var(--astryx-color-text-error, #ef4444);
+}
+
+.schedule-run-time {
+  font-size: 11px;
+  color: var(--agora-text-muted);
 }
 
 .recent-post-list {

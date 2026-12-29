@@ -103,8 +103,24 @@ function handleServerWsMessage(
   }
 
   if (msg.type === 'message.done') {
-    streamingBots.value = { ...streamingBots.value, [botId]: false }
     const list = liveChats.value[botId] ?? []
+    const isProactiveScheduleReport = msg.messageId.startsWith('schedule:')
+    if (isProactiveScheduleReport) {
+      if (msg.content && !list.some((m) => m.id === msg.messageId)) {
+        liveChats.value = {
+          ...liveChats.value,
+          [botId]: [
+            ...list,
+            { id: msg.messageId, role: 'bot', content: msg.content, createdAt: msg.createdAt },
+          ],
+        }
+      }
+      void queryCache.invalidateQueries({ key: ['bots', 'mine'] })
+      void queryCache.invalidateQueries({ key: ['bot-detail', botId] })
+      return
+    }
+
+    streamingBots.value = { ...streamingBots.value, [botId]: false }
     const currentId = activeStreamingMsgId.get(botId)
     activeStreamingMsgId.delete(botId)
     const idx = currentId ? list.findIndex((m) => m.id === currentId) : -1
