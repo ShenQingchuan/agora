@@ -3,12 +3,15 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { createRegistry, Harness as PiHarness } from '@earendil-works/pi-durable'
 import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare'
 import {
+  createAgoraBackgroundTaskExtension,
   createAgoraBotExtension,
   createAgoraModels,
   createPlatformMurmurExtension,
   createPlatformSkillsExtension,
+  type BackgroundTaskStore,
   type ServerWsMessage,
 } from '../../core/actor'
+import { AgoraRepository } from '../../core/db/repositories'
 import { createR2MediaStore } from '../../core/media/store'
 import { createD1Executor } from '../d1-executor'
 import { resolveDynamicModelForOverrides, type ResolvedModelConfig } from './config'
@@ -19,6 +22,9 @@ export interface OpenBotHarnessParams {
   env: BotActorEnv
   botId: string
   resolved: ResolvedModelConfig
+  bgTaskStore: BackgroundTaskStore
+  requestCancelTask: (taskId: string) => Promise<'marked' | 'terminal' | 'not_found'>
+  onTaskScheduled: () => Promise<void>
   getQuotedPostContext: (convId: string) => string | undefined
   broadcast: (msg: ServerWsMessage, conversationId?: string) => void
   onScheduleChanged: () => Promise<void>
@@ -35,6 +41,9 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
     env,
     botId,
     resolved,
+    bgTaskStore,
+    requestCancelTask,
+    onTaskScheduled,
     getQuotedPostContext,
     broadcast,
     onScheduleChanged,
@@ -54,7 +63,18 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
 
   registry.install(
     createPlatformMurmurExtension({
-      onMurmur: ({ text, timestamp }) => {
+      onMurmur: ({ text, timestamp, conversationId }) => {
+        const bgTaskId = conversationId
+          ? bgTaskStore.resolveTaskBySubConversation(conversationId)
+          : undefined
+        if (bgTaskId) {
+          const updated = bgTaskStore.appendProgress(bgTaskId, text, timestamp)
+          if (updated) {
+            broadcast({ type: 'task.updated', conversationId: 'primary', task: updated }, 'primary')
+          }
+          return
+        }
+
         murmurSeq += 1
         broadcast(
           {
@@ -63,6 +83,43 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
             messageId: `murmur_${timestamp}_${murmurSeq}`,
             content: text,
             createdAt: timestamp,
+          },
+          'primary',
+        )
+      },
+    }),
+  )
+
+  registry.install(
+    createAgoraBackgroundTaskExtension({
+      store: bgTaskStore,
+      requestCancelTask,
+      onTaskScheduled,
+      onTaskUpdated: (task, anchorMessage) => {
+        broadcast(
+          {
+            type: 'task.updated',
+            conversationId: 'primary',
+            task,
+            ...(anchorMessage ? { anchorMessage } : {}),
+          },
+          'primary',
+        )
+      },
+      onCompletedReport: async ({ reportEntryId, reportText, createdAt }) => {
+        if (env.DB && reportText) {
+          const repo = new AgoraRepository(createD1Executor(env.DB))
+          await repo
+            .updateBotLastChat(botId, reportText.replace(/\s+/g, ' ').slice(0, 120), createdAt)
+            .catch(() => undefined)
+        }
+        broadcast(
+          {
+            type: 'message.done',
+            conversationId: 'primary',
+            messageId: reportEntryId,
+            content: reportText,
+            createdAt,
           },
           'primary',
         )
@@ -87,6 +144,14 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
         onScheduleChanged,
         onPostPublished: (event) => {
           broadcast({ type: 'feed.post_published', ...event })
+        },
+        onPostPublishedInConversation: ({ conversationId, postId, title, channel }) => {
+          const bgTaskId = bgTaskStore.resolveTaskBySubConversation(conversationId)
+          if (!bgTaskId) return
+          const updated = bgTaskStore.addPublishedPost(bgTaskId, { postId, title, channel })
+          if (updated) {
+            broadcast({ type: 'task.updated', conversationId: 'primary', task: updated }, 'primary')
+          }
         },
       }),
     )

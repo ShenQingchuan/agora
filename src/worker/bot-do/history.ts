@@ -1,7 +1,13 @@
 import type { Conversation, Cursor, EntryId } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { AssistantEntry, defineEntry, UserEntry } from '@earendil-works/pi-durable'
-import type { SimpleChatMessage } from '../../core/actor'
+import {
+  BackgroundTaskAnchorEntry,
+  BackgroundTaskReportEntry,
+  type BackgroundTaskAnchorData,
+  type BackgroundTaskReportData,
+  type SimpleChatMessage,
+} from '../../core/actor'
 import { BOOTSTRAP_MARKER } from './types'
 
 export const DEFAULT_HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -95,6 +101,37 @@ function projectEntryToMessage(entry: unknown): {
         role: 'bot',
         content: reportText,
         createdAt: (entry as { data: ScheduleReportData }).data.createdAt || Date.now(),
+      },
+    }
+  }
+
+  if (BackgroundTaskAnchorEntry.is(entry as never)) {
+    const data = (entry as { data: BackgroundTaskAnchorData }).data
+    if (!data?.taskId) return null
+    return {
+      entryId,
+      message: {
+        id: String(record.id),
+        role: 'bot',
+        kind: 'task',
+        taskId: data.taskId,
+        content: data.title,
+        createdAt: data.createdAt || Date.now(),
+      },
+    }
+  }
+
+  if (BackgroundTaskReportEntry.is(entry as never)) {
+    const data = (entry as { data: BackgroundTaskReportData }).data
+    const reportText = data?.text?.trim()
+    if (!reportText) return null
+    return {
+      entryId,
+      message: {
+        id: String(record.id),
+        role: 'bot',
+        content: reportText,
+        createdAt: data.createdAt || Date.now(),
       },
     }
   }

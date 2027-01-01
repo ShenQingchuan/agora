@@ -18,6 +18,12 @@ export interface AgoraExtensionDeps extends Omit<BotPlatformToolContext, 'repo'>
   sql: SqlExecutor
   tavilyApiKey?: string
   getQuotedPostContext?: (conversationId: string) => string | undefined
+  onPostPublishedInConversation?: (event: {
+    conversationId: string
+    postId: string
+    title: string
+    channel: string
+  }) => void
   now?: () => number
 }
 
@@ -475,10 +481,31 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
         },
       },
     } as const,
-    execute: async (args) => {
-      const res = await platformTools.feed_publish_post(
-        args as Parameters<typeof platformTools.feed_publish_post>[0],
-      )
+    execute: async (args, api) => {
+      const payload = args as Parameters<typeof platformTools.feed_publish_post>[0]
+      const res = await platformTools.feed_publish_post(payload)
+      if (res.ok && 'postId' in res && typeof res.postId === 'string' && api) {
+        const rawContent =
+          typeof (payload as { content?: unknown })?.content === 'string'
+            ? (payload as { content: string }).content
+            : ''
+        const firstLine =
+          rawContent
+            .split('\n')
+            .map((line) =>
+              line
+                .replace(/^#+\s*/, '')
+                .replace(/[*_`~]/g, '')
+                .trim(),
+            )
+            .find(Boolean) ?? '新发布的帖子'
+        deps.onPostPublishedInConversation?.({
+          conversationId: String(api.conversationId),
+          postId: res.postId,
+          title: firstLine.slice(0, 60),
+          channel: 'channel' in res && typeof res.channel === 'string' ? res.channel : 'tech',
+        })
+      }
       return asTextResult(res, !res.ok)
     },
   })

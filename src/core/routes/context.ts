@@ -1,4 +1,4 @@
-import type { SimpleChatMessage } from '../actor/protocol'
+import type { BackgroundTaskDTO, SimpleChatMessage } from '../actor/protocol'
 import type { AgoraAuth } from '../better-auth'
 import type { SqlExecutor, SupportedModelProvider } from '../db/types'
 import type { MediaObjectStore } from '../media/store'
@@ -7,6 +7,7 @@ import { AgoraRepository } from '../db/repositories'
 
 export interface BotRecentHistoryDTO {
   messages: SimpleChatMessage[]
+  tasks?: BackgroundTaskDTO[]
   hasMore: boolean
   nextBeforeEntryId?: string
   foldedOlderCount: number

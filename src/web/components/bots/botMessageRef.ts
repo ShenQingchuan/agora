@@ -17,6 +17,13 @@ export interface UserMessageRefMeta {
 export type ChatTimelineItem =
   | { kind: 'user'; key: string; createdAt: number; message: BotChatMessage }
   | {
+      kind: 'task'
+      key: string
+      taskId: string
+      createdAt: number
+      message: BotChatMessage
+    }
+  | {
       kind: 'bot'
       key: string
       createdAt: number
@@ -75,7 +82,7 @@ export function buildChatTimeline(
   let lastNonEmptyBotIdx = -1
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i]!
-    if (m.role === 'bot' && m.kind !== 'murmur' && m.content.trim()) {
+    if (m.role === 'bot' && m.kind !== 'murmur' && m.kind !== 'task' && m.content.trim()) {
       lastNonEmptyBotIdx = i
       break
     }
@@ -85,6 +92,17 @@ export function buildChatTimeline(
     const msg = messages[i]!
     if (msg.role === 'bot' && msg.kind === 'murmur') {
       if (msg.content.trim()) pendingMurmurs.push(msg)
+      continue
+    }
+
+    if (msg.kind === 'task') {
+      items.push({
+        kind: 'task',
+        key: msg.id,
+        taskId: msg.taskId ?? msg.id,
+        createdAt: msg.createdAt,
+        message: msg,
+      })
       continue
     }
 
@@ -122,7 +140,11 @@ export function buildChatTimeline(
   const isActivelyStreamingReply =
     streaming &&
     Boolean(
-      lastMsg && lastMsg.role === 'bot' && lastMsg.kind !== 'murmur' && lastMsg.content.trim(),
+      lastMsg &&
+      lastMsg.role === 'bot' &&
+      lastMsg.kind !== 'murmur' &&
+      lastMsg.kind !== 'task' &&
+      lastMsg.content.trim(),
     )
   const showThinking =
     streaming &&

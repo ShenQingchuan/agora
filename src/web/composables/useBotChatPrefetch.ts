@@ -42,6 +42,7 @@ export function useBotChatPrefetch() {
       if (data && Array.isArray(data.messages)) {
         hydratePrefetchedHistory(botId, {
           messages: data.messages,
+          tasks: data.tasks,
           hasMore: data.hasMore,
           nextBeforeEntryId: data.nextBeforeEntryId,
           foldedOlderCount: data.foldedOlderCount,

@@ -14,6 +14,7 @@ export interface MurmurDetails {
 export interface MurmurEvent {
   text: string
   timestamp: number
+  conversationId?: string
 }
 
 /** Habit guidance injected into every model turn: tool calls are hidden, so narrate progress naturally. */
@@ -62,7 +63,7 @@ export function createPlatformMurmurExtension(options?: {
             },
           },
         } as const,
-        execute: async (args) => {
+        execute: async (args, api) => {
           const rawMessage = (args as { message?: unknown } | undefined)?.message
           const text = typeof rawMessage === 'string' ? rawMessage.trim() : ''
           if (!text) {
@@ -72,7 +73,11 @@ export function createPlatformMurmurExtension(options?: {
             }
           }
           const timestamp = Date.now()
-          options?.onMurmur?.({ text, timestamp })
+          options?.onMurmur?.({
+            text,
+            timestamp,
+            conversationId: api ? String(api.conversationId) : undefined,
+          })
           const details: MurmurDetails = { kind: MURMUR_DETAILS_KIND, text }
           return {
             output: [

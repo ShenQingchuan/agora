@@ -1,8 +1,9 @@
-import type { Conversation, Harness, ModelRef, Wake } from '@earendil-works/pi-durable'
+import type { Conversation, Harness, ModelRef, TaskId, Wake } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { DurableObject } from 'cloudflare:workers'
 import { clientWsMessageSchema, type ServerWsMessage, type SimpleChatMessage } from '../core/actor'
 import { AgoraRepository } from '../core/db/repositories'
+import { SqliteBackgroundTaskStore } from './bot-do/bg-task-store'
 import { runPostCommentReply } from './bot-do/comment-reply'
 import { computeNextAlarmTarget, resolveModelConfig } from './bot-do/config'
 import { openBotHarness } from './bot-do/harness'
@@ -35,10 +36,12 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #activeRun: ActiveRunState | null = null
   #bootstrapped = false
   #replyingPosts = new Set<string>()
+  #bgTaskStore: SqliteBackgroundTaskStore
 
   constructor(ctx: DurableObjectState, env: BotActorEnv) {
     super(ctx, env)
     this.#ensureAuxTables()
+    this.#bgTaskStore = new SqliteBackgroundTaskStore(this.ctx.storage.sql)
   }
 
   #ensureAuxTables(): void {
@@ -144,6 +147,12 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         env: this.env,
         botId,
         resolved,
+        bgTaskStore: this.#bgTaskStore,
+        requestCancelTask: (taskId) => this.#cancelBackgroundTask(botId, taskId),
+        onTaskScheduled: async () => {
+          await this.#armAlarm({ ...this.#harness?.wake(), active: true })
+          this.#harness?.resume()
+        },
         getQuotedPostContext: (convId) => this.#quotedPostByConv.get(convId),
         broadcast: (msg, convId) => this.#broadcast(msg, convId),
         onScheduleChanged: async () => {
@@ -261,9 +270,25 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     }
   }
 
+  async #cancelBackgroundTask(
+    botId: string,
+    taskId: string,
+  ): Promise<'marked' | 'terminal' | 'not_found'> {
+    const parsedId = Number(taskId)
+    if (!Number.isSafeInteger(parsedId) || parsedId <= 0) return 'not_found'
+    if (!this.#bgTaskStore.get(taskId)) return 'not_found'
+    const harness = await this.#ensureHarness(botId)
+    const result = await harness.abortTask(parsedId as TaskId, BACKGROUND_CONTEXT)
+    harness.resume()
+    await this.#armAlarm(harness.wake())
+    return result
+  }
+
   async getRecentHistory(botId: string, limit = 50) {
     this.#persistBotId(botId)
-    return this.#loadSimpleHistoryPage(botId, { limit })
+    const page = await this.#loadSimpleHistoryPage(botId, { limit })
+    const tasks = this.#bgTaskStore.collectForHistory(page.messages, true)
+    return { ...page, tasks }
   }
 
   async isReplyingToPost(postId: string): Promise<boolean> {
@@ -330,9 +355,11 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     if (url.pathname.endsWith('/history')) {
       const beforeEntryId = url.searchParams.get('beforeEntryId') ?? undefined
       const page = await this.#loadSimpleHistoryPage(botId, { beforeEntryId })
+      const tasks = this.#bgTaskStore.collectForHistory(page.messages, !beforeEntryId)
       return Response.json({
         conversationId,
         messages: page.messages,
+        tasks,
         hasMore: page.hasMore,
         nextBeforeEntryId: page.nextBeforeEntryId,
         foldedOlderCount: page.foldedOlderCount,
@@ -392,11 +419,13 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
               createdAt: this.#activeRun.startedAt,
             }
           : undefined
+      const tasks = this.#bgTaskStore.collectForHistory(page.messages, !isPrepend)
       const reply: ServerWsMessage = {
         type: 'chat.history_page',
         conversationId: msg.conversationId,
         mode: isPrepend ? 'prepend' : 'initial',
         messages: page.messages,
+        tasks,
         hasMore: page.hasMore,
         nextBeforeEntryId: page.nextBeforeEntryId,
         foldedOlderCount: page.foldedOlderCount,
@@ -404,6 +433,11 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         ...(isPrepend ? {} : { running: isRunning, streamingMessage }),
       }
       ws.send(JSON.stringify(reply))
+      return
+    }
+
+    if (msg.type === 'task.cancel') {
+      await this.#cancelBackgroundTask(botId, msg.taskId)
       return
     }
 

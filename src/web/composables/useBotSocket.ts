@@ -1,4 +1,4 @@
-import type { ServerWsMessage } from '../../core/actor/protocol'
+import type { BackgroundTaskDTO, ServerWsMessage } from '../../core/actor/protocol'
 import type { BotListItemDTO } from '../../core/db/types'
 import type { BotChatMessage } from '../utils/format'
 import { useQueryCache } from '@pinia/colada'
@@ -24,6 +24,7 @@ const DEFAULT_HISTORY_META: BotHistoryMeta = {
 }
 
 const liveChats = ref<Record<string, BotChatMessage[]>>({})
+const botTasks = ref<Record<string, Record<string, BackgroundTaskDTO>>>({})
 const loadedChatHistory = ref<Record<string, boolean>>({})
 const liveSocketSynced = ref<Record<string, boolean>>({})
 const chatHistoryMeta = ref<Record<string, BotHistoryMeta>>({})
@@ -31,10 +32,23 @@ export const streamingBots = ref<Record<string, boolean>>({})
 
 export interface PrefetchedHistoryPage {
   messages: BotChatMessage[]
+  tasks?: BackgroundTaskDTO[]
   hasMore: boolean
   nextBeforeEntryId?: string
   foldedOlderCount: number
   foldedOlderHasMore: boolean
+}
+
+function mergeBotTasks(botId: string, tasks: readonly BackgroundTaskDTO[] | undefined): void {
+  if (!tasks || tasks.length === 0) return
+  const nextMap: Record<string, BackgroundTaskDTO> = { ...botTasks.value[botId] }
+  for (const task of tasks) {
+    nextMap[task.id] = task
+  }
+  botTasks.value = {
+    ...botTasks.value,
+    [botId]: nextMap,
+  }
 }
 
 export function hasLoadedBotHistory(botId: string): boolean {
@@ -48,6 +62,7 @@ export function hydratePrefetchedHistory(botId: string, page: PrefetchedHistoryP
     ...liveChats.value,
     [botId]: page.messages,
   }
+  mergeBotTasks(botId, page.tasks)
   loadedChatHistory.value = {
     ...loadedChatHistory.value,
     [botId]: true,
@@ -84,6 +99,7 @@ function handleServerWsMessage(
   queryCache: ReturnType<typeof useQueryCache>,
 ) {
   if (msg.type === 'chat.history_page') {
+    mergeBotTasks(botId, msg.tasks)
     if (msg.mode === 'prepend') {
       const existing = liveChats.value[botId] ?? []
       const existingIds = new Set(existing.map((m) => m.id))
@@ -141,6 +157,33 @@ function handleServerWsMessage(
     return
   }
 
+  if (msg.type === 'task.updated') {
+    mergeBotTasks(botId, [msg.task])
+    if (msg.anchorMessage) {
+      const list = liveChats.value[botId] ?? []
+      const exists = list.some(
+        (m) =>
+          m.id === msg.anchorMessage!.id ||
+          (m.kind === 'task' && m.taskId === msg.anchorMessage!.taskId),
+      )
+      if (!exists) {
+        const currentId = activeStreamingMsgId.get(botId)
+        const streamIdx = currentId ? list.findIndex((m) => m.id === currentId) : -1
+        if (streamIdx >= 0) {
+          const nextList = [...list]
+          nextList.splice(streamIdx, 0, msg.anchorMessage)
+          liveChats.value = { ...liveChats.value, [botId]: nextList }
+        } else {
+          liveChats.value = {
+            ...liveChats.value,
+            [botId]: [...list, msg.anchorMessage],
+          }
+        }
+      }
+    }
+    return
+  }
+
   if (msg.type === 'message.murmur') {
     streamingBots.value = { ...streamingBots.value, [botId]: true }
     const list = liveChats.value[botId] ?? []
@@ -191,8 +234,9 @@ function handleServerWsMessage(
 
   if (msg.type === 'message.done') {
     const list = liveChats.value[botId] ?? []
-    const isProactiveScheduleReport = msg.messageId.startsWith('schedule:')
-    if (isProactiveScheduleReport) {
+    const isProactiveReport =
+      msg.messageId.startsWith('schedule:') || msg.messageId.startsWith('bg-report:')
+    if (isProactiveReport) {
       if (msg.content && !list.some((m) => m.id === msg.messageId)) {
         liveChats.value = {
           ...liveChats.value,
@@ -289,6 +333,39 @@ export function useBotSocket() {
 
   function getBotChat(botId: string): BotChatMessage[] {
     return liveChats.value[botId] ?? []
+  }
+
+  function getBotTasks(botId: string): Record<string, BackgroundTaskDTO> {
+    return botTasks.value[botId] ?? {}
+  }
+
+  function getActiveBotTasks(botId: string): BackgroundTaskDTO[] {
+    const map = botTasks.value[botId]
+    if (!map) return []
+    return Object.values(map)
+      .filter((t) => t.status === 'queued' || t.status === 'running' || t.status === 'sleeping')
+      .sort((a, b) => b.createdAt - a.createdAt)
+  }
+
+  function cancelBackgroundTask(botId: string, taskId: string) {
+    const sendCancel = (socket: WebSocket) => {
+      socket.send(
+        JSON.stringify({
+          type: 'task.cancel',
+          conversationId: 'primary',
+          taskId,
+        }),
+      )
+      const { t } = i18n.global
+      pushToast({ message: t('bgTask.stopping'), tone: 'info' })
+    }
+    const ws = activeSockets.get(botId) ?? connectBotSocket(botId)
+    if (!ws) return
+    if (ws.readyState === WebSocket.OPEN) {
+      sendCancel(ws)
+    } else if (ws.readyState === WebSocket.CONNECTING) {
+      ws.addEventListener('open', () => sendCancel(ws), { once: true })
+    }
   }
 
   function isBotStreaming(botId: string): boolean {
@@ -457,12 +534,15 @@ export function useBotSocket() {
 
   return {
     getBotChat,
+    getBotTasks,
+    getActiveBotTasks,
     getBotHistoryMeta,
     isBotStreaming,
     isBotHistoryLoading,
     connectBotSocket,
     loadEarlierMessages,
     stopBotGeneration,
+    cancelBackgroundTask,
     sendBotMessage,
   }
 }

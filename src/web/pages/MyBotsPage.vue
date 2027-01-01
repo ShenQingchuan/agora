@@ -7,6 +7,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { BotListItemDTO } from '../../core/db/types'
 import AgoraRichComposer, { type ComposerQuotedMessage } from '../components/AgoraRichComposer.vue'
 import BotAvatar from '../components/BotAvatar.vue'
+import BackgroundTaskBanner from '../components/bots/BackgroundTaskBanner.vue'
+import BackgroundTaskModal from '../components/bots/BackgroundTaskModal.vue'
 import BotChatMessageList from '../components/bots/BotChatMessageList.vue'
 import BotListPane, { type BotsWorkspaceMode } from '../components/bots/BotListPane.vue'
 import BotProfileDrawer from '../components/bots/BotProfileDrawer.vue'
@@ -27,6 +29,8 @@ const { t } = useI18n()
 const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true)
 const composerRef = ref<InstanceType<typeof AgoraRichComposer> | null>(null)
 const quotedMessage = ref<ComposerQuotedMessage | null>(null)
+const openTaskModalId = ref<string | null>(null)
+const openTaskModalFromBanner = ref(false)
 
 const { bots } = useBotsQuery('mine')
 const { scheduleHoverPrefetch, cancelHoverPrefetch } = useBotChatPrefetch()
@@ -39,12 +43,15 @@ const skillsError = computed(() => skillCatalogQuery.error.value?.message ?? '')
 
 const {
   getBotChat,
+  getBotTasks,
+  getActiveBotTasks,
   getBotHistoryMeta,
   isBotStreaming,
   isBotHistoryLoading,
   connectBotSocket,
   loadEarlierMessages,
   stopBotGeneration,
+  cancelBackgroundTask,
   sendBotMessage,
   toggleScheduleStatus,
   updateBotModel,
@@ -89,6 +96,11 @@ const { modelOptions, selectedBotModelValue, handleBotModelChange } = useBotMode
 const { data: detail } = useBotDetailQuery(activeBotId)
 
 const messages = computed(() => (activeBot.value ? getBotChat(activeBot.value.id) : []))
+const tasksById = computed(() => (activeBot.value ? getBotTasks(activeBot.value.id) : {}))
+const activeTasks = computed(() => (activeBot.value ? getActiveBotTasks(activeBot.value.id) : []))
+const activeModalTask = computed(() =>
+  openTaskModalId.value ? (tasksById.value[openTaskModalId.value] ?? null) : null,
+)
 const historyMeta = computed(() =>
   activeBot.value ? getBotHistoryMeta(activeBot.value.id) : undefined,
 )
@@ -119,7 +131,24 @@ function switchWorkspaceMode(nextMode: BotsWorkspaceMode) {
 
 function selectBot(botId: string) {
   quotedMessage.value = null
+  openTaskModalId.value = null
+  openTaskModalFromBanner.value = false
   router.push(`/bots/${botId}`)
+}
+
+function handleOpenTaskModal(taskId: string, fromBanner = false) {
+  openTaskModalId.value = taskId
+  openTaskModalFromBanner.value = fromBanner
+}
+
+function handleCloseTaskModal() {
+  openTaskModalId.value = null
+  openTaskModalFromBanner.value = false
+}
+
+function handleCancelBackgroundTask(taskId: string) {
+  if (!activeBot.value) return
+  cancelBackgroundTask(activeBot.value.id, taskId)
 }
 
 function selectSkillPack(packName: string) {
@@ -217,14 +246,30 @@ watch(
           </button>
         </header>
 
+        <BackgroundTaskBanner
+          :tasks="activeTasks"
+          @open="(taskId) => handleOpenTaskModal(taskId, true)"
+        />
+
         <BotChatMessageList
           :bot="activeBot"
           :messages="messages"
+          :tasks-by-id="tasksById"
           :loading="isBotHistoryLoading(activeBot.id)"
           :streaming="isBotStreaming(activeBot.id)"
           :history-meta="historyMeta"
           @quote="handleQuoteMessage"
           @load-more="activeBot && loadEarlierMessages(activeBot.id)"
+          @open-task="(taskId) => handleOpenTaskModal(taskId, false)"
+        />
+
+        <BackgroundTaskModal
+          :open="Boolean(activeModalTask)"
+          :task="activeModalTask"
+          :switchable-tasks="openTaskModalFromBanner ? activeTasks : undefined"
+          @select="(taskId) => (openTaskModalId = taskId)"
+          @cancel="handleCancelBackgroundTask"
+          @close="handleCloseTaskModal"
         />
 
         <div class="chat-composer-wrap">

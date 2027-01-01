@@ -3,6 +3,7 @@ import { MoreHorizontal } from 'kubai-icons-vue/duotone'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import type { BackgroundTaskDTO } from '../../../core/actor/protocol'
 import type { BotListItemDTO } from '../../../core/db/types'
 import type { BotHistoryMeta } from '../../composables/useBotSocket'
 import { pushToast } from '../../composables/useToast'
@@ -13,11 +14,13 @@ import BotThinkingRow from '../BotThinkingRow.vue'
 import ChatHistorySkeleton from '../ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../ChatMarkdownContent.vue'
 import MessageContextMenu from '../MessageContextMenu.vue'
+import BackgroundTaskRow from './BackgroundTaskRow.vue'
 import { buildChatTimeline, formatTimeStamp, parseUserMessage } from './botMessageRef'
 
 const props = defineProps<{
   bot: BotListItemDTO
   messages: BotChatMessage[]
+  tasksById?: Record<string, BackgroundTaskDTO>
   loading: boolean
   streaming: boolean
   historyMeta?: BotHistoryMeta
@@ -26,6 +29,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   quote: [quoted: ComposerQuotedMessage]
   'load-more': []
+  'open-task': [taskId: string]
 }>()
 
 const { t } = useI18n()
@@ -322,6 +326,14 @@ watch(
               />
             </div>
           </div>
+        </div>
+
+        <div v-else-if="item.kind === 'task'" class="chat-bubble-row is-bot">
+          <BackgroundTaskRow
+            :task="tasksById?.[item.taskId]"
+            :fallback-title="item.message.content"
+            @open="emit('open-task', item.taskId)"
+          />
         </div>
 
         <div v-else class="chat-bubble-row is-bot">

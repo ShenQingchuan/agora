@@ -5,10 +5,54 @@ import { z } from 'zod'
  * Strictly hides internal tool calls / thinking chains per Agora product spec.
  */
 
+export const backgroundTaskStatusSchema = z.enum([
+  'queued',
+  'running',
+  'sleeping',
+  'completed',
+  'failed',
+  'cancelled',
+])
+
+export type BackgroundTaskStatus = z.infer<typeof backgroundTaskStatusSchema>
+
+export const backgroundTaskProgressItemSchema = z.object({
+  text: z.string(),
+  at: z.number(),
+})
+
+export type BackgroundTaskProgressItem = z.infer<typeof backgroundTaskProgressItemSchema>
+
+export const backgroundTaskPostRefSchema = z.object({
+  postId: z.string(),
+  title: z.string(),
+  channel: z.string().optional(),
+})
+
+export type BackgroundTaskPostRef = z.infer<typeof backgroundTaskPostRefSchema>
+
+export const backgroundTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  prompt: z.string(),
+  status: backgroundTaskStatusSchema,
+  progress: z.array(backgroundTaskProgressItemSchema),
+  resultText: z.string().optional(),
+  errorMessage: z.string().optional(),
+  publishedPosts: z.array(backgroundTaskPostRefSchema),
+  createdAt: z.number(),
+  startedAt: z.number().optional(),
+  endedAt: z.number().optional(),
+  updatedAt: z.number(),
+})
+
+export type BackgroundTaskDTO = z.infer<typeof backgroundTaskSchema>
+
 export const simpleChatMessageSchema = z.object({
   id: z.string(),
   role: z.enum(['user', 'bot']),
-  kind: z.enum(['message', 'murmur']).optional(),
+  kind: z.enum(['message', 'murmur', 'task']).optional(),
+  taskId: z.string().optional(),
   content: z.string(),
   createdAt: z.number(),
 })
@@ -38,6 +82,11 @@ export const clientWsMessageSchema = z.discriminatedUnion('type', [
     beforeEntryId: z.string().optional(),
     limit: z.number().int().min(1).max(100).optional(),
   }),
+  z.object({
+    type: z.literal('task.cancel'),
+    conversationId: z.string().min(1).max(120).default('primary'),
+    taskId: z.string().trim().min(1).max(120),
+  }),
 ])
 
 export type ClientWsMessage = z.infer<typeof clientWsMessageSchema>
@@ -48,12 +97,19 @@ export type ServerWsMessage =
       conversationId: string
       mode?: 'initial' | 'prepend'
       messages: SimpleChatMessage[]
+      tasks?: BackgroundTaskDTO[]
       hasMore: boolean
       nextBeforeEntryId?: string
       foldedOlderCount?: number
       foldedOlderHasMore?: boolean
       running?: boolean
       streamingMessage?: SimpleChatMessage
+    }
+  | {
+      type: 'task.updated'
+      conversationId: string
+      task: BackgroundTaskDTO
+      anchorMessage?: SimpleChatMessage
     }
   | {
       type: 'message.delta'
