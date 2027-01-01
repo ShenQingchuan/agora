@@ -16,3 +16,6 @@ android/keystore/
 android/keystore.properties
 android/.gradle/
 android/app/build/
+
+# Boss Web transient artifact server lock
+**/.artifact-server.json
