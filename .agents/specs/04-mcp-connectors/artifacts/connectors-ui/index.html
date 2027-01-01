@@ -1,0 +1,2010 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agora · Bot MCP 连接器交互设计稿</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --font-sans:
+          'Figtree', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+        /* Astryx Neutral Dark */
+        --bg: #1b1b1b;
+        --bg-canvas: #121212;
+        --surface-subtle: #262626;
+        --surface-elevated: #222222;
+        --border: rgba(255, 255, 255, 0.1);
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --neutral: rgba(255, 255, 255, 0.08);
+        --overlay-hover: rgba(255, 255, 255, 0.055);
+        --text-primary: #f1f1f1;
+        --text-secondary: #a1a1aa;
+        --text-muted: #8e8e8e;
+        --accent: #f1f1f1;
+        --on-accent: #18181b;
+        --success: #34d399;
+        --success-soft: rgba(52, 211, 153, 0.12);
+        --warning: #fbbf24;
+        --warning-soft: rgba(251, 191, 36, 0.12);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.12);
+        --backdrop: rgba(0, 0, 0, 0.62);
+        --modal-shadow: 0 24px 64px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      }
+
+      [data-theme='light'] {
+        color-scheme: light;
+        --bg: #ffffff;
+        --bg-canvas: #f3f3f4;
+        --surface-subtle: #f1f1f1;
+        --surface-elevated: #ffffff;
+        --border: rgba(0, 0, 0, 0.08);
+        --border-strong: rgba(0, 0, 0, 0.16);
+        --neutral: rgba(0, 0, 0, 0.06);
+        --overlay-hover: rgba(0, 0, 0, 0.04);
+        --text-primary: #18181b;
+        --text-secondary: #52525b;
+        --text-muted: #737373;
+        --accent: #18181b;
+        --on-accent: #ffffff;
+        --success: #16a34a;
+        --success-soft: rgba(22, 163, 74, 0.11);
+        --warning: #d97706;
+        --warning-soft: rgba(217, 119, 6, 0.11);
+        --danger: #dc2626;
+        --danger-soft: rgba(220, 38, 38, 0.1);
+        --backdrop: rgba(15, 15, 18, 0.42);
+        --modal-shadow: 0 24px 60px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.5;
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      :lang(zh) {
+        line-break: strict;
+      }
+
+      svg {
+        display: block;
+      }
+
+      .icon-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        line-height: 0;
+      }
+
+      /* Top prototype bar */
+      .proto-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        padding: 10px 18px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .proto-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .proto-title {
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+
+      .proto-note {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .proto-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px;
+        border-radius: 9px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+      }
+
+      .seg button {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 4px 10px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition:
+          background-color 140ms ease,
+          color 140ms ease;
+      }
+
+      .seg button.active {
+        background: var(--bg);
+        color: var(--text-primary);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+      }
+
+      /* Stage */
+      .stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px 16px 32px;
+        gap: 16px;
+      }
+
+      .workspace-frame {
+        width: 100%;
+        max-width: 1060px;
+        height: 690px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        display: flex;
+        overflow: hidden;
+        transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .workspace-frame.is-mobile {
+        max-width: 390px;
+        height: 750px;
+        border-radius: 26px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
+      }
+
+      /* Left pane: Bot | 技能 | 连接器 */
+      .left-pane {
+        width: 276px;
+        flex-shrink: 0;
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+      }
+
+      .workspace-frame.is-mobile .left-pane {
+        display: none;
+      }
+
+      .pane-head {
+        height: 54px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .pane-tabs {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .pane-tab {
+        position: relative;
+        height: 54px;
+        padding: 0 8px;
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 13.5px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .pane-tab.active {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .pane-tab.active::after {
+        content: '';
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 0;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--accent);
+      }
+
+      .left-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .bot-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        border: none;
+        background: transparent;
+        color: var(--text-primary);
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .bot-row:hover {
+        background: var(--overlay-hover);
+      }
+
+      .bot-row.active {
+        background: var(--neutral);
+      }
+
+      .gray-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 9999px;
+        background: var(--neutral);
+        border: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+
+      .bot-row-copy {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .bot-row-name {
+        font-size: 13.5px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .bot-row-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* Main center pane */
+      .main-pane {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+      }
+
+      .main-header {
+        height: 54px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+
+      .workspace-frame.is-mobile .main-header {
+        padding: 0 14px;
+      }
+
+      .main-header-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .main-header h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .connected-overview {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-secondary);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .connected-logos {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .mini-logo {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        border: 2px solid var(--bg);
+        background: var(--surface-subtle);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .mini-logo + .mini-logo {
+        margin-left: -6px;
+      }
+
+      .main-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 16px 20px 24px;
+      }
+
+      .workspace-frame.is-mobile .main-scroll {
+        padding: 14px 14px 22px;
+      }
+
+      /* Catalog toolbar */
+      .catalog-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .search-box {
+        flex: 1;
+        min-width: 0;
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: transparent;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-muted);
+      }
+
+      .search-box:focus-within {
+        border-color: var(--border-strong);
+      }
+
+      .search-box input {
+        width: 100%;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 13px;
+      }
+
+      .btn {
+        height: 34px;
+        padding: 0 13px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition:
+          background-color 140ms ease,
+          border-color 140ms ease;
+      }
+
+      .btn:hover {
+        background: var(--neutral);
+      }
+
+      .btn-secondary {
+        background: var(--surface-subtle);
+      }
+
+      .btn-secondary:hover {
+        background: var(--neutral);
+      }
+
+      .btn-primary {
+        border-color: transparent;
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+
+      .btn-primary:hover {
+        opacity: 0.9;
+      }
+
+      .btn-danger {
+        border-color: rgba(248, 113, 113, 0.3);
+        color: var(--danger);
+      }
+
+      .btn-danger:hover {
+        background: var(--danger-soft);
+      }
+
+      .add-custom-btn {
+        height: 38px;
+      }
+
+      /* 2-column compact card grid (Grafx parity) */
+      .connector-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .workspace-frame.is-mobile .connector-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .connector-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 64px;
+        padding: 6px 12px 6px 6px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        transition:
+          background-color 140ms ease,
+          border-color 140ms ease;
+      }
+
+      .connector-card:hover {
+        background: var(--overlay-hover);
+        border-color: var(--border-strong);
+      }
+
+      .card-main {
+        flex: 1;
+        min-width: 0;
+        padding: 4px 6px;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+      }
+
+      .app-logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .card-copy {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .card-name {
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.3;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .card-badge {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+        padding: 1px 7px;
+        border-radius: 9999px;
+        background: var(--surface-subtle);
+        color: var(--text-secondary);
+        font-size: 10.5px;
+        line-height: 1.45;
+      }
+
+      .card-action {
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+
+      .card-action:hover {
+        background: var(--neutral);
+      }
+
+      .card-action.is-connected {
+        border-color: transparent;
+        background: transparent;
+        color: var(--success);
+        font-weight: 400;
+      }
+
+      .card-action.is-reauth {
+        border-color: rgba(251, 191, 36, 0.35);
+        background: var(--warning-soft);
+        color: var(--warning);
+      }
+
+      /* Manage Panel (Detail view) */
+      .manage-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+
+      .text-link-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 12.5px;
+        padding: 4px 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        text-decoration: none;
+      }
+
+      .text-link-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .manage-hero {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .manage-logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        font-size: 15px;
+      }
+
+      .manage-title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .manage-title-row h3 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .status-pill.is-connected {
+        background: var(--success-soft);
+        color: var(--success);
+      }
+
+      .status-pill.is-reauth {
+        background: var(--warning-soft);
+        color: var(--warning);
+      }
+
+      .manage-desc {
+        margin: 5px 0 0;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+        line-height: 1.55;
+      }
+
+      .reauth-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        border: 1px solid rgba(251, 191, 36, 0.3);
+        background: var(--warning-soft);
+        color: var(--warning);
+        font-size: 12.5px;
+        margin-bottom: 14px;
+      }
+
+      .meta-dl {
+        margin: 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface-subtle);
+        overflow: hidden;
+      }
+
+      .meta-row {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr);
+        align-items: baseline;
+        gap: 12px;
+        padding: 10px 14px;
+        font-size: 12.5px;
+      }
+
+      .meta-row + .meta-row {
+        border-top: 1px solid var(--border);
+      }
+
+      .meta-row dt {
+        color: var(--text-muted);
+      }
+
+      .meta-row dd {
+        margin: 0;
+        color: var(--text-primary);
+        word-break: break-word;
+      }
+
+      .meta-code {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: var(--neutral);
+      }
+
+      .header-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .header-chip {
+        padding: 2px 7px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--bg);
+        font-family: var(--font-mono);
+        font-size: 11px;
+      }
+
+      .manage-footer {
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ml-auto {
+        margin-left: auto;
+      }
+
+      .disconnect-confirm {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+      }
+
+      /* Right Drawer Preview (Bot Settings → Bot 专属连接器) */
+      .drawer-preview {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .chat-stub {
+        flex: 1;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 10px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .workspace-frame.is-mobile .chat-stub {
+        display: none;
+      }
+
+      .bot-drawer {
+        width: 340px;
+        flex-shrink: 0;
+        border-left: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+      }
+
+      .workspace-frame.is-mobile .bot-drawer {
+        width: 100%;
+        border-left: none;
+      }
+
+      .drawer-section {
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .drawer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .drawer-head h3 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .mini-add-btn {
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+
+      .mini-add-btn:hover {
+        background: var(--neutral);
+      }
+
+      .drawer-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 316px;
+        overflow-y: auto;
+      }
+
+      .drawer-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+      }
+
+      .drawer-row-main {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+
+      .drawer-row-main:hover .drawer-row-name {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .drawer-row-copy {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .drawer-row-name {
+        font-size: 12.5px;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .drawer-row-meta {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .icon-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .icon-btn:hover {
+        background: var(--neutral);
+        color: var(--text-primary);
+      }
+
+      /* Switch */
+      .switch {
+        width: 32px;
+        height: 18px;
+        border-radius: 9999px;
+        border: none;
+        padding: 2px;
+        background: var(--neutral);
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        transition: background-color 140ms ease;
+        flex-shrink: 0;
+      }
+
+      .switch.on {
+        background: var(--accent);
+      }
+
+      .switch-thumb {
+        width: 14px;
+        height: 14px;
+        border-radius: 9999px;
+        background: var(--bg);
+        transition: transform 140ms ease;
+      }
+
+      .switch.on .switch-thumb {
+        transform: translateX(14px);
+      }
+
+      .global-note {
+        margin: 10px 0 0;
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+
+      /* Centered Modal (position: fixed; z-index: 100) */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: var(--backdrop);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 150ms ease;
+      }
+
+      .modal-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal-dialog {
+        width: 100%;
+        max-width: 640px;
+        max-height: min(84vh, 680px);
+        background: var(--surface-elevated);
+        border-radius: 16px;
+        box-shadow: var(--modal-shadow);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .modal-header {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .modal-header h3 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .modal-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 16px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .modal-footer {
+        padding: 12px 20px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .field-label {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-primary);
+      }
+
+      .input,
+      .textarea {
+        width: 100%;
+        padding: 8px 11px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 13px;
+      }
+
+      .textarea {
+        min-height: 112px;
+        resize: vertical;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .preview-list {
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--surface-subtle);
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .preview-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+      }
+
+      .preview-url {
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .headers-box {
+        padding: 10px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .header-edit-row {
+        display: grid;
+        grid-template-columns: 0.85fr 1.25fr auto auto;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .scope-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .scope-card {
+        padding: 10px 11px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text-secondary);
+        text-align: left;
+        font: inherit;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        cursor: pointer;
+      }
+
+      .scope-card.active {
+        border-color: var(--border-strong);
+        background: var(--surface-subtle);
+        color: var(--text-primary);
+      }
+
+      .scope-card strong {
+        display: block;
+        font-size: 12.5px;
+        color: var(--text-primary);
+      }
+
+      .scope-card small {
+        display: block;
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      .share-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        color: var(--text-secondary);
+        cursor: pointer;
+      }
+
+      /* Floating Reauth Notice (top-right, fixed z-index 90) */
+      .reauth-float {
+        position: fixed;
+        top: 66px;
+        right: 18px;
+        z-index: 90;
+        width: min(390px, calc(100vw - 32px));
+        padding: 10px 10px 10px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-elevated);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .reauth-float[hidden] {
+        display: none;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%) translateY(8px);
+        background: var(--accent);
+        color: var(--on-accent);
+        padding: 7px 14px;
+        border-radius: 9999px;
+        font-size: 12.5px;
+        font-weight: 500;
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          opacity 150ms ease,
+          transform 150ms ease;
+        z-index: 120;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="proto-title-wrap">
+        <span class="proto-title">Agora · Bot MCP 连接器交互设计稿</span>
+        <span class="proto-note">全量覆盖全局目录、详情管理、3-Tab 添加、Bot 专属开关与 OAuth 重授浮条</span>
+      </div>
+      <div class="proto-controls">
+        <div class="seg" role="group" aria-label="视图切换">
+          <button type="button" class="active" data-view="catalog">全局连接器</button>
+          <button type="button" data-view="drawer">Bot 专属区</button>
+          <button type="button" data-view="reauth">重授浮条</button>
+        </div>
+        <div class="seg" role="group" aria-label="视口">
+          <button type="button" class="active" data-vp="desktop">桌面端</button>
+          <button type="button" data-vp="mobile">移动端</button>
+        </div>
+        <div class="seg" role="group" aria-label="主题">
+          <button type="button" class="active" data-theme-btn="dark">暗色</button>
+          <button type="button" data-theme-btn="light">亮色</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="stage">
+      <div class="workspace-frame" id="workspaceFrame">
+        <!-- Left workspace pane -->
+        <aside class="left-pane">
+          <div class="pane-head">
+            <div class="pane-tabs">
+              <button type="button" class="pane-tab" id="tabBots">Bot</button>
+              <button type="button" class="pane-tab">技能</button>
+              <button type="button" class="pane-tab active" id="tabConnectors">连接器</button>
+            </div>
+          </div>
+          <div class="left-list" id="leftList"></div>
+        </aside>
+
+        <!-- Main content -->
+        <section class="main-pane" id="mainPane"></section>
+      </div>
+    </main>
+
+    <!-- Floating Reauth Notice -->
+    <div class="reauth-float" id="reauthFloat" hidden role="status">
+      <span class="app-logo" style="width: 28px; height: 28px; font-size: 11px">N</span>
+      <div style="min-width: 0">
+        <div style="font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+          Notion MCP 授权已失效
+        </div>
+        <div style="font-size: 11.5px; color: var(--text-muted)">点击一键重新授权，无需重新配置</div>
+      </div>
+      <div style="display: inline-flex; align-items: center; gap: 4px">
+        <button type="button" class="btn btn-secondary" style="height: 28px; padding: 0 9px; font-size: 12px" id="reauthQuickBtn">
+          重新授权
+        </button>
+        <button type="button" class="icon-btn" id="reauthDismissBtn" aria-label="关闭">
+          <span class="icon-wrap">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Centered Modal (Add / Edit / Copy / Manage from Bot Drawer) -->
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal-dialog" role="dialog" aria-modal="true" id="modalDialog"></div>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      const ICON_SEARCH = `<span class="icon-wrap"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>`
+      const ICON_PLUS = `<span class="icon-wrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>`
+      const ICON_CHECK = `<span class="icon-wrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+      const ICON_WARN = `<span class="icon-wrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.8v3.6M8 11h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>`
+      const ICON_BACK = `<span class="icon-wrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3.5L5.5 8 10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+      const ICON_COPY = `<span class="icon-wrap"><svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 10.5V4a1 1 0 0 1 1-1h6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>`
+      const ICON_EYE = `<span class="icon-wrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M1.8 8s2.2-4 6.2-4 6.2 4 6.2 4-2.2 4-6.2 4-6.2-4-6.2-4Z" stroke="currentColor" stroke-width="1.35"/><circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.35"/></svg></span>`
+      const ICON_CLOSE = `<span class="icon-wrap"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>`
+      const ICON_LINK = `<span class="icon-wrap"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6.5 9.5l3-3M5.3 7.2L4 8.5a2.5 2.5 0 0 0 3.5 3.5l1.3-1.3M10.7 8.8L12 7.5A2.5 2.5 0 0 0 8.5 4L7.2 5.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>`
+
+      const state = {
+        view: 'catalog', // catalog | drawer
+        search: '',
+        managingId: '',
+        confirmDisconnect: false,
+        modal: null, // null | { kind: 'form', tab: 'json'|'manual'|'bots', copyFrom?: obj, authType: 'none'|'headers'|'mcp-oauth', scope: 'global'|'bots', shared: true, revealed: false, defaultBot: boolean } | { kind: 'manage', connectorId: string }
+        connectors: [
+          {
+            id: 'builtin:deepwiki',
+            glyph: 'D',
+            name: 'DeepWiki',
+            description: '检索公开 GitHub 仓库的架构文档与代码问答，不访问私有仓库。',
+            homepageUrl: 'https://deepwiki.com/',
+            serverUrl: 'https://mcp.deepwiki.com/mcp',
+            authType: 'none',
+            scope: 'global',
+            isCustom: false,
+            connected: true,
+            needsReauth: false,
+          },
+          {
+            id: 'builtin:context7',
+            glyph: 'C7',
+            name: 'Context7',
+            description: '实时获取主流开源库与框架的最新版本官方文档与示例代码。',
+            homepageUrl: 'https://context7.com/',
+            serverUrl: 'https://mcp.context7.com/mcp',
+            authType: 'none',
+            scope: 'global',
+            isCustom: false,
+            connected: false,
+            needsReauth: false,
+          },
+          {
+            id: 'custom:notion',
+            glyph: 'N',
+            name: 'Notion MCP',
+            description: '连接个人 Notion 知识库，供 Bot 检索笔记或整理周报。',
+            serverUrl: 'https://mcp.notion.com/mcp',
+            authType: 'mcp-oauth',
+            accountName: 'shen@dokduk.cc',
+            scope: 'global',
+            isCustom: true,
+            connected: true,
+            needsReauth: true,
+          },
+          {
+            id: 'custom:linear',
+            glyph: 'L',
+            name: 'Linear Tracker',
+            description: '同步个人项目 Issue 与里程碑进展。',
+            serverUrl: 'https://mcp.linear.app/mcp',
+            authType: 'headers',
+            headers: [
+              { name: 'Authorization', value: 'Bearer lin_api_••••9f2a', secret: true },
+              { name: 'X-Workspace', value: 'agora-core', secret: false },
+            ],
+            scope: 'bots',
+            bots: [{ id: 'bot-news', name: 'AI 每日新闻速递' }],
+            appliesToCurrentBot: true,
+            isCustom: true,
+            connected: true,
+            needsReauth: false,
+          },
+          {
+            id: 'custom:arxiv',
+            glyph: 'A',
+            name: 'arXiv Radar MCP',
+            description: '抓取并筛选指定领域最新论文元数据与 PDF 摘要。',
+            serverUrl: 'https://arxiv-mcp.example.com/mcp',
+            authType: 'headers',
+            headers: [{ name: 'X-API-Key', value: 'ak_••••77c1', secret: true }],
+            scope: 'bot_shared',
+            bots: [{ id: 'bot-news', name: 'AI 每日新闻速递' }],
+            appliesToCurrentBot: true,
+            isCustom: true,
+            connected: true,
+            needsReauth: false,
+          },
+          {
+            id: 'custom:orphan',
+            glyph: 'O',
+            name: '旧版数据源 MCP',
+            description: '原绑定 Bot 已删除，回到全局目录便于重新绑定或清理。',
+            serverUrl: 'https://old-feed.example.com/mcp',
+            authType: 'none',
+            scope: 'bots',
+            bots: [],
+            isCustom: true,
+            connected: false,
+            needsReauth: false,
+          },
+        ],
+      }
+
+      const $leftList = document.getElementById('leftList')
+      const $mainPane = document.getElementById('mainPane')
+      const $modalBackdrop = document.getElementById('modalBackdrop')
+      const $modalDialog = document.getElementById('modalDialog')
+      const $reauthFloat = document.getElementById('reauthFloat')
+      const $toast = document.getElementById('toast')
+
+      let toastTimer
+      function showToast(msg) {
+        $toast.textContent = msg
+        $toast.classList.add('show')
+        clearTimeout(toastTimer)
+        toastTimer = setTimeout(() => $toast.classList.remove('show'), 2000)
+      }
+
+      function globalConnectors() {
+        return state.connectors.filter((c) => c.scope === 'global' || (c.isCustom && (c.bots?.length ?? 0) === 0))
+      }
+
+      function botScopedConnectors() {
+        return state.connectors.filter((c) => c.scope !== 'global' && (c.bots?.length ?? 0) > 0)
+      }
+
+      function renderLeft() {
+        const isDrawer = state.view === 'drawer'
+        document.getElementById('tabBots').classList.toggle('active', isDrawer)
+        document.getElementById('tabConnectors').classList.toggle('active', !isDrawer)
+
+        if (isDrawer) {
+          $leftList.innerHTML = `
+            <button type="button" class="bot-row active">
+              <span class="gray-avatar"></span>
+              <span class="bot-row-copy">
+                <div class="bot-row-name">AI 每日新闻速递</div>
+                <div class="bot-row-sub">@ai-daily-news · 2 个专属连接器</div>
+              </span>
+            </button>
+            <button type="button" class="bot-row">
+              <span class="gray-avatar"></span>
+              <span class="bot-row-copy">
+                <div class="bot-row-name">前端架构观察</div>
+                <div class="bot-row-sub">@fe-radar · 仅使用全局连接器</div>
+              </span>
+            </button>`
+        } else {
+          const items = globalConnectors()
+          $leftList.innerHTML = items
+            .map(
+              (c) => `
+              <button type="button" class="bot-row ${state.managingId === c.id ? 'active' : ''}" data-left-id="${c.id}">
+                <span class="app-logo" style="width:28px;height:28px;font-size:11.5px">${c.glyph}</span>
+                <span class="bot-row-copy">
+                  <div class="bot-row-name">${c.name}</div>
+                  <div class="bot-row-sub">${c.connected ? (c.needsReauth ? '需重新授权' : '已连接 · 全局') : c.bots?.length === 0 && c.scope !== 'global' ? '未绑定 Bot' : '未连接'}</div>
+                </span>
+              </button>`,
+            )
+            .join('')
+          $leftList.querySelectorAll('[data-left-id]').forEach((el) => {
+            el.addEventListener('click', () => {
+              state.managingId = el.dataset.leftId
+              state.confirmDisconnect = false
+              render()
+            })
+          })
+        }
+      }
+
+      function renderManageContent(c, { backLabel, inModal }) {
+        const scopeText =
+          c.scope === 'global'
+            ? '本人所有 Bot 自动可用'
+            : c.bots?.length
+              ? `${c.scope === 'bot_shared' ? '仅对以下 Bot 生效（同 Bot 使用者共用）' : '仅对以下 Bot 生效'}：${c.bots.map((b) => b.name).join('、')}`
+              : '未绑定任何 Bot，编辑或重新绑定后生效'
+        return `
+          <div class="manage-heading">
+            <button type="button" class="text-link-btn" data-manage-back>${ICON_BACK} ${backLabel}</button>
+            ${c.homepageUrl ? `<a class="text-link-btn" href="${c.homepageUrl}" target="_blank" rel="noopener">官网 ↗</a>` : ''}
+          </div>
+          <div class="manage-hero">
+            <span class="app-logo manage-logo">${c.glyph}</span>
+            <div style="min-width:0;flex:1">
+              <div class="manage-title-row">
+                <h3>${c.name}</h3>
+                ${
+                  c.connected && c.needsReauth
+                    ? `<span class="status-pill is-reauth">${ICON_WARN} 需重新授权</span>`
+                    : c.connected
+                      ? `<span class="status-pill is-connected">${ICON_CHECK} 已连接</span>`
+                      : ''
+                }
+              </div>
+              <p class="manage-desc">${c.description || ''}</p>
+            </div>
+          </div>
+          ${c.needsReauth ? `<div class="reauth-banner">${ICON_WARN}<span>授权令牌已过期或被撤销，请点击下方重新授权恢复工具调用。</span></div>` : ''}
+          <dl class="meta-dl">
+            ${c.accountName ? `<div class="meta-row"><dt>授权账号</dt><dd><strong>${c.accountName}</strong></dd></div>` : ''}
+            <div class="meta-row"><dt>服务地址</dt><dd><code class="meta-code">${c.serverUrl}</code></dd></div>
+            ${
+              c.headers?.length
+                ? `<div class="meta-row"><dt>请求头</dt><dd class="header-chips">${c.headers.map((h) => `<span class="header-chip">${h.name}: ${h.value}</span>`).join('')}</dd></div>`
+                : ''
+            }
+            <div class="meta-row"><dt>可用范围</dt><dd>${scopeText}</dd></div>
+          </dl>
+          <div class="manage-footer">
+            ${
+              state.confirmDisconnect
+                ? `<div class="disconnect-confirm">
+                    <span style="flex:1">断开后将清除该连接凭证，Bot 不再调用此服务工具。</span>
+                    <button type="button" class="btn btn-danger" data-confirm-disconnect>确认断开</button>
+                    <button type="button" class="btn" data-cancel-disconnect>取消</button>
+                  </div>`
+                : `
+                  ${!c.connected ? `<button type="button" class="btn btn-primary" data-do-connect>连接</button>` : ''}
+                  ${c.connected && c.authType === 'mcp-oauth' ? `<button type="button" class="btn ${c.needsReauth ? 'btn-primary' : 'btn-secondary'}" data-do-reauth>重新授权</button>` : ''}
+                  ${c.isCustom ? `<button type="button" class="btn btn-secondary" data-do-edit>编辑</button>` : ''}
+                  ${c.isCustom ? `<button type="button" class="btn btn-secondary" data-do-copy>${ICON_COPY} 复制</button>` : ''}
+                  ${c.connected ? `<button type="button" class="btn btn-danger" data-ask-disconnect>断开连接</button>` : ''}
+                  ${c.isCustom ? `<button type="button" class="btn btn-danger ml-auto" data-do-delete>删除</button>` : ''}
+                `
+            }
+          </div>
+        `
+      }
+
+      function bindManageHandlers(root, c, onBack) {
+        root.querySelector('[data-manage-back]')?.addEventListener('click', onBack)
+        root.querySelector('[data-do-connect]')?.addEventListener('click', () => {
+          c.connected = true
+          c.needsReauth = false
+          showToast(`已连接 ${c.name}`)
+          render()
+        })
+        root.querySelector('[data-do-reauth]')?.addEventListener('click', () => {
+          c.connected = true
+          c.needsReauth = false
+          $reauthFloat.hidden = true
+          showToast(`${c.name} 重新授权成功`)
+          render()
+        })
+        root.querySelector('[data-do-edit]')?.addEventListener('click', () => {
+          openFormModal({ tab: 'manual', copyFrom: c, editMode: true })
+        })
+        root.querySelector('[data-do-copy]')?.addEventListener('click', () => {
+          openFormModal({ tab: 'manual', copyFrom: c, editMode: false })
+        })
+        root.querySelector('[data-ask-disconnect]')?.addEventListener('click', () => {
+          state.confirmDisconnect = true
+          render()
+        })
+        root.querySelector('[data-cancel-disconnect]')?.addEventListener('click', () => {
+          state.confirmDisconnect = false
+          render()
+        })
+        root.querySelector('[data-confirm-disconnect]')?.addEventListener('click', () => {
+          c.connected = false
+          c.needsReauth = false
+          state.confirmDisconnect = false
+          showToast(`已断开 ${c.name}`)
+          render()
+        })
+        root.querySelector('[data-do-delete]')?.addEventListener('click', () => {
+          state.connectors = state.connectors.filter((item) => item.id !== c.id)
+          state.managingId = ''
+          state.modal = null
+          showToast(`已删除 ${c.name}`)
+          render()
+        })
+      }
+
+      function renderMain() {
+        if (state.view === 'drawer') {
+          const scoped = botScopedConnectors()
+          const globalConnected = globalConnectors().filter((c) => c.connected).length
+          $mainPane.innerHTML = `
+            <header class="main-header">
+              <div class="main-header-title">
+                <span class="gray-avatar"></span>
+                <div>
+                  <div style="font-size:14px;font-weight:600">AI 每日新闻速递</div>
+                  <div style="font-size:12px;color:var(--text-secondary)">@ai-daily-news · 右侧设置抽屉</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-secondary" id="switchToGlobalBtn">全局连接器</button>
+            </header>
+            <div class="drawer-preview">
+              <div class="chat-stub">
+                <div style="padding:10px 14px;border-radius:14px;background:var(--surface-subtle);max-width:420px;color:var(--text-primary)">
+                  已通过 <strong>DeepWiki</strong> 和 <strong>arXiv Radar MCP</strong> 检索本周更新，结果整理如下…
+                </div>
+              </div>
+              <aside class="bot-drawer">
+                <div class="drawer-section">
+                  <div class="drawer-head">
+                    <h3>Bot 专属连接器</h3>
+                    <button type="button" class="mini-add-btn" id="drawerAddBtn">${ICON_PLUS} 添加</button>
+                  </div>
+                  <ul class="drawer-list">
+                    ${scoped
+                      .map(
+                        (c) => `
+                        <li class="drawer-row">
+                          <button type="button" class="drawer-row-main" data-drawer-manage="${c.id}">
+                            <span class="icon-wrap" style="color:var(--text-muted)">${ICON_LINK}</span>
+                            <span class="drawer-row-copy">
+                              <span class="drawer-row-name">${c.name}</span>
+                              <span class="drawer-row-meta">${!c.appliesToCurrentBot ? '已对此 Bot 暂停' : c.scope === 'bot_shared' ? '已开启 · 同 Bot 共用' : '已开启 · 仅自己可见'}</span>
+                            </span>
+                          </button>
+                          <button type="button" class="icon-btn" title="复制" data-drawer-copy="${c.id}">${ICON_COPY}</button>
+                          <button type="button" class="switch ${c.appliesToCurrentBot ? 'on' : ''}" role="switch" aria-checked="${c.appliesToCurrentBot}" data-drawer-toggle="${c.id}">
+                            <span class="switch-thumb"></span>
+                          </button>
+                        </li>`,
+                      )
+                      .join('')}
+                  </ul>
+                  <p class="global-note">另有 ${globalConnected} 个全局连接器对此 Bot 自动生效。</p>
+                </div>
+              </aside>
+            </div>
+          `
+          document.getElementById('switchToGlobalBtn')?.addEventListener('click', () => setView('catalog'))
+          document.getElementById('drawerAddBtn')?.addEventListener('click', () => openFormModal({ tab: 'json', defaultBot: true }))
+          $mainPane.querySelectorAll('[data-drawer-manage]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.confirmDisconnect = false
+              state.modal = { kind: 'manage', connectorId: btn.dataset.drawerManage }
+              renderModal()
+            })
+          })
+          $mainPane.querySelectorAll('[data-drawer-copy]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const target = state.connectors.find((c) => c.id === btn.dataset.drawerCopy)
+              if (target) openFormModal({ tab: 'manual', copyFrom: target, defaultBot: true })
+            })
+          })
+          $mainPane.querySelectorAll('[data-drawer-toggle]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const target = state.connectors.find((c) => c.id === btn.dataset.drawerToggle)
+              if (!target) return
+              target.appliesToCurrentBot = !target.appliesToCurrentBot
+              showToast(target.appliesToCurrentBot ? `已开启 ${target.name}` : `已暂停 ${target.name}`)
+              render()
+            })
+          })
+          return
+        }
+
+        // Global catalog or manage panel
+        const items = globalConnectors()
+        const connected = items.filter((c) => c.connected)
+        const managing = state.managingId ? state.connectors.find((c) => c.id === state.managingId) : null
+
+        $mainPane.innerHTML = `
+          <header class="main-header">
+            <div class="main-header-title">
+              <h2>${managing ? '管理连接器' : '连接器'}</h2>
+            </div>
+            ${
+              !managing && connected.length
+                ? `<span class="connected-overview">
+                    <span class="connected-logos">
+                      ${connected
+                        .slice(0, 3)
+                        .map((c) => `<span class="mini-logo">${c.glyph}</span>`)
+                        .join('')}
+                    </span>
+                    <span>已连接 ${connected.length} 个</span>
+                  </span>`
+                : ''
+            }
+          </header>
+          <div class="main-scroll" id="catalogScroll"></div>
+        `
+
+        const $scroll = document.getElementById('catalogScroll')
+        if (managing) {
+          $scroll.innerHTML = renderManageContent(managing, { backLabel: '返回连接器列表', inModal: false })
+          bindManageHandlers($scroll, managing, () => {
+            state.managingId = ''
+            state.confirmDisconnect = false
+            render()
+          })
+          return
+        }
+
+        const q = state.search.trim().toLowerCase()
+        const visible = q
+          ? items.filter((c) => `${c.name} ${c.description} ${c.serverUrl}`.toLowerCase().includes(q))
+          : items
+
+        $scroll.innerHTML = `
+          <div class="catalog-toolbar">
+            <label class="search-box">
+              ${ICON_SEARCH}
+              <input id="catalogSearch" placeholder="搜索连接器名称或地址" value="${state.search}" />
+            </label>
+            <button type="button" class="btn btn-secondary add-custom-btn" id="openAddModalBtn">
+              ${ICON_PLUS} 添加自定义
+            </button>
+          </div>
+          <div class="connector-grid">
+            ${visible
+              .map((c) => {
+                const badge = !c.isCustom
+                  ? ''
+                  : c.scope === 'global'
+                    ? '全局可用'
+                    : (c.bots?.length ?? 0) === 0
+                      ? '未绑定 Bot'
+                      : `已绑定 ${c.bots.length} 个 Bot`
+                const actionHtml =
+                  c.connected && c.needsReauth
+                    ? `<button type="button" class="card-action is-reauth" data-card-manage="${c.id}">${ICON_WARN} 需重新授权</button>`
+                    : c.connected
+                      ? `<button type="button" class="card-action is-connected" data-card-manage="${c.id}">${ICON_CHECK} 已连接</button>`
+                      : c.isCustom
+                        ? `<button type="button" class="card-action" data-card-manage="${c.id}">管理</button>`
+                        : `<button type="button" class="card-action" data-card-connect="${c.id}">连接</button>`
+                return `
+                  <article class="connector-card">
+                    <button type="button" class="card-main" data-card-manage="${c.id}">
+                      <span class="app-logo">${c.glyph}</span>
+                      <span class="card-copy">
+                        <span class="card-name">${c.name}</span>
+                        ${badge ? `<span class="card-badge">${badge}</span>` : ''}
+                      </span>
+                    </button>
+                    ${actionHtml}
+                  </article>`
+              })
+              .join('')}
+          </div>
+        `
+
+        document.getElementById('catalogSearch')?.addEventListener('input', (e) => {
+          state.search = e.target.value
+          renderMain()
+          const input = document.getElementById('catalogSearch')
+          input?.focus()
+          input?.setSelectionRange(state.search.length, state.search.length)
+        })
+        document.getElementById('openAddModalBtn')?.addEventListener('click', () => openFormModal({ tab: 'json', defaultBot: false }))
+        $scroll.querySelectorAll('[data-card-manage]').forEach((el) => {
+          el.addEventListener('click', () => {
+            state.managingId = el.dataset.cardManage
+            state.confirmDisconnect = false
+            render()
+          })
+        })
+        $scroll.querySelectorAll('[data-card-connect]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const target = state.connectors.find((c) => c.id === el.dataset.cardConnect)
+            if (!target) return
+            target.connected = true
+            state.managingId = target.id
+            showToast(`已连接 ${target.name}`)
+            render()
+          })
+        })
+      }
+
+      function openFormModal({ tab = 'json', copyFrom = null, editMode = false, defaultBot = false }) {
+        state.modal = {
+          kind: 'form',
+          tab,
+          copyFrom,
+          editMode,
+          defaultBot,
+          authType: copyFrom?.authType || 'headers',
+          scope: copyFrom ? (copyFrom.scope === 'global' ? 'global' : 'bots') : defaultBot ? 'bots' : 'global',
+          shared: copyFrom ? copyFrom.scope === 'bot_shared' : defaultBot,
+          revealed: false,
+        }
+        renderModal()
+      }
+
+      function renderModal() {
+        const m = state.modal
+        if (!m) {
+          $modalBackdrop.classList.remove('open')
+          return
+        }
+        $modalBackdrop.classList.add('open')
+
+        if (m.kind === 'manage') {
+          const c = state.connectors.find((item) => item.id === m.connectorId)
+          if (!c) {
+            state.modal = null
+            $modalBackdrop.classList.remove('open')
+            return
+          }
+          $modalDialog.innerHTML = `
+            <header class="modal-header">
+              <h3>管理连接器</h3>
+              <button type="button" class="icon-btn" id="closeModalBtn" aria-label="关闭">${ICON_CLOSE}</button>
+            </header>
+            <div class="modal-body" id="modalManageBody"></div>
+          `
+          const $body = document.getElementById('modalManageBody')
+          $body.innerHTML = renderManageContent(c, { backLabel: '返回 Bot 设置', inModal: true })
+          document.getElementById('closeModalBtn')?.addEventListener('click', closeModal)
+          bindManageHandlers($body, c, closeModal)
+          return
+        }
+
+        const title = m.editMode ? '编辑自定义连接器' : m.copyFrom ? '复制自定义连接器' : '添加自定义 MCP'
+        const bodyHtml =
+          m.tab === 'json'
+            ? `
+              <div class="field">
+                <label class="field-label">粘贴标准 mcpServers JSON（仅支持远程 Streamable HTTP）</label>
+                <textarea class="textarea" readonly>{
+  "mcpServers": {
+    "github-docs": {
+      "url": "https://mcp.deepwiki.com/mcp"
+    },
+    "custom-search": {
+      "url": "https://mcp.example.com/v1",
+      "headers": { "Authorization": "Bearer sk-..." }
+    }
+  }
+}</textarea>
+              </div>
+              <div class="preview-list">
+                <div class="preview-item"><strong>github-docs</strong><span class="preview-url">https://mcp.deepwiki.com/mcp · 免认证</span></div>
+                <div class="preview-item"><strong>custom-search</strong><span class="preview-url">https://mcp.example.com/v1 · 1 个请求头</span></div>
+              </div>`
+            : m.tab === 'manual'
+              ? `
+                <div class="field">
+                  <label class="field-label">名称</label>
+                  <input class="input" value="${m.copyFrom ? (m.editMode ? m.copyFrom.name : `${m.copyFrom.name} 副本`) : '我的文档 MCP'}" />
+                </div>
+                <div class="field">
+                  <label class="field-label">远程 MCP 地址（Streamable HTTP）</label>
+                  <input class="input" style="font-family:var(--font-mono);font-size:12px" value="${m.copyFrom?.serverUrl || 'https://mcp.example.com/mcp'}" />
+                </div>
+                <div class="field">
+                  <span class="field-label">认证方式</span>
+                  <div class="seg" style="width:fit-content">
+                    <button type="button" class="${m.authType === 'none' ? 'active' : ''}" data-auth="none">无需认证</button>
+                    <button type="button" class="${m.authType === 'headers' ? 'active' : ''}" data-auth="headers">自定义请求头</button>
+                    <button type="button" class="${m.authType === 'mcp-oauth' ? 'active' : ''}" data-auth="mcp-oauth">OAuth 授权</button>
+                  </div>
+                </div>
+                ${
+                  m.authType === 'headers'
+                    ? `<div class="headers-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:500">
+                          <span>请求头（自动联想常用名，敏感值默认打码）</span>
+                          <button type="button" class="mini-add-btn">${ICON_PLUS} 添加</button>
+                        </div>
+                        <div class="header-edit-row">
+                          <input class="input" value="Authorization" />
+                          <input class="input" type="${m.revealed ? 'text' : 'password'}" value="Bearer sk-demo-token-1234" />
+                          <button type="button" class="icon-btn" id="toggleRevealBtn" title="显示/隐藏密钥">${ICON_EYE}</button>
+                          <button type="button" class="icon-btn" title="删除">${ICON_CLOSE}</button>
+                        </div>
+                      </div>`
+                    : ''
+                }`
+              : `
+                <div class="field">
+                  <label class="field-label">从已有 Bot 选择要复用或复制的连接器</label>
+                  <div class="preview-list" style="gap:8px;padding:10px">
+                    <div class="preview-item">
+                      <span><strong>Linear Tracker</strong> <span class="card-badge" style="margin-left:4px">我的 · 直接复用免填密钥</span></span>
+                      <input type="checkbox" checked />
+                    </div>
+                    <div class="preview-item">
+                      <span><strong>arXiv Radar MCP</strong> <span class="card-badge" style="margin-left:4px">共享 · 需补填自己的密钥</span></span>
+                      <input type="checkbox" />
+                    </div>
+                  </div>
+                </div>`
+
+        $modalDialog.innerHTML = `
+          <header class="modal-header">
+            <h3>${title}</h3>
+            <button type="button" class="icon-btn" id="closeModalBtn" aria-label="关闭">${ICON_CLOSE}</button>
+          </header>
+          <div class="modal-body">
+            ${
+              !m.editMode && !m.copyFrom
+                ? `<div class="seg" style="width:fit-content">
+                    <button type="button" class="${m.tab === 'json' ? 'active' : ''}" data-form-tab="json">JSON 导入</button>
+                    <button type="button" class="${m.tab === 'manual' ? 'active' : ''}" data-form-tab="manual">手动填写</button>
+                    <button type="button" class="${m.tab === 'bots' ? 'active' : ''}" data-form-tab="bots">从其他 Bot 导入</button>
+                  </div>`
+                : ''
+            }
+            ${bodyHtml}
+            <div class="field" style="padding-top:12px;border-top:1px solid var(--border)">
+              <span class="field-label">可用范围</span>
+              <div class="scope-grid">
+                <button type="button" class="scope-card ${m.scope === 'global' ? 'active' : ''}" data-scope="global">
+                  <span><strong>全局可用</strong><small>本人所有 Bot 自动生效</small></span>
+                </button>
+                <button type="button" class="scope-card ${m.scope === 'bots' ? 'active' : ''}" data-scope="bots">
+                  <span><strong>按 Bot 启用</strong><small>仅在绑定的 Bot 中生效</small></span>
+                </button>
+              </div>
+              ${
+                m.scope === 'bots' && m.authType !== 'mcp-oauth'
+                  ? `<label class="share-check" style="margin-top:6px">
+                      <input type="checkbox" id="shareCheck" ${m.shared ? 'checked' : ''} />
+                      <span>同时允许当前 Bot 的其他使用者共用此连接</span>
+                    </label>`
+                  : ''
+              }
+            </div>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="btn" id="cancelModalBtn">取消</button>
+            <button type="button" class="btn btn-primary" id="saveModalBtn">${m.tab === 'json' ? '导入并连接' : '保存并连接'}</button>
+          </footer>
+        `
+
+        document.getElementById('closeModalBtn')?.addEventListener('click', closeModal)
+        document.getElementById('cancelModalBtn')?.addEventListener('click', closeModal)
+        document.getElementById('saveModalBtn')?.addEventListener('click', () => {
+          showToast(m.editMode ? '已保存连接器配置' : '已添加并连接 MCP 服务')
+          closeModal()
+        })
+        document.getElementById('toggleRevealBtn')?.addEventListener('click', () => {
+          m.revealed = !m.revealed
+          renderModal()
+        })
+        document.getElementById('shareCheck')?.addEventListener('change', (e) => {
+          m.shared = e.target.checked
+        })
+        $modalDialog.querySelectorAll('[data-form-tab]').forEach((b) => {
+          b.addEventListener('click', () => {
+            m.tab = b.dataset.formTab
+            renderModal()
+          })
+        })
+        $modalDialog.querySelectorAll('[data-auth]').forEach((b) => {
+          b.addEventListener('click', () => {
+            m.authType = b.dataset.auth
+            renderModal()
+          })
+        })
+        $modalDialog.querySelectorAll('[data-scope]').forEach((b) => {
+          b.addEventListener('click', () => {
+            m.scope = b.dataset.scope
+            renderModal()
+          })
+        })
+      }
+
+      function closeModal() {
+        state.modal = null
+        state.confirmDisconnect = false
+        $modalBackdrop.classList.remove('open')
+      }
+
+      function setView(v) {
+        if (v === 'reauth') {
+          $reauthFloat.hidden = false
+          showToast('已触发右上角重新授权浮条')
+          return
+        }
+        state.view = v
+        state.managingId = ''
+        state.confirmDisconnect = false
+        document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v))
+        render()
+      }
+
+      function render() {
+        renderLeft()
+        renderMain()
+        if (state.modal) renderModal()
+      }
+
+      document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)))
+      document.getElementById('tabBots').addEventListener('click', () => setView('drawer'))
+      document.getElementById('tabConnectors').addEventListener('click', () => setView('catalog'))
+      document.querySelectorAll('[data-vp]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-vp]').forEach((x) => x.classList.remove('active'))
+          b.classList.add('active')
+          document.getElementById('workspaceFrame').classList.toggle('is-mobile', b.dataset.vp === 'mobile')
+        })
+      })
+      document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-theme-btn]').forEach((x) => x.classList.remove('active'))
+          b.classList.add('active')
+          document.documentElement.dataset.theme = b.dataset.themeBtn
+        })
+      })
+      $modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === $modalBackdrop) closeModal()
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.modal) closeModal()
+      })
+      document.getElementById('reauthQuickBtn').addEventListener('click', () => {
+        const notion = state.connectors.find((c) => c.id === 'custom:notion')
+        if (notion) notion.needsReauth = false
+        $reauthFloat.hidden = true
+        showToast('已拉起 OAuth 弹窗并完成重新授权')
+        render()
+      })
+      document.getElementById('reauthDismissBtn').addEventListener('click', () => {
+        $reauthFloat.hidden = true
+      })
+
+      render()
+    </script>
+  </body>
+</html>

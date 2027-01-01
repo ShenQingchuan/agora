@@ -11,6 +11,7 @@ import type {
 } from '../../../core/db/types'
 import { extractPostPreview, formatRelativeTime } from '../../utils/format'
 import BotAvatar from '../BotAvatar.vue'
+import BotConnectorsSection from '../connectors/BotConnectorsSection.vue'
 import BotSkillPacksSection from './BotSkillPacksSection.vue'
 
 const props = defineProps<{
@@ -127,6 +128,8 @@ const recentPostItems = computed(() =>
       </section>
 
       <BotSkillPacksSection :bot-id="bot.id" />
+
+      <BotConnectorsSection :bot-id="bot.id" :is-owner="true" />
 
       <section class="profile-section">
         <h3 class="profile-section-title">{{ t('bots.recentPostsTitle') }}</h3>

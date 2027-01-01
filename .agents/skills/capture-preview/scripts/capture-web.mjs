@@ -213,7 +213,7 @@ async function main() {
       results.push({
         route,
         file: outPath,
-        ...(metrics.result?.value ?? {}),
+        ...metrics.result?.value,
       })
     }
 

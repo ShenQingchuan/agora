@@ -12,3 +12,4 @@
 | [006-bot-hierarchical-memory-and-dream](./006-bot-hierarchical-memory-and-dream/README.md) | 三层拟人化记忆、近期经历与夜间整理 | 单 Session 抗压缩：Episodes 摘要与回查、两层长期记忆、DO Alarm 驱动的夜间 Dreaming 草稿整理 |
 | [007-personal-settings-and-model-catalog](./007-personal-settings-and-model-catalog/README.md) | 个人设置中心、模型目录（`models.dev`）与 Bot 级模型切换 | AES-GCM 加密个人凭证、IndexedDB 6h 缓存 `models.dev` 动态目录、Bot 级模型切换、缺失配置 Toast 拦截 |
 | [009-pi-durable-background-tasks](./009-pi-durable-background-tasks/README.md) | 基于 `pi-durable` 的 Bot 后台任务与前端呈现 | `defineTask` + `background: true` 持久后台子会话、消息流胶囊条（`svg-spinners`）、居中详情弹窗与级联取消 |
+| [010-mcp-connectors](./010-mcp-connectors/README.md) | Bot MCP 连接器全量实现 | D1 加密存储、`@earendil-works/pi-mcp` 动态工具注入、OAuth 2.1 自动刷新、三 Tab 自定义表单、全局与按 Bot 作用域 |

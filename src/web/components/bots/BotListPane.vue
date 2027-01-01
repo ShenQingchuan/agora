@@ -3,12 +3,13 @@ import { BookOpen, CirclePlus } from 'kubai-icons-vue/duotone'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import type { ConnectorView } from '../../../core/connectors/types'
 import type { BotListItemDTO } from '../../../core/db/types'
 import type { SkillPackSummaryDTO } from '../../../core/skills/types'
 import { formatRelativeTime, stripMarkdown } from '../../utils/format'
 import BotAvatar from '../BotAvatar.vue'
 
-export type BotsWorkspaceMode = 'bots' | 'skills'
+export type BotsWorkspaceMode = 'bots' | 'skills' | 'connectors'
 
 const props = defineProps<{
   mode: BotsWorkspaceMode
@@ -18,6 +19,8 @@ const props = defineProps<{
   skillsLoading?: boolean
   skillsError?: string
   activePackName?: string
+  connectors?: ConnectorView[]
+  activeConnectorId?: string
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +29,7 @@ const emit = defineEmits<{
   'hover-bot': [botId: string]
   'leave-bot': [botId: string]
   'select-pack': [packName: string]
+  'select-connector': [connectorId: string]
   'retry-skills': []
 }>()
 
@@ -85,6 +89,17 @@ const filteredSkillPacks = computed(() => {
           <span>{{ t('bots.tabSkills') }}</span>
           <span v-if="mode === 'skills'" class="pane-tab-indicator" />
         </button>
+        <button
+          type="button"
+          role="tab"
+          class="pane-tab"
+          :class="{ 'is-active': mode === 'connectors' }"
+          :aria-selected="mode === 'connectors'"
+          @click="emit('switch-mode', 'connectors')"
+        >
+          <span>{{ t('bots.tabConnectors') }}</span>
+          <span v-if="mode === 'connectors'" class="pane-tab-indicator" />
+        </button>
       </div>
 
       <RouterLink
@@ -140,7 +155,7 @@ const filteredSkillPacks = computed(() => {
       </div>
     </template>
 
-    <template v-else>
+    <template v-else-if="mode === 'skills'">
       <div class="bot-search-wrap">
         <input
           v-model="skillSearch"
@@ -208,6 +223,48 @@ const filteredSkillPacks = computed(() => {
         </div>
       </div>
     </template>
+
+    <template v-else>
+      <div v-if="(connectors ?? []).length > 0" class="bot-list-items">
+        <button
+          v-for="conn in connectors"
+          :key="conn.id"
+          type="button"
+          class="bot-row"
+          :class="{ 'is-active': activeConnectorId === conn.id }"
+          @click="emit('select-connector', conn.id)"
+        >
+          <span class="skill-row-icon" aria-hidden="true">
+            <img v-if="conn.iconUrl" :src="conn.iconUrl" alt="" class="conn-mini-img" />
+            <span v-else class="conn-mini-glyph">{{ conn.name.slice(0, 1).toUpperCase() }}</span>
+          </span>
+          <div class="bot-row-body">
+            <div class="bot-row-top">
+              <span class="bot-row-name">{{ conn.name }}</span>
+              <span
+                v-if="conn.connected"
+                class="skill-status-dot"
+                :class="conn.needsReauth ? 'is-muted' : 'is-live'"
+              />
+            </div>
+            <div class="bot-row-preview">
+              {{
+                conn.connected
+                  ? conn.needsReauth
+                    ? t('connectors.reauthRequired')
+                    : t('connectors.connected')
+                  : t('connectors.notConnected')
+              }}
+            </div>
+          </div>
+        </button>
+      </div>
+      <div v-else class="pane-empty-wrap">
+        <div class="pane-empty-card">
+          <p class="pane-empty-desc">{{ t('connectors.empty') }}</p>
+        </div>
+      </div>
+    </template>
   </aside>
 </template>
 
@@ -235,8 +292,20 @@ const filteredSkillPacks = computed(() => {
 .pane-tabs {
   display: flex;
   align-items: stretch;
-  gap: 18px;
+  gap: 14px;
   min-width: 0;
+}
+
+.conn-mini-img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.conn-mini-glyph {
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .pane-tab {

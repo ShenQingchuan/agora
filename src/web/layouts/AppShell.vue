@@ -16,6 +16,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
+import ConnectorReauthNotice from '../components/connectors/ConnectorReauthNotice.vue'
 import { signOut, useAuthSession } from '../composables/useAuth'
 import { openPersonalSettings } from '../composables/useModelsDev'
 import { useLocale } from '../i18n'
@@ -325,6 +326,8 @@ onBeforeUnmount(() => {
     <main class="agora-main">
       <slot />
     </main>
+
+    <ConnectorReauthNotice />
 
     <nav class="agora-mobile-nav" :aria-label="t('nav.mobileLabel')">
       <RouterLink

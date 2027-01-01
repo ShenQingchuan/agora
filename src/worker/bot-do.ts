@@ -31,6 +31,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #configFingerprint: string | null = null
   #defaultModel: ModelRef | null = null
   #hasConfiguredProvider = false
+  #refreshConnectors: (() => Promise<void>) | null = null
   #quotedPostByConv = new Map<string, string>()
   #wakeTimer: ReturnType<typeof setTimeout> | null = null
   #activeRun: ActiveRunState | null = null
@@ -142,27 +143,29 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
         })
       }
 
-      const { harness, defaultModel, hasConfiguredProvider } = await openBotHarness({
-        storage: this.ctx.storage,
-        env: this.env,
-        botId,
-        resolved,
-        bgTaskStore: this.#bgTaskStore,
-        requestCancelTask: (taskId) => this.#cancelBackgroundTask(botId, taskId),
-        onTaskScheduled: async () => {
-          await this.#armAlarm({ ...this.#harness?.wake(), active: true })
-          this.#harness?.resume()
-        },
-        getQuotedPostContext: (convId) => this.#quotedPostByConv.get(convId),
-        broadcast: (msg, convId) => this.#broadcast(msg, convId),
-        onScheduleChanged: async () => {
-          await this.#armAlarm(this.#harness?.wake())
-        },
-        onWake,
-      })
+      const { harness, defaultModel, hasConfiguredProvider, refreshConnectors } =
+        await openBotHarness({
+          storage: this.ctx.storage,
+          env: this.env,
+          botId,
+          resolved,
+          bgTaskStore: this.#bgTaskStore,
+          requestCancelTask: (taskId) => this.#cancelBackgroundTask(botId, taskId),
+          onTaskScheduled: async () => {
+            await this.#armAlarm({ ...this.#harness?.wake(), active: true })
+            this.#harness?.resume()
+          },
+          getQuotedPostContext: (convId) => this.#quotedPostByConv.get(convId),
+          broadcast: (msg, convId) => this.#broadcast(msg, convId),
+          onScheduleChanged: async () => {
+            await this.#armAlarm(this.#harness?.wake())
+          },
+          onWake,
+        })
 
       this.#defaultModel = defaultModel
       this.#hasConfiguredProvider = hasConfiguredProvider
+      this.#refreshConnectors = refreshConnectors
       this.#configFingerprint = resolved.fingerprint
       this.#harness = harness
       await this.#armAlarm(harness.wake())
@@ -498,6 +501,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       this.#quotedPostByConv.delete(String(conv.id))
     }
 
+    await this.#refreshConnectors?.()
     await this.#armAlarm({ ...harness.wake(), active: true })
     const submission = await conv.submit(
       {
@@ -514,6 +518,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     if (!this.#botId) return
     const botId = this.#botId
     const harness = await this.#ensureHarness(botId)
+    await this.#refreshConnectors?.()
     await this.#armAlarm({ ...harness.wake(), active: true })
     harness.resume()
 

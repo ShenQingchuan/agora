@@ -3,6 +3,7 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { createRegistry, Harness as PiHarness } from '@earendil-works/pi-durable'
 import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare'
 import {
+  ConnectorExtensionManager,
   createAgoraBackgroundTaskExtension,
   createAgoraBotExtension,
   createAgoraModels,
@@ -11,11 +12,12 @@ import {
   type BackgroundTaskStore,
   type ServerWsMessage,
 } from '../../core/actor'
+import { ConnectorsService } from '../../core/connectors'
 import { AgoraRepository } from '../../core/db/repositories'
 import { createR2MediaStore } from '../../core/media/store'
 import { createD1Executor } from '../d1-executor'
 import { resolveDynamicModelForOverrides, type ResolvedModelConfig } from './config'
-import type { BotActorEnv } from './types'
+import { LOCAL_FALLBACK_SECRET, type BotActorEnv } from './types'
 
 export interface OpenBotHarnessParams {
   storage: DurableObjectStorage
@@ -35,6 +37,7 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
   harness: Harness
   defaultModel: ModelRef
   hasConfiguredProvider: boolean
+  refreshConnectors: () => Promise<void>
 }> {
   const {
     storage: doStorage,
@@ -127,9 +130,22 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
     }),
   )
 
+  let connectorManager: ConnectorExtensionManager | undefined
+
   if (env.DB) {
     const sql = createD1Executor(env.DB)
     const mediaStore = env.MEDIA ? createR2MediaStore(env.MEDIA) : undefined
+    const masterSecret = env.BETTER_AUTH_SECRET || env.AGORA_ACCESS_TOKEN || LOCAL_FALLBACK_SECRET
+    const connectorsSvc = new ConnectorsService({
+      sql,
+      masterSecret,
+      env: { tavilyApiKey: env.TAVILY_API_KEY },
+    })
+    connectorManager = new ConnectorExtensionManager(registry, {
+      discover: () => connectorsSvc.discoverForBot(resolved.ownerId, botId),
+      callTool: (connectorId, toolName, args) =>
+        connectorsSvc.callToolForBot(resolved.ownerId, botId, connectorId, toolName, args),
+    })
     registry.install(
       createAgoraBotExtension({
         botId,
@@ -192,5 +208,14 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
     await rootConv.configure({ model: defaultModel }, BACKGROUND_CONTEXT)
   }
 
-  return { harness, defaultModel, hasConfiguredProvider }
+  return {
+    harness,
+    defaultModel,
+    hasConfiguredProvider,
+    refreshConnectors: async () => {
+      if (connectorManager) {
+        await connectorManager.refresh()
+      }
+    },
+  }
 }

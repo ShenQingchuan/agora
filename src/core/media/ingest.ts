@@ -151,7 +151,8 @@ async function fetchBoundedBytes(
       throw new Error(`File exceeds limit (${Math.round(maxBytes / (1024 * 1024))}MB)`)
     }
 
-    const headerMime = (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+    const headerMime =
+      (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
     if (!res.body) {
       const ab = await res.arrayBuffer()
       if (ab.byteLength > maxBytes) {

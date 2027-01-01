@@ -15,11 +15,14 @@ import BotProfileDrawer from '../components/bots/BotProfileDrawer.vue'
 import BotSkillsDetailPane from '../components/bots/BotSkillsDetailPane.vue'
 import { encodeUserMessageRef } from '../components/bots/botMessageRef'
 import { useBotModelPicker } from '../components/bots/useBotModelPicker'
+import BotConnectorsDetailPane from '../components/connectors/BotConnectorsDetailPane.vue'
 import type { ComposerSubmitPayload, TriggerOption } from '../composables/rich-composer'
 import { useAgoraActions, useBotDetailQuery, useBotsQuery } from '../composables/useAgoraData'
 import { useBotChatPrefetch } from '../composables/useBotChatPrefetch'
+import { useConnectors } from '../composables/useConnectors'
 import { useSkillPackCatalogQuery } from '../composables/useSkillPacks'
 import AppShell from '../layouts/AppShell.vue'
+import { belongsToGlobalCatalog } from '../utils/connectors'
 import { extractPostSummary, formatRelativeTime, stripMarkdown } from '../utils/format'
 
 const route = useRoute()
@@ -35,7 +38,14 @@ const openTaskModalFromBanner = ref(false)
 const { bots } = useBotsQuery('mine')
 const { scheduleHoverPrefetch, cancelHoverPrefetch } = useBotChatPrefetch()
 const skillCatalogQuery = useSkillPackCatalogQuery()
+const { catalogQuery: connectorsCatalogQuery } = useConnectors()
 const skillPacks = computed(() => skillCatalogQuery.data.value ?? [])
+const usableBotIds = computed(() => new Set(bots.value.map((b) => b.id)))
+const globalConnectors = computed(() =>
+  (connectorsCatalogQuery.data.value ?? []).filter((c) =>
+    belongsToGlobalCatalog(c, usableBotIds.value),
+  ),
+)
 const skillsLoading = computed(
   () => skillCatalogQuery.asyncStatus.value === 'loading' && !skillCatalogQuery.data.value,
 )
@@ -57,15 +67,27 @@ const {
   updateBotModel,
 } = useAgoraActions()
 
-const workspaceMode = computed<BotsWorkspaceMode>(() =>
-  route.name === 'bot-skills' || route.name === 'bot-skill-detail' ? 'skills' : 'bots',
-)
+const workspaceMode = computed<BotsWorkspaceMode>(() => {
+  if (route.name === 'bot-skills' || route.name === 'bot-skill-detail') return 'skills'
+  if (route.name === 'bot-connectors' || route.name === 'bot-connector-detail') return 'connectors'
+  return 'bots'
+})
 
 const hasRouteDetail = computed(() => {
   if (workspaceMode.value === 'skills') {
     return typeof route.params.packName === 'string' && Boolean(route.params.packName)
   }
+  if (workspaceMode.value === 'connectors') {
+    return true
+  }
   return typeof route.params.botId === 'string' && Boolean(route.params.botId)
+})
+
+const activeConnectorId = computed<string | undefined>(() => {
+  if (typeof route.params.connectorId === 'string' && route.params.connectorId) {
+    return decodeURIComponent(route.params.connectorId)
+  }
+  return undefined
 })
 
 const activePackName = computed<string | undefined>(() => {
@@ -76,7 +98,7 @@ const activePackName = computed<string | undefined>(() => {
 })
 
 const activeBotId = computed<string | undefined>(() => {
-  if (workspaceMode.value === 'skills') return undefined
+  if (workspaceMode.value !== 'bots') return undefined
   if (typeof route.params.botId === 'string' && route.params.botId) {
     return route.params.botId
   }
@@ -124,9 +146,15 @@ function switchWorkspaceMode(nextMode: BotsWorkspaceMode) {
   if (nextMode === workspaceMode.value) return
   if (nextMode === 'skills') {
     router.push('/bots/skills')
+  } else if (nextMode === 'connectors') {
+    router.push('/bots/connectors')
   } else {
     router.push('/bots')
   }
+}
+
+function selectConnector(connectorId: string) {
+  router.push(`/bots/connectors/${encodeURIComponent(connectorId)}`)
 }
 
 function selectBot(botId: string) {
@@ -200,11 +228,14 @@ watch(
         :skills-loading="skillsLoading"
         :skills-error="skillsError"
         :active-pack-name="activePackName"
+        :connectors="globalConnectors"
+        :active-connector-id="activeConnectorId"
         @switch-mode="switchWorkspaceMode"
         @select-bot="selectBot"
         @hover-bot="scheduleHoverPrefetch"
         @leave-bot="cancelHoverPrefetch"
         @select-pack="selectSkillPack"
+        @select-connector="selectConnector"
         @retry-skills="skillCatalogQuery.refetch()"
       />
 
@@ -212,6 +243,14 @@ watch(
         v-if="workspaceMode === 'skills'"
         :pack-name="activePackName"
         @back="router.push('/bots/skills')"
+      />
+
+      <BotConnectorsDetailPane
+        v-else-if="workspaceMode === 'connectors'"
+        :connector-id="activeConnectorId"
+        :usable-bot-ids="usableBotIds"
+        @select="selectConnector"
+        @back="activeConnectorId ? router.push('/bots/connectors') : router.push('/bots')"
       />
 
       <section v-else-if="activeBot" class="bot-chat-pane" :aria-label="t('bots.chatLabel')">
@@ -461,7 +500,8 @@ watch(
 @media (max-width: 767px) {
   .bots-workspace:not(.is-mobile-detail) .bot-chat-pane,
   .bots-workspace:not(.is-mobile-detail) .bot-chat-empty-pane,
-  .bots-workspace:not(.is-mobile-detail) :deep(.skills-detail-pane) {
+  .bots-workspace:not(.is-mobile-detail) :deep(.skills-detail-pane),
+  .bots-workspace:not(.is-mobile-detail) :deep(.connectors-detail-pane) {
     display: none;
   }
 

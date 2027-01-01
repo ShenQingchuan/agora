@@ -1,5 +1,6 @@
 export * from './background-tasks'
 export * from './bot-tools'
+export * from './connector-extension'
 export * from './cron'
 export * from './models'
 export * from './murmur-extension'

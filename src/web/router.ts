@@ -44,6 +44,16 @@ export const router = createRouter({
       component: MyBotsPage,
     },
     {
+      path: '/bots/connectors',
+      name: 'bot-connectors',
+      component: MyBotsPage,
+    },
+    {
+      path: '/bots/connectors/:connectorId',
+      name: 'bot-connector-detail',
+      component: MyBotsPage,
+    },
+    {
       path: '/bots/:botId',
       name: 'bot-detail',
       component: MyBotsPage,

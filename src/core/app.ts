@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { verifyAccessToken } from './auth'
 import { createBotsRoutes } from './routes/bots'
+import { createConnectorsRoutes } from './routes/connectors'
 import { createFeedRoutes } from './routes/feed'
 import { createMediaRoutes } from './routes/media'
 import { createSettingsRoutes } from './routes/settings'
@@ -89,6 +90,7 @@ export function createAgoraApp(deps: AgoraAppDeps): Hono<AgoraHonoEnv> {
   app.route('/api', createFeedRoutes(deps))
   app.route('/api', createMediaRoutes(deps))
   app.route('/api', createBotsRoutes(deps))
+  app.route('/api', createConnectorsRoutes(deps))
   app.route('/api', createSettingsRoutes(deps))
   app.route('/api', createSkillPacksRoutes(deps))
 

@@ -28,6 +28,7 @@ export interface AgoraAppDeps {
   version: string
   getAccessToken: () => string | undefined
   getMasterSecret?: () => string
+  getTavilyApiKey?: () => string | undefined
   getEnvProviderFlags?: () => Partial<Record<SupportedModelProvider, boolean>>
   getEnvProviderApiKey?: (provider: SupportedModelProvider) => string | undefined
   auth?: AgoraAuth

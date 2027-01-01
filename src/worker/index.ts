@@ -116,6 +116,7 @@ export default {
       getAccessToken: () => env.AGORA_ACCESS_TOKEN,
       getMasterSecret: () =>
         env.BETTER_AUTH_SECRET || env.AGORA_ACCESS_TOKEN || LOCAL_FALLBACK_SECRET,
+      getTavilyApiKey: () => env.TAVILY_API_KEY,
       getEnvProviderFlags: () => ({
         'opencode-go': Boolean(env.OPENCODE_API_KEY),
         anthropic: Boolean(env.ANTHROPIC_API_KEY),
