@@ -91,6 +91,8 @@ function openCreateForm() {
   formMode.value = 'create'
 }
 
+defineExpose({ openCreateForm })
+
 function openCopyForm(connector: ConnectorView) {
   actionError.value = ''
   copySource.value = connector
@@ -524,6 +526,10 @@ async function handleDelete(connectorId: string) {
 
   .connector-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  :deep(.manage-heading > :first-child) {
+    display: none;
   }
 }
 </style>

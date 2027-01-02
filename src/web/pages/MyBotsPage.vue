@@ -31,6 +31,7 @@ const { t } = useI18n()
 
 const showProfileDrawer = ref(typeof window !== 'undefined' ? window.innerWidth >= 1200 : true)
 const composerRef = ref<InstanceType<typeof AgoraRichComposer> | null>(null)
+const connectorsDetailRef = ref<InstanceType<typeof BotConnectorsDetailPane> | null>(null)
 const quotedMessage = ref<ComposerQuotedMessage | null>(null)
 const openTaskModalId = ref<string | null>(null)
 const openTaskModalFromBanner = ref(false)
@@ -50,6 +51,11 @@ const skillsLoading = computed(
   () => skillCatalogQuery.asyncStatus.value === 'loading' && !skillCatalogQuery.data.value,
 )
 const skillsError = computed(() => skillCatalogQuery.error.value?.message ?? '')
+const connectorsLoading = computed(
+  () =>
+    connectorsCatalogQuery.asyncStatus.value === 'loading' && !connectorsCatalogQuery.data.value,
+)
+const connectorsError = computed(() => connectorsCatalogQuery.error.value?.message ?? '')
 
 const {
   getBotChat,
@@ -78,7 +84,7 @@ const hasRouteDetail = computed(() => {
     return typeof route.params.packName === 'string' && Boolean(route.params.packName)
   }
   if (workspaceMode.value === 'connectors') {
-    return true
+    return typeof route.params.connectorId === 'string' && Boolean(route.params.connectorId)
   }
   return typeof route.params.botId === 'string' && Boolean(route.params.botId)
 })
@@ -229,6 +235,8 @@ watch(
         :skills-error="skillsError"
         :active-pack-name="activePackName"
         :connectors="globalConnectors"
+        :connectors-loading="connectorsLoading"
+        :connectors-error="connectorsError"
         :active-connector-id="activeConnectorId"
         @switch-mode="switchWorkspaceMode"
         @select-bot="selectBot"
@@ -236,7 +244,9 @@ watch(
         @leave-bot="cancelHoverPrefetch"
         @select-pack="selectSkillPack"
         @select-connector="selectConnector"
+        @add-connector="connectorsDetailRef?.openCreateForm()"
         @retry-skills="skillCatalogQuery.refetch()"
+        @retry-connectors="connectorsCatalogQuery.refetch()"
       />
 
       <BotSkillsDetailPane
@@ -247,10 +257,11 @@ watch(
 
       <BotConnectorsDetailPane
         v-else-if="workspaceMode === 'connectors'"
+        ref="connectorsDetailRef"
         :connector-id="activeConnectorId"
         :usable-bot-ids="usableBotIds"
         @select="selectConnector"
-        @back="activeConnectorId ? router.push('/bots/connectors') : router.push('/bots')"
+        @back="router.push('/bots/connectors')"
       />
 
       <section v-else-if="activeBot" class="bot-chat-pane" :aria-label="t('bots.chatLabel')">

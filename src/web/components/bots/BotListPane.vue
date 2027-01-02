@@ -20,6 +20,8 @@ const props = defineProps<{
   skillsError?: string
   activePackName?: string
   connectors?: ConnectorView[]
+  connectorsLoading?: boolean
+  connectorsError?: string
   activeConnectorId?: string
 }>()
 
@@ -30,13 +32,17 @@ const emit = defineEmits<{
   'leave-bot': [botId: string]
   'select-pack': [packName: string]
   'select-connector': [connectorId: string]
+  'add-connector': []
   'retry-skills': []
+  'retry-connectors': []
 }>()
 
 const { t } = useI18n()
 const botSearch = ref('')
 const skillSearch = ref('')
+const connectorSearch = ref('')
 const connectedOnly = ref(false)
+const connectorsConnectedOnly = ref(false)
 
 const filteredBots = computed(() => {
   const q = botSearch.value.trim().toLowerCase()
@@ -58,12 +64,33 @@ const filteredSkillPacks = computed(() => {
     return `${pack.name} ${pack.description} ${pack.ownerName}`.toLocaleLowerCase().includes(q)
   })
 })
+
+const connectedConnectorCount = computed(
+  () => (props.connectors ?? []).filter((conn) => conn.connected).length,
+)
+
+const filteredConnectors = computed(() => {
+  const q = connectorSearch.value.trim().toLocaleLowerCase()
+  return (props.connectors ?? []).filter((conn) => {
+    if (connectorsConnectedOnly.value && !conn.connected) return false
+    if (!q) return true
+    return `${conn.name} ${conn.description} ${conn.serverUrl ?? ''}`
+      .toLocaleLowerCase()
+      .includes(q)
+  })
+})
 </script>
 
 <template>
   <aside
     class="bot-list-pane"
-    :aria-label="mode === 'bots' ? t('bots.listLabel') : t('bots.tabSkills')"
+    :aria-label="
+      mode === 'bots'
+        ? t('bots.listLabel')
+        : mode === 'skills'
+          ? t('bots.tabSkills')
+          : t('bots.tabConnectors')
+    "
   >
     <header class="bot-list-head">
       <div class="pane-tabs" role="tablist">
@@ -111,6 +138,16 @@ const filteredSkillPacks = computed(() => {
       >
         <CirclePlus :size="18" color="currentColor" trigger="parent" />
       </RouterLink>
+      <button
+        v-else-if="mode === 'connectors'"
+        type="button"
+        class="bot-add-btn"
+        :title="t('connectors.addCustom')"
+        :aria-label="t('connectors.addCustom')"
+        @click="emit('add-connector')"
+      >
+        <CirclePlus :size="18" color="currentColor" trigger="parent" />
+      </button>
     </header>
 
     <template v-if="mode === 'bots'">
@@ -225,9 +262,39 @@ const filteredSkillPacks = computed(() => {
     </template>
 
     <template v-else>
-      <div v-if="(connectors ?? []).length > 0" class="bot-list-items">
+      <div class="bot-search-wrap">
+        <input
+          v-model="connectorSearch"
+          type="search"
+          :placeholder="t('connectors.searchPlaceholder')"
+        />
         <button
-          v-for="conn in connectors"
+          v-if="connectedConnectorCount > 0"
+          type="button"
+          class="skill-filter-chip"
+          :class="{ 'is-active': connectorsConnectedOnly }"
+          @click="connectorsConnectedOnly = !connectorsConnectedOnly"
+        >
+          {{ t('connectors.connectedCount', { count: connectedConnectorCount }) }}
+        </button>
+      </div>
+
+      <div v-if="connectorsLoading" class="pane-empty-wrap">
+        <div class="pane-empty-card" aria-busy="true">{{ t('connectors.loading') }}</div>
+      </div>
+
+      <div v-else-if="connectorsError" class="pane-empty-wrap">
+        <div class="pane-empty-card is-error" role="alert">
+          <p class="pane-empty-desc">{{ connectorsError }}</p>
+          <button type="button" class="pane-retry-btn" @click="emit('retry-connectors')">
+            {{ t('connectors.retry') }}
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="filteredConnectors.length > 0" class="bot-list-items">
+        <button
+          v-for="conn in filteredConnectors"
           :key="conn.id"
           type="button"
           class="bot-row"
@@ -261,7 +328,9 @@ const filteredSkillPacks = computed(() => {
       </div>
       <div v-else class="pane-empty-wrap">
         <div class="pane-empty-card">
-          <p class="pane-empty-desc">{{ t('connectors.empty') }}</p>
+          <p class="pane-empty-desc">
+            {{ connectorSearch ? t('connectors.noMatch') : t('connectors.empty') }}
+          </p>
         </div>
       </div>
     </template>
@@ -347,6 +416,8 @@ const filteredSkillPacks = computed(() => {
   align-self: center;
   width: 32px;
   height: 32px;
+  padding: 0;
+  border: none;
   border-radius: 9999px;
   background: var(--agora-surface-subtle);
   color: var(--astryx-color-text-primary);
@@ -354,6 +425,7 @@ const filteredSkillPacks = computed(() => {
   place-items: center;
   text-decoration: none;
   flex-shrink: 0;
+  cursor: pointer;
   transition: background-color 140ms ease;
 }
 
