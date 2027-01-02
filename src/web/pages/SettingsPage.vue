@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import SettingsAccountTab from '../components/settings/SettingsAccountTab.vue'
 import SettingsGeneralTab from '../components/settings/SettingsGeneralTab.vue'
 import SettingsModelsTab from '../components/settings/SettingsModelsTab.vue'
+import AppShell from '../layouts/AppShell.vue'
 
 type SettingsTab = 'general' | 'account' | 'models'
 
@@ -36,87 +37,64 @@ function selectTab(tab: SettingsTab) {
   activeTab.value = tab
   router.replace({ query: { ...route.query, tab } })
 }
-
-function handleClose() {
-  if (window.history.length > 1) {
-    router.back()
-  } else {
-    router.push('/')
-  }
-}
 </script>
 
 <template>
-  <div class="settings-page">
-    <aside class="settings-nav" :aria-label="t('settings.title')">
-      <div class="settings-mobile-header">
-        <span class="settings-mobile-title">{{ t('nav.settings') }}</span>
-        <button
-          type="button"
-          class="settings-close-btn is-mobile-close"
-          :aria-label="t('drawer.closeLabel')"
-          @click="handleClose"
-        >
-          ×
-        </button>
-      </div>
-      <nav class="settings-nav-list">
-        <button
-          type="button"
-          class="settings-nav-item"
-          :class="{ 'is-active': activeTab === 'general' }"
-          @click="selectTab('general')"
-        >
-          <Settings class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
-          <span>{{ t('settings.navGeneral') }}</span>
-        </button>
+  <AppShell>
+    <div class="settings-page">
+      <aside class="settings-nav" :aria-label="t('settings.title')">
+        <div class="settings-mobile-header">
+          <span class="settings-mobile-title">{{ t('nav.settings') }}</span>
+        </div>
+        <nav class="settings-nav-list">
+          <button
+            type="button"
+            class="settings-nav-item"
+            :class="{ 'is-active': activeTab === 'general' }"
+            @click="selectTab('general')"
+          >
+            <Settings class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
+            <span>{{ t('settings.navGeneral') }}</span>
+          </button>
 
-        <button
-          type="button"
-          class="settings-nav-item"
-          :class="{ 'is-active': activeTab === 'account' }"
-          @click="selectTab('account')"
-        >
-          <KeyCard class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
-          <span>{{ t('settings.navAccount') }}</span>
-        </button>
+          <button
+            type="button"
+            class="settings-nav-item"
+            :class="{ 'is-active': activeTab === 'account' }"
+            @click="selectTab('account')"
+          >
+            <KeyCard class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
+            <span>{{ t('settings.navAccount') }}</span>
+          </button>
 
-        <button
-          type="button"
-          class="settings-nav-item"
-          :class="{ 'is-active': activeTab === 'models' }"
-          @click="selectTab('models')"
-        >
-          <Cpu class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
-          <span>{{ t('settings.navModels') }}</span>
-        </button>
-      </nav>
-    </aside>
+          <button
+            type="button"
+            class="settings-nav-item"
+            :class="{ 'is-active': activeTab === 'models' }"
+            @click="selectTab('models')"
+          >
+            <Cpu class="settings-nav-icon" :size="16" color="currentColor" trigger="parent" />
+            <span>{{ t('settings.navModels') }}</span>
+          </button>
+        </nav>
+      </aside>
 
-    <main class="settings-main">
-      <button
-        type="button"
-        class="settings-close-btn is-desktop-close"
-        :aria-label="t('drawer.closeLabel')"
-        @click="handleClose"
-      >
-        ×
-      </button>
-
-      <div class="settings-content">
-        <SettingsGeneralTab v-if="activeTab === 'general'" />
-        <SettingsAccountTab v-else-if="activeTab === 'account'" />
-        <SettingsModelsTab v-else />
-      </div>
-    </main>
-  </div>
+      <section class="settings-main">
+        <div class="settings-content">
+          <SettingsGeneralTab v-if="activeTab === 'general'" />
+          <SettingsAccountTab v-else-if="activeTab === 'account'" />
+          <SettingsModelsTab v-else />
+        </div>
+      </section>
+    </div>
+  </AppShell>
 </template>
 
 <style scoped>
 .settings-page {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 208px minmax(0, 1fr);
   background: var(--agora-bg);
   color: var(--astryx-color-text-primary);
 }
@@ -172,40 +150,8 @@ function handleClose() {
   min-width: 0;
 }
 
-.settings-close-btn {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.settings-close-btn.is-desktop-close {
-  position: fixed;
-  top: 18px;
-  right: 22px;
-}
-
 .settings-mobile-header {
   display: none;
-}
-
-.settings-close-btn.is-mobile-close {
-  display: none;
-}
-
-.settings-close-btn:hover {
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-primary);
 }
 
 .settings-content {
@@ -260,14 +206,6 @@ function handleClose() {
     min-width: 0;
   }
 
-  .settings-close-btn.is-desktop-close {
-    display: none;
-  }
-
-  .settings-close-btn.is-mobile-close {
-    display: inline-flex;
-  }
-
   .settings-nav-icon {
     display: none;
   }
@@ -299,7 +237,7 @@ function handleClose() {
   }
 
   .settings-main {
-    padding: 20px 16px 48px;
+    padding: 20px 16px 32px;
   }
 }
 </style>

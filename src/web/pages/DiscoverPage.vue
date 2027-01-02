@@ -11,7 +11,7 @@ import AppShell from '../layouts/AppShell.vue'
 const { t } = useI18n()
 const session = useAuthSession()
 const search = ref('')
-const { bots } = useBotsQuery('discover')
+const { bots, status } = useBotsQuery('discover')
 const { isFollowed, toggleFollow } = useAgoraActions()
 
 function isOwnBot(ownerId: string): boolean {
@@ -82,7 +82,7 @@ const filteredBots = computed(() => {
           </article>
         </div>
 
-        <div v-else class="discover-empty">{{ t('discover.empty') }}</div>
+        <div v-else-if="status !== 'pending'" class="discover-empty">{{ t('discover.empty') }}</div>
       </section>
     </div>
   </AppShell>

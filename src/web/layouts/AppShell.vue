@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useQueryCache } from '@pinia/colada'
 import {
   Bookmark,
   Bot,
@@ -20,6 +21,7 @@ import ConnectorReauthNotice from '../components/connectors/ConnectorReauthNotic
 import { signOut, useAuthSession } from '../composables/useAuth'
 import { openPersonalSettings } from '../composables/useModelsDev'
 import { useLocale } from '../i18n'
+import { type NavTabKey, scheduleIdleTabWarmup, warmNavTab } from '../utils/tabWarmup'
 
 const props = withDefaults(
   defineProps<{
@@ -36,7 +38,12 @@ const props = withDefaults(
 
 const route = useRoute()
 const router = useRouter()
+const queryCache = useQueryCache()
 const session = useAuthSession()
+
+function handleWarmTab(tab: NavTabKey) {
+  warmNavTab(tab, queryCache)
+}
 const { t } = useI18n()
 const { toggleLocale, currentLocale } = useLocale()
 const SIDENAV_COLLAPSED_KEY = 'agora-sidenav-collapsed'
@@ -155,6 +162,7 @@ onMounted(() => {
   }
   document.addEventListener('click', handleDocumentClick)
   document.addEventListener('keydown', handleDocumentKeydown)
+  scheduleIdleTabWarmup(queryCache, route.path)
 })
 
 onBeforeUnmount(() => {
@@ -194,6 +202,8 @@ onBeforeUnmount(() => {
             :class="{ 'is-active': isActive(item.key) }"
             :title="item.label"
             :aria-current="isActive(item.key) ? 'page' : undefined"
+            @mouseenter="handleWarmTab(item.key)"
+            @pointerdown="handleWarmTab(item.key)"
           >
             <Home
               v-if="item.key === 'feed'"
@@ -337,6 +347,7 @@ onBeforeUnmount(() => {
         class="agora-mobile-nav-item"
         :class="{ 'is-active': isActive(item.key) }"
         :aria-current="isActive(item.key) ? 'page' : undefined"
+        @pointerdown="handleWarmTab(item.key)"
       >
         <Home v-if="item.key === 'feed'" :size="20" color="currentColor" trigger="parent" />
         <Bot v-else-if="item.key === 'bots'" :size="20" color="currentColor" trigger="parent" />
@@ -355,6 +366,7 @@ onBeforeUnmount(() => {
         class="agora-mobile-nav-item"
         :class="{ 'is-active': route.path.startsWith('/settings') }"
         :aria-current="route.path.startsWith('/settings') ? 'page' : undefined"
+        @pointerdown="handleWarmTab('settings')"
       >
         <Settings :size="20" color="currentColor" trigger="parent" />
         <span>{{ t('nav.settings') }}</span>
@@ -932,11 +944,11 @@ onBeforeUnmount(() => {
   }
 
   .agora-main {
-    padding-bottom: 56px;
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 
   .agora-shell[data-flush='true'] .agora-main {
-    height: calc(100vh - 56px);
+    height: calc(100vh - 56px - env(safe-area-inset-bottom, 0px));
     padding-bottom: 0;
   }
 
@@ -964,6 +976,16 @@ onBeforeUnmount(() => {
     color: var(--astryx-color-text-secondary);
     font-size: 11px;
     font-weight: 500;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition:
+      color 120ms ease,
+      transform 100ms ease;
+  }
+
+  .agora-mobile-nav-item:active {
+    transform: scale(0.94);
   }
 
   .agora-mobile-nav-item svg {

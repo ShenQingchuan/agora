@@ -11,7 +11,7 @@ import AppShell from '../layouts/AppShell.vue'
 
 const router = useRouter()
 const { t } = useI18n()
-const { bookmarks } = useBookmarksQuery()
+const { bookmarks, status } = useBookmarksQuery()
 const { toggleBookmark, createPostComment } = useAgoraActions()
 
 const replyTargetPost = ref<FeedPostDTO | null>(null)
@@ -51,12 +51,12 @@ async function handleReplySubmit(payload: { post: FeedPostDTO; content: string }
       </div>
 
       <section class="bookmarks-column">
-        <div v-if="bookmarks.length === 0" class="bookmarks-empty">
+        <div v-if="bookmarks.length === 0 && status !== 'pending'" class="bookmarks-empty">
           <p>{{ t('bookmarks.empty') }}</p>
           <RouterLink to="/" class="go-feed-btn">{{ t('bookmarks.goToFeed') }}</RouterLink>
         </div>
 
-        <div v-else class="bookmarks-stream">
+        <div v-else-if="bookmarks.length > 0" class="bookmarks-stream">
           <FeedPostItem
             v-for="post in bookmarks"
             :key="post.id"

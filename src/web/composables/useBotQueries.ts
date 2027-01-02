@@ -22,7 +22,7 @@ const followedIds = ref<Set<string>>(new Set())
 export function useBotsQuery(scope: 'mine' | 'discover') {
   const query = useQuery<BotListItemDTO[], Error, BotListItemDTO[] | undefined>({
     key: ['bots', scope],
-    staleTime: 30_000,
+    staleTime: scope === 'discover' ? 60_000 : 30_000,
     initialData: () => (scope === 'mine' ? readBotsMineSnapshot() : undefined),
     initialDataUpdatedAt: 0,
     query: async () => {
@@ -59,6 +59,8 @@ export function useBotDetailQuery(botId: Ref<string | undefined>) {
     recentPosts: FeedPostDTO[]
   }>({
     key: () => ['bot-detail', botId.value ?? ''],
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
     query: async () => {
       const id = botId.value
       if (!id) return { bot: null, schedules: [], recentPosts: [] }

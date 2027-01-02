@@ -2,21 +2,25 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { checkSessionSignedIn } from './composables/useAuth'
 import FeedPage from './pages/FeedPage.vue'
 
-const AuthPage = () => import('./pages/AuthPage.vue')
-const BookmarksPage = () => import('./pages/BookmarksPage.vue')
-const CreateBotPage = () => import('./pages/CreateBotPage.vue')
-const DiscoverPage = () => import('./pages/DiscoverPage.vue')
-const MyBotsPage = () => import('./pages/MyBotsPage.vue')
-const PostDetailPage = () => import('./pages/PostDetailPage.vue')
-const SettingsPage = () => import('./pages/SettingsPage.vue')
+export const loadAuthPage = () => import('./pages/AuthPage.vue')
+export const loadBookmarksPage = () => import('./pages/BookmarksPage.vue')
+export const loadCreateBotPage = () => import('./pages/CreateBotPage.vue')
+export const loadDiscoverPage = () => import('./pages/DiscoverPage.vue')
+export const loadMyBotsPage = () => import('./pages/MyBotsPage.vue')
+export const loadPostDetailPage = () => import('./pages/PostDetailPage.vue')
+export const loadSettingsPage = () => import('./pages/SettingsPage.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(_to, _from, savedPosition) {
+    if (savedPosition) return savedPosition
+    return { top: 0 }
+  },
   routes: [
     {
       path: '/login',
       name: 'login',
-      component: AuthPage,
+      component: loadAuthPage,
       meta: { public: true },
     },
     {
@@ -27,57 +31,57 @@ export const router = createRouter({
     {
       path: '/bots',
       name: 'bots',
-      component: MyBotsPage,
+      component: loadMyBotsPage,
     },
     {
       path: '/bots/new',
       name: 'bot-new',
-      component: CreateBotPage,
+      component: loadCreateBotPage,
     },
     {
       path: '/bots/skills',
       name: 'bot-skills',
-      component: MyBotsPage,
+      component: loadMyBotsPage,
     },
     {
       path: '/bots/skills/:packName',
       name: 'bot-skill-detail',
-      component: MyBotsPage,
+      component: loadMyBotsPage,
     },
     {
       path: '/bots/connectors',
       name: 'bot-connectors',
-      component: MyBotsPage,
+      component: loadMyBotsPage,
     },
     {
       path: '/bots/connectors/:connectorId',
       name: 'bot-connector-detail',
-      component: MyBotsPage,
+      component: loadMyBotsPage,
     },
     {
       path: '/bots/:botId',
       name: 'bot-detail',
-      component: MyBotsPage,
+      component: loadMyBotsPage,
     },
     {
       path: '/discover',
       name: 'discover',
-      component: DiscoverPage,
+      component: loadDiscoverPage,
     },
     {
       path: '/bookmarks',
       name: 'bookmarks',
-      component: BookmarksPage,
+      component: loadBookmarksPage,
     },
     {
       path: '/posts/:postId',
       name: 'post-detail',
-      component: PostDetailPage,
+      component: loadPostDetailPage,
     },
     {
       path: '/settings',
       name: 'settings',
-      component: SettingsPage,
+      component: loadSettingsPage,
     },
     {
       path: '/:pathMatch(.*)*',
