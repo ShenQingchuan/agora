@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { Badge, Button } from '@astryx-vue/core'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ConnectorView } from '../../../core/connectors/types'
-import SvgSpinner from '../SvgSpinner.vue'
 
 const props = defineProps<{
   connector: ConnectorView
@@ -66,82 +66,85 @@ const customBadge = computed(() => {
       </span>
       <span class="connector-copy">
         <span class="connector-name" :title="connector.name">{{ connector.name }}</span>
-        <span v-if="customBadge" class="connector-badge">{{ customBadge }}</span>
+        <Badge v-if="customBadge" variant="neutral" :label="customBadge" />
       </span>
     </button>
 
-    <button
+    <Button
       v-if="connector.connected && connector.needsReauth"
-      type="button"
-      class="connector-action is-reauth"
-      :disabled="busy"
+      variant="ghost"
+      size="sm"
+      :is-loading="busy"
+      :label="t('connectors.reauthRequired')"
+      class="status-action is-reauth"
       @click="emit('manage')"
     >
-      <span class="icon-wrap" aria-hidden="true">
-        <SvgSpinner v-if="busy" name="ring-resize" :size="14" />
-        <svg v-else width="14" height="14" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4" />
-          <path
-            d="M8 4.8v3.6M8 11h.01"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-          />
-        </svg>
-      </span>
-      <span>{{ t('connectors.reauthRequired') }}</span>
-    </button>
+      <template #icon>
+        <span class="icon-wrap" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4" />
+            <path
+              d="M8 4.8v3.6M8 11h.01"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+      </template>
+    </Button>
 
-    <button
+    <Button
       v-else-if="connector.connected"
-      type="button"
-      class="connector-action is-connected"
-      :disabled="busy"
+      variant="ghost"
+      size="sm"
+      :is-disabled="busy"
+      :label="t('connectors.connected')"
+      class="status-action is-connected"
       @click="emit('manage')"
     >
-      <span class="icon-wrap" aria-hidden="true">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4" />
-          <path
-            d="M5.4 8.2l1.8 1.8 3.5-3.8"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </span>
-      <span>{{ t('connectors.connected') }}</span>
-    </button>
+      <template #icon>
+        <span class="icon-wrap" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4" />
+            <path
+              d="M5.4 8.2l1.8 1.8 3.5-3.8"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+      </template>
+    </Button>
 
-    <button
+    <Button
       v-else-if="connector.unavailableReason"
-      type="button"
-      class="connector-action is-muted"
+      variant="ghost"
+      size="sm"
+      :label="t('connectors.unavailable')"
+      class="status-action is-muted"
       @click="emit('manage')"
-    >
-      <span>{{ t('connectors.unavailable') }}</span>
-    </button>
+    />
 
-    <button
+    <Button
       v-else-if="connector.isCustom"
-      type="button"
-      class="connector-action"
-      :disabled="busy"
+      variant="secondary"
+      size="sm"
+      :is-loading="busy"
+      :label="t('connectors.manage')"
       @click="emit('manage')"
-    >
-      <span v-if="busy" class="icon-wrap" aria-hidden="true">
-        <SvgSpinner name="ring-resize" :size="14" />
-      </span>
-      <span>{{ t('connectors.manage') }}</span>
-    </button>
+    />
 
-    <button v-else type="button" class="connector-action" :disabled="busy" @click="emit('connect')">
-      <span v-if="busy" class="icon-wrap" aria-hidden="true">
-        <SvgSpinner name="ring-resize" :size="14" />
-      </span>
-      <span>{{ busy ? t('connectors.connecting') : t('connectors.connect') }}</span>
-    </button>
+    <Button
+      v-else
+      variant="secondary"
+      size="sm"
+      :is-loading="busy"
+      :label="busy ? t('connectors.connecting') : t('connectors.connect')"
+      @click="emit('connect')"
+    />
   </article>
 </template>
 
@@ -164,7 +167,7 @@ const customBadge = computed(() => {
   gap: 8px;
   min-width: 0;
   min-height: 64px;
-  padding: 6px 12px 6px 6px;
+  padding: 6px 10px 6px 6px;
   border: 1px solid var(--agora-border);
   border-radius: 10px;
   background: var(--agora-bg);
@@ -212,12 +215,14 @@ const customBadge = computed(() => {
 .connector-copy {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 3px;
   min-width: 0;
   flex: 1;
 }
 
 .connector-name {
+  max-width: 100%;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--astryx-color-text-primary);
@@ -226,71 +231,16 @@ const customBadge = computed(() => {
   white-space: nowrap;
 }
 
-.connector-badge {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  padding: 1px 7px;
-  border-radius: 9999px;
-  background: var(--agora-surface-subtle);
-  color: var(--agora-text-muted);
-  font-size: 10.5px;
-  line-height: 1.45;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.connector-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 60px;
-  height: 30px;
-  flex: 0 0 auto;
-  padding: 0 10px;
-  border: 1px solid var(--agora-border);
-  border-radius: 8px;
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.connector-action:hover:not(:disabled) {
-  background: var(--agora-neutral);
-}
-
-.connector-action:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
-.connector-action.is-connected {
-  min-width: 0;
-  border-color: transparent;
-  background: transparent;
+.status-action.is-connected {
   color: var(--astryx-color-success);
-  font-weight: 400;
 }
 
-.connector-action.is-reauth {
-  min-width: 0;
-  border-color: color-mix(in srgb, #f59e0b 35%, transparent);
-  background: color-mix(in srgb, #f59e0b 12%, transparent);
+.status-action.is-reauth {
   color: light-dark(#b45309, #fbbf24);
 }
 
-.connector-action.is-muted {
-  min-width: 0;
-  border-color: transparent;
-  background: transparent;
+.status-action.is-muted {
   color: var(--agora-text-muted);
-  font-weight: 400;
 }
 
 @media (max-width: 640px) {

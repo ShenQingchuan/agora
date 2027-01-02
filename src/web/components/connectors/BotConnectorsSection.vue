@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Badge, Button, IconButton, Switch } from '@astryx-vue/core'
 import { useQuery } from '@pinia/colada'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -156,26 +157,28 @@ function closeManageModal() {
   <section class="profile-section bot-connectors-section">
     <div class="section-head">
       <h3 class="profile-section-title">{{ t('connectors.botSectionTitle') }}</h3>
-      <button
-        type="button"
-        class="mini-add-btn"
+      <Button
+        variant="secondary"
+        size="sm"
+        :label="t('connectors.botSectionAdd')"
         @click="
           actionError = '';
           addOpen = true
         "
       >
-        <span class="icon-wrap" aria-hidden="true">
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M8 3v10M3 8h10"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </span>
-        <span>{{ t('connectors.botSectionAdd') }}</span>
-      </button>
+        <template #icon>
+          <span class="icon-wrap" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M8 3v10M3 8h10"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+        </template>
+      </Button>
     </div>
 
     <p v-if="loading" class="hint">{{ t('connectors.loading') }}</p>
@@ -189,7 +192,7 @@ function closeManageModal() {
           <span class="row-name" :title="item.name">{{ item.name }}</span>
           <span class="row-meta">{{ t('connectors.sharedByOwner') }}</span>
         </div>
-        <span class="shared-badge">{{ t('connectors.sharedTag') }}</span>
+        <Badge variant="neutral" :label="t('connectors.sharedTag')" />
       </li>
 
       <li v-for="item in scopedPersonal" :key="item.id" class="connector-row">
@@ -208,12 +211,12 @@ function closeManageModal() {
           </span>
         </button>
 
-        <button
-          type="button"
-          class="row-icon-btn"
-          :disabled="busyId === item.id"
-          :title="t('connectors.duplicate')"
-          :aria-label="t('connectors.duplicate')"
+        <IconButton
+          variant="ghost"
+          size="sm"
+          :is-disabled="busyId === item.id"
+          :label="t('connectors.duplicate')"
+          :tooltip="t('connectors.duplicate')"
           @click="openCopy(item)"
         >
           <span class="icon-wrap" aria-hidden="true">
@@ -235,20 +238,16 @@ function closeManageModal() {
               />
             </svg>
           </span>
-        </button>
+        </IconButton>
 
-        <button
-          type="button"
-          class="mini-switch"
-          role="switch"
-          :class="{ on: item.appliesToBot }"
-          :aria-checked="item.appliesToBot"
-          :aria-label="t('connectors.toggleForBot', { name: item.name })"
-          :disabled="busyId === item.id"
-          @click="toggle(item, !item.appliesToBot)"
-        >
-          <span class="mini-switch-thumb" />
-        </button>
+        <Switch
+          :model-value="item.appliesToBot"
+          :label="t('connectors.toggleForBot', { name: item.name })"
+          is-label-hidden
+          size="sm"
+          :is-disabled="busyId === item.id"
+          @update:model-value="toggle(item, $event)"
+        />
       </li>
     </ul>
 
@@ -339,26 +338,6 @@ function closeManageModal() {
   color: var(--astryx-color-text-primary);
 }
 
-.mini-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--agora-border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.mini-add-btn:hover {
-  background: var(--agora-neutral);
-}
-
 .hint,
 .global-note,
 .error {
@@ -434,63 +413,5 @@ function closeManageModal() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.row-icon-btn {
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.row-icon-btn:hover:not(:disabled) {
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-primary);
-}
-
-.mini-switch {
-  width: 30px;
-  height: 17px;
-  border-radius: 9999px;
-  border: none;
-  padding: 2px;
-  background: var(--agora-neutral);
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 140ms ease;
-}
-
-.mini-switch.on {
-  background: var(--astryx-color-accent);
-}
-
-.mini-switch-thumb {
-  width: 13px;
-  height: 13px;
-  border-radius: 9999px;
-  background: var(--agora-bg);
-  transition: transform 140ms ease;
-}
-
-.mini-switch.on .mini-switch-thumb {
-  transform: translateX(13px);
-}
-
-.shared-badge {
-  padding: 1px 6px;
-  border-radius: 9999px;
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-secondary);
-  font-size: 10.5px;
-  flex-shrink: 0;
 }
 </style>

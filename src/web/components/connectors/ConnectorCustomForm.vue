@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button, SegmentedControl, SegmentedControlItem } from '@astryx-vue/core'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
@@ -257,44 +258,20 @@ function handleSubmit() {
 
 <template>
   <div class="custom-form">
-    <div v-if="mode === 'create' && !copyFrom" class="seg-tabs" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="entryMode === 'json'"
-        :class="{ active: entryMode === 'json' }"
-        @click="
-          entryMode = 'json';
-          localError = ''
-        "
-      >
-        {{ t('connectors.tabJson') }}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="entryMode === 'manual'"
-        :class="{ active: entryMode === 'manual' }"
-        @click="
-          entryMode = 'manual';
-          localError = ''
-        "
-      >
-        {{ t('connectors.tabManual') }}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="entryMode === 'bots'"
-        :class="{ active: entryMode === 'bots' }"
-        @click="
-          entryMode = 'bots';
-          localError = ''
-        "
-      >
-        {{ t('connectors.tabBots') }}
-      </button>
-    </div>
+    <SegmentedControl
+      v-if="mode === 'create' && !copyFrom"
+      :model-value="entryMode"
+      :label="t('connectors.addTitle')"
+      size="sm"
+      @update:model-value="
+        entryMode = $event as 'json' | 'manual' | 'bots';
+        localError = ''
+      "
+    >
+      <SegmentedControlItem value="json" :label="t('connectors.tabJson')" />
+      <SegmentedControlItem value="manual" :label="t('connectors.tabManual')" />
+      <SegmentedControlItem value="bots" :label="t('connectors.tabBots')" />
+    </SegmentedControl>
 
     <ConnectorImportFromBots
       v-if="mode === 'create' && entryMode === 'bots'"
@@ -347,29 +324,16 @@ function handleSubmit() {
 
         <div class="field">
           <span class="field-label">{{ t('connectors.authLabel') }}</span>
-          <div class="seg-tabs">
-            <button
-              type="button"
-              :class="{ active: authType === 'none' }"
-              @click="authType = 'none'"
-            >
-              {{ t('connectors.authNone') }}
-            </button>
-            <button
-              type="button"
-              :class="{ active: authType === 'headers' }"
-              @click="authType = 'headers'"
-            >
-              {{ t('connectors.authHeaders') }}
-            </button>
-            <button
-              type="button"
-              :class="{ active: authType === 'mcp-oauth' }"
-              @click="authType = 'mcp-oauth'"
-            >
-              {{ t('connectors.authOAuth') }}
-            </button>
-          </div>
+          <SegmentedControl
+            :model-value="authType"
+            :label="t('connectors.authLabel')"
+            size="sm"
+            @update:model-value="authType = $event as CustomConnectorAuthType"
+          >
+            <SegmentedControlItem value="none" :label="t('connectors.authNone')" />
+            <SegmentedControlItem value="headers" :label="t('connectors.authHeaders')" />
+            <SegmentedControlItem value="mcp-oauth" :label="t('connectors.authOAuth')" />
+          </SegmentedControl>
         </div>
 
         <template v-if="authType === 'mcp-oauth'">
@@ -391,9 +355,14 @@ function handleSubmit() {
           @add="addHeaderRow"
           @remove="removeHeaderRow"
         />
-        <button v-else type="button" class="optional-headers-btn" @click="enableOptionalHeaders">
-          {{ t('connectors.addOptionalHeaders') }}
-        </button>
+        <div v-else class="optional-headers-wrap">
+          <Button
+            variant="ghost"
+            size="sm"
+            :label="t('connectors.addOptionalHeaders')"
+            @click="enableOptionalHeaders"
+          />
+        </div>
       </template>
 
       <ConnectorScopePicker
@@ -411,11 +380,19 @@ function handleSubmit() {
       <p v-if="displayError" class="form-error" role="alert">{{ displayError }}</p>
 
       <div class="form-actions">
-        <button type="button" class="form-btn" :disabled="busy" @click="emit('cancel')">
-          {{ t('connectors.cancel') }}
-        </button>
-        <button type="submit" class="form-btn is-primary" :disabled="busy">
-          {{
+        <Button
+          variant="secondary"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.cancel')"
+          @click="emit('cancel')"
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          :is-loading="busy"
+          :label="
             mode === 'edit'
               ? t('connectors.saveChanges')
               : entryMode === 'json'
@@ -423,8 +400,8 @@ function handleSubmit() {
                 : authType === 'mcp-oauth'
                   ? t('connectors.saveAndAuthorize')
                   : t('connectors.saveAndConnect')
-          }}
-        </button>
+          "
+        />
       </div>
     </form>
   </div>
@@ -436,33 +413,6 @@ function handleSubmit() {
   display: flex;
   flex-direction: column;
   gap: 13px;
-}
-
-.seg-tabs {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--agora-surface-subtle);
-  border: 1px solid var(--agora-border);
-}
-
-.seg-tabs button {
-  border: none;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 5px 11px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.seg-tabs button.active {
-  background: var(--agora-bg);
-  color: var(--astryx-color-text-primary);
 }
 
 .field {
@@ -499,19 +449,9 @@ function handleSubmit() {
   color: var(--astryx-color-text-error);
 }
 
-.optional-headers-btn {
+.optional-headers-wrap {
   align-self: flex-start;
-  border: none;
-  background: transparent;
-  padding: 2px 0;
-  color: var(--astryx-color-text-secondary);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.optional-headers-btn:hover {
-  color: var(--astryx-color-text-primary);
+  margin-left: -8px;
 }
 
 .form-actions {
@@ -520,33 +460,5 @@ function handleSubmit() {
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--agora-border);
-}
-
-.form-btn {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--agora-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.form-btn:hover:not(:disabled) {
-  background: var(--agora-neutral);
-}
-
-.form-btn.is-primary {
-  border-color: transparent;
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
-}
-
-.form-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 </style>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { Badge, Button } from '@astryx-vue/core'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ConnectorView } from '../../../core/connectors/types'
 import { isSecretHeader } from '../../utils/connectors'
-import SvgSpinner from '../SvgSpinner.vue'
 
 const props = defineProps<{
   connector: ConnectorView
@@ -60,31 +60,40 @@ function displayHeaderValue(name: string, value: string): string {
 <template>
   <section class="connector-manage">
     <div class="manage-heading">
-      <button type="button" class="text-btn" @click="emit('back')">
-        <span class="icon-wrap" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M10 3.5L5.5 8 10 12.5"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </span>
-        <span>{{ backLabel ?? t('connectors.back') }}</span>
-      </button>
+      <Button
+        variant="ghost"
+        size="sm"
+        :label="backLabel ?? t('connectors.back')"
+        @click="emit('back')"
+      >
+        <template #icon>
+          <span class="icon-wrap" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M10 3.5L5.5 8 10 12.5"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+        </template>
+      </Button>
 
-      <a
+      <Button
         v-if="connector.homepageUrl"
+        variant="ghost"
+        size="sm"
         :href="connector.homepageUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-btn"
+        :label="t('connectors.openHomepage')"
       >
-        <span>{{ t('connectors.openHomepage') }}</span>
-        <span aria-hidden="true">↗</span>
-      </a>
+        <template #end>
+          <span aria-hidden="true">↗</span>
+        </template>
+      </Button>
     </div>
 
     <div class="manage-app">
@@ -111,12 +120,16 @@ function displayHeaderValue(name: string, value: string): string {
         <div class="manage-hero-copy">
           <div class="manage-title-row">
             <h3>{{ connector.name }}</h3>
-            <span v-if="connector.connected && connector.needsReauth" class="status-pill is-reauth">
-              {{ t('connectors.reauthRequired') }}
-            </span>
-            <span v-else-if="connector.connected" class="status-pill is-connected">
-              {{ t('connectors.connected') }}
-            </span>
+            <Badge
+              v-if="connector.connected && connector.needsReauth"
+              variant="warning"
+              :label="t('connectors.reauthRequired')"
+            />
+            <Badge
+              v-else-if="connector.connected"
+              variant="success"
+              :label="t('connectors.connected')"
+            />
           </div>
           <p v-if="connector.description" class="manage-desc">{{ connector.description }}</p>
         </div>
@@ -158,108 +171,103 @@ function displayHeaderValue(name: string, value: string): string {
     <div v-if="!connector.autoConnect" class="manage-footer">
       <div v-if="confirmingDisconnect" class="confirm-bar">
         <span>{{ t('connectors.disconnectHint') }}</span>
-        <button
-          type="button"
-          class="action-btn is-danger"
-          :disabled="busy"
+        <Button
+          variant="destructive"
+          size="sm"
+          :is-disabled="busy"
+          :is-loading="busy"
+          :label="t('connectors.confirmDisconnect')"
           @click="
             emit('disconnect');
             confirmingDisconnect = false
           "
-        >
-          {{ t('connectors.confirmDisconnect') }}
-        </button>
-        <button
-          type="button"
-          class="action-btn"
-          :disabled="busy"
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.cancel')"
           @click="confirmingDisconnect = false"
-        >
-          {{ t('connectors.cancel') }}
-        </button>
+        />
       </div>
 
       <div v-else-if="confirmingDelete" class="confirm-bar">
         <span>{{ t('connectors.deleteHint', { name: connector.name }) }}</span>
-        <button
-          type="button"
-          class="action-btn is-danger"
-          :disabled="busy"
+        <Button
+          variant="destructive"
+          size="sm"
+          :is-disabled="busy"
+          :is-loading="busy"
+          :label="t('connectors.confirmDelete')"
           @click="
             emit('deleteCustom');
             confirmingDelete = false
           "
-        >
-          {{ t('connectors.confirmDelete') }}
-        </button>
-        <button type="button" class="action-btn" :disabled="busy" @click="confirmingDelete = false">
-          {{ t('connectors.cancel') }}
-        </button>
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.cancel')"
+          @click="confirmingDelete = false"
+        />
       </div>
 
       <div v-else class="manage-actions">
-        <button
+        <Button
           v-if="!connector.connected"
-          type="button"
-          class="action-btn is-primary"
-          :disabled="busy"
+          variant="primary"
+          size="sm"
+          :is-loading="busy"
+          :label="t('connectors.connect')"
           @click="emit('connect')"
-        >
-          <span v-if="busy" class="icon-wrap"><SvgSpinner name="ring-resize" :size="14" /></span>
-          <span>{{ t('connectors.connect') }}</span>
-        </button>
+        />
 
-        <button
+        <Button
           v-else-if="connector.connectMode === 'oauth'"
-          type="button"
-          class="action-btn"
-          :class="{ 'is-primary': connector.needsReauth }"
-          :disabled="busy"
+          :variant="connector.needsReauth ? 'primary' : 'secondary'"
+          size="sm"
+          :is-loading="busy"
+          :label="t('connectors.reauthorize')"
           @click="emit('reauthorize')"
-        >
-          <span v-if="busy" class="icon-wrap"><SvgSpinner name="ring-resize" :size="14" /></span>
-          <span>{{ t('connectors.reauthorize') }}</span>
-        </button>
+        />
 
-        <button
+        <Button
           v-if="connector.isCustom"
-          type="button"
-          class="action-btn"
-          :disabled="busy"
+          variant="secondary"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.edit')"
           @click="emit('edit')"
-        >
-          {{ t('connectors.edit') }}
-        </button>
+        />
 
-        <button
+        <Button
           v-if="connector.isCustom"
-          type="button"
-          class="action-btn"
-          :disabled="busy"
+          variant="secondary"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.duplicate')"
           @click="emit('duplicate')"
-        >
-          {{ t('connectors.duplicate') }}
-        </button>
+        />
 
-        <button
+        <Button
           v-if="connector.connected"
-          type="button"
-          class="action-btn is-danger"
-          :disabled="busy"
+          variant="destructive"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.disconnect')"
           @click="confirmingDisconnect = true"
-        >
-          {{ t('connectors.disconnect') }}
-        </button>
+        />
 
-        <button
-          v-if="connector.isCustom"
-          type="button"
-          class="action-btn is-danger ml-auto"
-          :disabled="busy"
-          @click="confirmingDelete = true"
-        >
-          {{ t('connectors.delete') }}
-        </button>
+        <span v-if="connector.isCustom" class="delete-wrap">
+          <Button
+            variant="destructive"
+            size="sm"
+            :is-disabled="busy"
+            :label="t('connectors.delete')"
+            @click="confirmingDelete = true"
+          />
+        </span>
       </div>
     </div>
   </section>
@@ -282,24 +290,7 @@ function displayHeaderValue(name: string, value: string): string {
   align-items: center;
   justify-content: space-between;
   min-height: 32px;
-}
-
-.text-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-  border: none;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  font: inherit;
-  font-size: 12.5px;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.text-btn:hover {
-  color: var(--astryx-color-text-primary);
+  margin-inline: -8px;
 }
 
 .manage-app {
@@ -347,25 +338,6 @@ function displayHeaderValue(name: string, value: string): string {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-}
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.status-pill.is-connected {
-  background: color-mix(in srgb, var(--astryx-color-success) 14%, transparent);
-  color: var(--astryx-color-success);
-}
-
-.status-pill.is-reauth {
-  background: color-mix(in srgb, #f59e0b 14%, transparent);
-  color: light-dark(#b45309, #fbbf24);
 }
 
 .manage-desc {
@@ -477,43 +449,7 @@ function displayHeaderValue(name: string, value: string): string {
   min-width: 180px;
 }
 
-.action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 13px;
-  border: 1px solid var(--agora-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.action-btn:hover:not(:disabled) {
-  background: var(--agora-neutral);
-}
-
-.action-btn.is-primary {
-  border-color: transparent;
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
-}
-
-.action-btn.is-danger {
-  border-color: color-mix(in srgb, var(--astryx-color-text-error) 30%, transparent);
-  color: var(--astryx-color-text-error);
-}
-
-.action-btn.is-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--astryx-color-text-error) 12%, transparent);
-}
-
-.ml-auto {
+.delete-wrap {
   margin-left: auto;
 }
 
@@ -523,7 +459,7 @@ function displayHeaderValue(name: string, value: string): string {
     gap: 3px;
   }
 
-  .ml-auto {
+  .delete-wrap {
     margin-left: 0;
   }
 }

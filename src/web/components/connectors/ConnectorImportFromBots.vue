@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Badge, Button } from '@astryx-vue/core'
 import { useQuery } from '@pinia/colada'
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -120,10 +121,15 @@ function handleNext() {
     <template v-if="step === 'pick'">
       <div v-if="selectedBot" class="bot-chosen">
         <span class="bot-chosen-name">{{ selectedBot.botName }}</span>
-        <span v-if="selectedBot.mine" class="mini-pill">{{ t('connectors.mineTag') }}</span>
-        <button type="button" class="clear-btn" @click="selectedBotId = ''">
-          {{ t('connectors.changeSourceBot') }}
-        </button>
+        <Badge v-if="selectedBot.mine" variant="neutral" :label="t('connectors.mineTag')" />
+        <span class="change-bot-wrap">
+          <Button
+            variant="ghost"
+            size="sm"
+            :label="t('connectors.changeSourceBot')"
+            @click="selectedBotId = ''"
+          />
+        </span>
       </div>
 
       <template v-else>
@@ -155,7 +161,7 @@ function handleNext() {
           >
             <span class="bot-result-name">{{ bot.botName }}</span>
             <span class="bot-result-meta">
-              <span v-if="bot.mine" class="mini-pill">{{ t('connectors.mineTag') }}</span>
+              <Badge v-if="bot.mine" variant="neutral" :label="t('connectors.mineTag')" />
               <span>{{ t('connectors.importBotsCount', { count: bot.connectors.length }) }}</span>
             </span>
           </button>
@@ -178,12 +184,16 @@ function handleNext() {
           <span class="pick-copy">
             <span class="pick-title">
               {{ conn.name }}
-              <span v-if="conn.alreadyAdded" class="mini-pill">{{
-                t('connectors.alreadyAdded')
-              }}</span>
-              <span v-else-if="conn.own?.shared" class="mini-pill">{{
-                t('connectors.sharedTag')
-              }}</span>
+              <Badge
+                v-if="conn.alreadyAdded"
+                variant="neutral"
+                :label="t('connectors.alreadyAdded')"
+              />
+              <Badge
+                v-else-if="conn.own?.shared"
+                variant="neutral"
+                :label="t('connectors.sharedTag')"
+              />
             </span>
             <span class="pick-url">{{ conn.serverUrl }}</span>
           </span>
@@ -232,36 +242,48 @@ function handleNext() {
     <p v-if="displayError" class="import-error" role="alert">{{ displayError }}</p>
 
     <div class="import-actions">
-      <button
+      <Button
         v-if="step === 'fill'"
-        type="button"
-        class="form-btn"
-        :disabled="busy"
+        variant="secondary"
+        size="sm"
+        :is-disabled="busy"
+        :label="t('connectors.back')"
         @click="step = 'pick'"
-      >
-        {{ t('connectors.back') }}
-      </button>
-      <button v-else type="button" class="form-btn" :disabled="busy" @click="emit('cancel')">
-        {{ t('connectors.cancel') }}
-      </button>
+      />
+      <Button
+        v-else
+        variant="secondary"
+        size="sm"
+        :is-disabled="busy"
+        :label="t('connectors.cancel')"
+        @click="emit('cancel')"
+      />
 
       <template v-if="step === 'pick'">
-        <button
-          type="button"
-          class="form-btn is-primary"
-          :disabled="busy || picked.size === 0"
+        <Button
+          variant="primary"
+          size="sm"
+          :is-disabled="picked.size === 0"
+          :is-loading="busy"
+          :label="needsSecrets ? t('connectors.nextStep') : t('connectors.importConfirm')"
           @click="handleNext"
-        >
-          {{ needsSecrets ? t('connectors.nextStep') : t('connectors.importConfirm') }}
-        </button>
+        />
       </template>
       <template v-else>
-        <button type="button" class="form-btn" :disabled="busy" @click="submit(false)">
-          {{ t('connectors.fillLater') }}
-        </button>
-        <button type="button" class="form-btn is-primary" :disabled="busy" @click="submit(true)">
-          {{ t('connectors.saveAndConnect') }}
-        </button>
+        <Button
+          variant="secondary"
+          size="sm"
+          :is-disabled="busy"
+          :label="t('connectors.fillLater')"
+          @click="submit(false)"
+        />
+        <Button
+          variant="primary"
+          size="sm"
+          :is-loading="busy"
+          :label="t('connectors.saveAndConnect')"
+          @click="submit(true)"
+        />
       </template>
     </div>
   </div>
@@ -301,18 +323,8 @@ function handleNext() {
   font-weight: 600;
 }
 
-.clear-btn {
+.change-bot-wrap {
   margin-left: auto;
-  border: none;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.clear-btn:hover {
-  color: var(--astryx-color-text-primary);
 }
 
 .bot-results,
@@ -468,33 +480,5 @@ function handleNext() {
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--agora-border);
-}
-
-.form-btn {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--agora-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.form-btn:hover:not(:disabled) {
-  background: var(--agora-neutral);
-}
-
-.form-btn.is-primary {
-  border-color: transparent;
-  background: var(--astryx-color-accent);
-  color: var(--astryx-color-on-accent);
-}
-
-.form-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 </style>

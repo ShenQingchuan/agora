@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button, IconButton } from '@astryx-vue/core'
 import { CircleArrowLeft } from 'kubai-icons-vue/duotone'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -178,9 +179,12 @@ async function handleDelete(connectorId: string) {
 
       <div v-else-if="catalogQuery.error.value" class="pane-state" role="alert">
         <span>{{ catalogQuery.error.value.message }}</span>
-        <button type="button" class="retry-btn" @click="catalogQuery.refetch()">
-          {{ t('connectors.retry') }}
-        </button>
+        <Button
+          variant="secondary"
+          size="sm"
+          :label="t('connectors.retry')"
+          @click="catalogQuery.refetch()"
+        />
       </div>
 
       <ConnectorManagePanel
@@ -219,19 +223,25 @@ async function handleDelete(connectorId: string) {
               :placeholder="t('connectors.searchPlaceholder')"
             />
           </label>
-          <button type="button" class="add-custom-btn" @click="openCreateForm">
-            <span class="icon-wrap" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M8 3v10M3 8h10"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </span>
-            <span>{{ t('connectors.addCustom') }}</span>
-          </button>
+          <Button
+            variant="secondary"
+            size="md"
+            :label="t('connectors.addCustom')"
+            @click="openCreateForm"
+          >
+            <template #icon>
+              <span class="icon-wrap" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M8 3v10M3 8h10"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+            </template>
+          </Button>
         </div>
 
         <div v-if="importSummary" class="import-summary" role="status">
@@ -244,9 +254,23 @@ async function handleDelete(connectorId: string) {
                 })
               }}
             </span>
-            <button type="button" class="summary-close" @click="importSummary = undefined">
-              ×
-            </button>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              :label="t('connectors.close')"
+              @click="importSummary = undefined"
+            >
+              <span class="icon-wrap" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M4 4l8 8M12 4l-8 8"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+            </IconButton>
           </div>
           <ul v-if="importSummary.failedCount > 0" class="import-failures">
             <li v-for="entry in importSummary.results.filter((r) => !r.ok)" :key="entry.name">
@@ -432,27 +456,6 @@ async function handleDelete(connectorId: string) {
   font-size: 13px;
 }
 
-.add-custom-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 13px;
-  border: 1px solid var(--agora-border);
-  border-radius: 9px;
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.add-custom-btn:hover {
-  background: var(--agora-neutral);
-}
-
 .connector-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -480,14 +483,6 @@ async function handleDelete(connectorId: string) {
   justify-content: space-between;
 }
 
-.summary-close {
-  border: none;
-  background: transparent;
-  color: var(--agora-text-muted);
-  font-size: 16px;
-  cursor: pointer;
-}
-
 .import-failures {
   margin: 6px 0 0;
   padding-left: 16px;
@@ -512,18 +507,6 @@ async function handleDelete(connectorId: string) {
   gap: 10px;
   font-size: 13px;
   color: var(--agora-text-muted);
-}
-
-.retry-btn {
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--agora-border);
-  border-radius: 8px;
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
 }
 
 @media (max-width: 767px) {

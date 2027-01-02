@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button, IconButton } from '@astryx-vue/core'
 import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CONNECTOR_HEADER_PRESETS, isSecretHeader } from '../../utils/connectors'
@@ -41,19 +42,20 @@ function toggleReveal(id: number) {
   <div class="headers-box">
     <div class="headers-head">
       <span>{{ t('connectors.headersTitle') }}</span>
-      <button type="button" class="add-header-btn" @click="emit('add')">
-        <span class="icon-wrap" aria-hidden="true">
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M8 3v10M3 8h10"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </span>
-        <span>{{ t('connectors.addHeader') }}</span>
-      </button>
+      <Button variant="secondary" size="sm" :label="t('connectors.addHeader')" @click="emit('add')">
+        <template #icon>
+          <span class="icon-wrap" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M8 3v10M3 8h10"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+        </template>
+      </Button>
     </div>
 
     <datalist id="agora-connector-header-presets">
@@ -87,14 +89,13 @@ function toggleReveal(id: number) {
           :placeholder="t('connectors.headerValuePlaceholder')"
           :aria-label="t('connectors.headerValuePlaceholder')"
         />
-        <button
+        <IconButton
           v-if="isSecretHeader(row.name)"
-          type="button"
-          class="icon-btn"
-          :aria-label="
+          variant="ghost"
+          size="sm"
+          :label="
             revealed.has(row.id) ? t('connectors.hideHeaderValue') : t('connectors.showHeaderValue')
           "
-          :aria-pressed="revealed.has(row.id)"
           @click="toggleReveal(row.id)"
         >
           <span class="icon-wrap" aria-hidden="true">
@@ -115,14 +116,14 @@ function toggleReveal(id: number) {
               <circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.35" />
             </svg>
           </span>
-        </button>
+        </IconButton>
       </div>
 
-      <button
-        type="button"
-        class="icon-btn is-danger"
-        :disabled="props.requireAtLeastOne && props.rows.length <= 1"
-        :aria-label="t('connectors.removeHeader')"
+      <IconButton
+        variant="ghost"
+        size="sm"
+        :is-disabled="props.requireAtLeastOne && props.rows.length <= 1"
+        :label="t('connectors.removeHeader')"
         @click="emit('remove', row.id)"
       >
         <span class="icon-wrap" aria-hidden="true">
@@ -135,7 +136,7 @@ function toggleReveal(id: number) {
             />
           </svg>
         </span>
-      </button>
+      </IconButton>
     </div>
   </div>
 </template>
@@ -171,25 +172,6 @@ function toggleReveal(id: number) {
   color: var(--astryx-color-text-primary);
 }
 
-.add-header-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--agora-border);
-  border-radius: 6px;
-  background: var(--agora-bg);
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.add-header-btn:hover {
-  background: var(--agora-neutral);
-}
-
 .header-row {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr) auto;
@@ -215,35 +197,6 @@ function toggleReveal(id: number) {
   color: var(--astryx-color-text-primary);
   font-family: var(--agora-font-mono);
   font-size: 12px;
-}
-
-.icon-btn {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-primary);
-}
-
-.icon-btn.is-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--astryx-color-text-error) 12%, transparent);
-  color: var(--astryx-color-text-error);
-}
-
-.icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 
 @media (max-width: 640px) {

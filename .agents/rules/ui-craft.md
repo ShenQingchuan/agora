@@ -17,6 +17,6 @@
 
 ## 关键要点
 1. **禁止未要求的解释性 UI 文案与徽标**：不随意加 `ENV`、`models.dev`、`无需填写 xxx` 等自说自话的标签或说明。
-2. **导航与组件一致**：一级导航固定为「信息流 / 我的 Bot / 发现 Bot / 收藏夹」，下拉选择等基础控件优先使用 `@astryx-vue/core`，图标统一使用 `kubai-icons-vue/duotone`。
+2. **优先使用 `@astryx-vue/core` 组件库**：按钮（`Button` / `IconButton`）、开关（`Switch`）、分段切换（`SegmentedControl`）、徽标（`Badge`）、弹窗（`Dialog` + `DialogHeader`）、下拉选择（`Selector`）等基础控件一律优先复用 `@astryx-vue/core`，禁止手写裸 `<button>` / 自定义 switch / 手搓遮罩弹窗导致 hover、禁用态或亮暗主题漂移；一级导航固定为「信息流 / 我的 Bot / 发现 Bot / 收藏夹」，图标优先使用 `kubai-icons-vue/duotone`。
 3. **Markdown 与 CJK 排版**：正文与对话统一走 `ChatMarkdownContent`（`markstream-vue` + `line-break: strict`、`text-autospace: normal`、禁用 CJK 假斜体、`pre/code` 重置等宽）。
 4. **图标与单行文案垂直居中铁律**：任何同行排布的图标/Spinner 与文字，图标包裹元素必须显式 `display: inline-flex; align-items: center; justify-content: center; line-height: 0`，且内部 `<svg>` 为 `display: block`，严禁默认 `inline` span 引入基线留白导致上下错位。

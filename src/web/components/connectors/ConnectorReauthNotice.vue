@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { Button, IconButton } from '@astryx-vue/core'
 import { computed, reactive, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { ConnectorView } from '../../../core/connectors/types'
 import { useConnectors } from '../../composables/useConnectors'
-import SvgSpinner from '../SvgSpinner.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -78,23 +78,19 @@ function markIconFailed(connectorId: string) {
           <span>{{ t('connectors.reauthNoticeHint') }}</span>
         </div>
 
-        <div class="reauth-actions">
-          <button
-            type="button"
-            class="reauth-btn"
-            :disabled="busyId === connector.id"
-            @click.stop="handleReauth(connector)"
-          >
-            <span v-if="busyId === connector.id" class="icon-wrap">
-              <SvgSpinner name="ring-resize" :size="13" />
-            </span>
-            <span>{{ t('connectors.reauthorize') }}</span>
-          </button>
-          <button
-            type="button"
-            class="reauth-close"
-            :aria-label="t('connectors.close')"
-            @click.stop="dismiss(connector.id)"
+        <div class="reauth-actions" @click.stop>
+          <Button
+            variant="secondary"
+            size="sm"
+            :is-loading="busyId === connector.id"
+            :label="t('connectors.reauthorize')"
+            @click="handleReauth(connector)"
+          />
+          <IconButton
+            variant="ghost"
+            size="sm"
+            :label="t('connectors.close')"
+            @click="dismiss(connector.id)"
           >
             <span class="icon-wrap" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
@@ -106,7 +102,7 @@ function markIconFailed(connectorId: string) {
                 />
               </svg>
             </span>
-          </button>
+          </IconButton>
         </div>
       </div>
     </TransitionGroup>
@@ -196,44 +192,6 @@ function markIconFailed(connectorId: string) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.reauth-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--agora-border);
-  border-radius: 7px;
-  background: var(--agora-surface-subtle);
-  color: var(--astryx-color-text-primary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.reauth-btn:hover:not(:disabled) {
-  background: var(--agora-neutral);
-}
-
-.reauth-close {
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--astryx-color-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.reauth-close:hover {
-  background: var(--agora-neutral);
-  color: var(--astryx-color-text-primary);
 }
 
 .reauth-notice-enter-active,
