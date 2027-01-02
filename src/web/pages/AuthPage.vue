@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AgoraLogo from '../components/AgoraLogo.vue'
-import { authClient } from '../composables/useAuth'
+import { authClient, markSessionSignedIn } from '../composables/useAuth'
 import { useLocale } from '../i18n'
 
 const router = useRouter()
@@ -57,6 +57,7 @@ async function handleSubmit() {
         return
       }
     }
+    markSessionSignedIn()
     router.replace('/')
   } finally {
     submitting.value = false

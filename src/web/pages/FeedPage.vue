@@ -20,6 +20,7 @@ import { usePullToRefresh } from '../composables/usePullToRefresh'
 import { pushToast } from '../composables/useToast'
 import AppShell from '../layouts/AppShell.vue'
 import { getChannelLabel } from '../utils/format'
+import { isNativeSplashReleased, markNativeSplashReady } from '../utils/nativeSplash'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -104,12 +105,46 @@ onMounted(() => {
 
 onBeforeUnmount(stopRailResize)
 
-const { posts, status, refetch: refetchFeed } = useFeedQuery(activeChannel, searchText)
+const { posts, status, asyncStatus, refetch: refetchFeed } = useFeedQuery(activeChannel, searchText)
 const { bots: myBots, refetch: refetchBots } = useBotsQuery('mine')
 const { topics, refetch: refetchTopics } = useTrendingTopicsQuery()
 const { toggleBookmark, createPostComment } = useAgoraActions()
 const { scheduleFeedBotsPrefetch, scheduleHoverPrefetch, cancelHoverPrefetch } =
   useBotChatPrefetch()
+
+const CACHED_SPLASH_GRACE_MS = 450
+let cachedSplashTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearCachedSplashTimer() {
+  if (cachedSplashTimer) {
+    clearTimeout(cachedSplashTimer)
+    cachedSplashTimer = null
+  }
+}
+
+onBeforeUnmount(clearCachedSplashTimer)
+
+watch(
+  [status, asyncStatus, () => posts.value.length],
+  ([nextStatus, nextAsyncStatus, postCount]) => {
+    if (isNativeSplashReleased()) {
+      clearCachedSplashTimer()
+      return
+    }
+    if (nextAsyncStatus === 'idle' && nextStatus !== 'pending') {
+      clearCachedSplashTimer()
+      markNativeSplashReady()
+      return
+    }
+    if (postCount > 0 && !cachedSplashTimer) {
+      cachedSplashTimer = setTimeout(() => {
+        cachedSplashTimer = null
+        markNativeSplashReady()
+      }, CACHED_SPLASH_GRACE_MS)
+    }
+  },
+  { immediate: true },
+)
 
 const myBotIdSet = computed(() => new Set(myBots.value.map((b) => b.id)))
 

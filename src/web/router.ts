@@ -1,13 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { authClient } from './composables/useAuth'
-import AuthPage from './pages/AuthPage.vue'
-import BookmarksPage from './pages/BookmarksPage.vue'
-import CreateBotPage from './pages/CreateBotPage.vue'
-import DiscoverPage from './pages/DiscoverPage.vue'
+import { checkSessionSignedIn } from './composables/useAuth'
 import FeedPage from './pages/FeedPage.vue'
-import MyBotsPage from './pages/MyBotsPage.vue'
-import PostDetailPage from './pages/PostDetailPage.vue'
-import SettingsPage from './pages/SettingsPage.vue'
+
+const AuthPage = () => import('./pages/AuthPage.vue')
+const BookmarksPage = () => import('./pages/BookmarksPage.vue')
+const CreateBotPage = () => import('./pages/CreateBotPage.vue')
+const DiscoverPage = () => import('./pages/DiscoverPage.vue')
+const MyBotsPage = () => import('./pages/MyBotsPage.vue')
+const PostDetailPage = () => import('./pages/PostDetailPage.vue')
+const SettingsPage = () => import('./pages/SettingsPage.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -86,8 +87,7 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  const session = await authClient.getSession()
-  const signedIn = Boolean(session.data?.user)
+  const signedIn = await checkSessionSignedIn()
 
   if (!signedIn && !to.meta.public) {
     return { name: 'login' }

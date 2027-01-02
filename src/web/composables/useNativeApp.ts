@@ -3,6 +3,7 @@ import { App } from '@capacitor/app'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { armNativeSplashFallback, markNativeSplashReady } from '../utils/nativeSplash'
 import { isNativeApp } from '../utils/runtime'
 
 function resolveIsDark(): boolean {
@@ -11,25 +12,6 @@ function resolveIsDark(): boolean {
   if (scheme === 'dark') return true
   if (scheme === 'light') return false
   return window.matchMedia('(prefers-color-scheme: dark)').matches
-}
-
-interface NativeSplashBridge {
-  ready?: () => void
-}
-
-function notifyNativeSplashReady(): void {
-  if (typeof window === 'undefined') return
-  const bridge = (window as Window & { AgoraNativeSplash?: NativeSplashBridge }).AgoraNativeSplash
-  if (!bridge?.ready) return
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      try {
-        bridge.ready?.()
-      } catch {
-        // Ignore bridge errors on unsupported hosts
-      }
-    })
-  })
 }
 
 export function useNativeApp(): void {
@@ -56,7 +38,12 @@ export function useNativeApp(): void {
 
   onMounted(() => {
     syncStatusBar()
-    notifyNativeSplashReady()
+    armNativeSplashFallback(2400)
+    void router.isReady().then(() => {
+      if (router.currentRoute.value.name !== 'feed') {
+        markNativeSplashReady()
+      }
+    })
 
     mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
     mediaQuery.addEventListener('change', syncStatusBar)

@@ -9,17 +9,40 @@ import type {
 } from '../../core/db/types'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref, type Ref } from 'vue'
+import {
+  consumeBootBotsPrefetch,
+  readBotsMineSnapshot,
+  writeBotsMineSnapshot,
+} from '../utils/bootPrefetch'
 import { apiFetch } from '../utils/runtime'
 import { fetchJson } from './apiFetch'
 
 const followedIds = ref<Set<string>>(new Set())
 
 export function useBotsQuery(scope: 'mine' | 'discover') {
-  const query = useQuery<BotListItemDTO[]>({
+  const query = useQuery<BotListItemDTO[], Error, BotListItemDTO[] | undefined>({
     key: ['bots', scope],
+    staleTime: 30_000,
+    initialData: () => (scope === 'mine' ? readBotsMineSnapshot() : undefined),
+    initialDataUpdatedAt: 0,
     query: async () => {
+      if (scope === 'mine') {
+        const prefetched = consumeBootBotsPrefetch()
+        if (prefetched) {
+          const data = await prefetched
+          if (data && Array.isArray(data.bots)) {
+            writeBotsMineSnapshot(data.bots)
+            return data.bots
+          }
+        }
+      }
+
       const data = await fetchJson<{ bots: BotListItemDTO[] }>(`/api/bots?scope=${scope}`)
-      return data?.bots ?? []
+      const bots = data?.bots ?? []
+      if (scope === 'mine' && data) {
+        writeBotsMineSnapshot(bots)
+      }
+      return bots
     },
   })
 

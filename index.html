@@ -17,6 +17,41 @@
         }
       }
     </style>
+    <script>
+      ;(function () {
+        var path = window.location.pathname
+        if (path === '/login') return
+        var isLocalNative =
+          window.location.protocol === 'https:' && window.location.hostname === 'localhost'
+        var origin = isLocalNative ? 'https://agora.dokduk.cc' : ''
+        var headers = {}
+        try {
+          var token = localStorage.getItem('agora_auth_token')
+          if (token) headers.Authorization = 'Bearer ' + token
+        } catch (_) {}
+        function bootJson(url) {
+          return fetch(origin + url, { credentials: 'include', headers: headers })
+            .then(function (res) {
+              try {
+                var next = res.headers.get('set-auth-token')
+                if (next) localStorage.setItem('agora_auth_token', next)
+              } catch (_) {}
+              if (!res.ok || res.status === 204) return null
+              return res.json()
+            })
+            .catch(function () {
+              return null
+            })
+        }
+        window.__AGORA_BOOT_PREFETCH__ = {
+          startedAt: Date.now(),
+          session: bootJson('/api/auth/get-session'),
+          feed: path === '/' ? bootJson('/api/feed?limit=50') : null,
+          bots:
+            path === '/' || path.indexOf('/bots') === 0 ? bootJson('/api/bots?scope=mine') : null,
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>
