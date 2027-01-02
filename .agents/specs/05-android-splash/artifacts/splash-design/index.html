@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agora APP 进入闪屏封面设计</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #111112;
+        --panel: #18181a;
+        --border: rgba(255, 255, 255, 0.09);
+        --text: #f5f5f5;
+        --text-secondary: #a1a1aa;
+        --text-muted: #71717a;
+        --accent: #f4f4f5;
+        --on-accent: #141415;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .icon-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        line-height: 0;
+      }
+
+      .icon-wrap svg {
+        display: block;
+      }
+
+      .page {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 20px 24px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar h1 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px;
+        border-radius: 9px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+      }
+
+      .seg button {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 7px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .seg button.active,
+      .seg button[data-boss-selected='true'] {
+        background: #2c2c30;
+        color: var(--text);
+      }
+
+      .replay-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 11px;
+        border: none;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 316px minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+
+      .phone-bezel {
+        width: 316px;
+        height: 656px;
+        padding: 10px;
+        border-radius: 42px;
+        background: linear-gradient(160deg, #2b2b2f 0%, #161618 55%, #232327 100%);
+        box-shadow:
+          0 28px 64px rgba(0, 0, 0, 0.56),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      }
+
+      .phone-screen {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 32px;
+        overflow: hidden;
+        background: #1b1b1b;
+        color: #f4f4f5;
+      }
+
+      .phone-screen.is-light {
+        background: #ffffff;
+        color: #18181b;
+      }
+
+      .android-status {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 30;
+        height: 36px;
+        padding: 0 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11.5px;
+        font-weight: 600;
+        pointer-events: none;
+      }
+
+      .punch-hole {
+        position: absolute;
+        top: 11px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        background: #0a0a0b;
+      }
+
+      .status-icons {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .android-nav-pill {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 30;
+        width: 96px;
+        height: 4px;
+        border-radius: 999px;
+        background: currentColor;
+        opacity: 0.26;
+      }
+
+      .feed-layer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        padding-top: 38px;
+      }
+
+      .feed-tabs {
+        display: flex;
+        gap: 18px;
+        padding: 8px 16px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .phone-screen.is-light .feed-tabs {
+        border-bottom-color: rgba(0, 0, 0, 0.08);
+      }
+
+      .feed-body {
+        flex: 1;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .feed-post {
+        display: flex;
+        gap: 10px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      }
+
+      .phone-screen.is-light .feed-post {
+        border-bottom-color: rgba(0, 0, 0, 0.07);
+      }
+
+      .post-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #52525b, #27272a);
+        flex-shrink: 0;
+      }
+
+      .phone-screen.is-light .post-avatar {
+        background: linear-gradient(135deg, #d4d4d8, #a1a1aa);
+      }
+
+      .post-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+      }
+
+      .post-line {
+        opacity: 0.65;
+        line-height: 1.45;
+      }
+
+      .feed-bottom-nav {
+        height: 54px;
+        padding: 0 10px 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        align-items: center;
+        text-align: center;
+        font-size: 9.5px;
+        opacity: 0.72;
+      }
+
+      .phone-screen.is-light .feed-bottom-nav {
+        border-top-color: rgba(0, 0, 0, 0.08);
+      }
+
+      .splash-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        background: #1b1b1b;
+        color: #ffffff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        opacity: 1;
+        transform: scale(1);
+        transition:
+          opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .phone-screen.is-light .splash-layer {
+        background: #ffffff;
+        color: #1b1b1b;
+      }
+
+      .splash-layer.is-hidden {
+        opacity: 0;
+        transform: scale(1.035);
+        pointer-events: none;
+      }
+
+      .splash-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        transform: translateY(-10px);
+      }
+
+      .brand-mark {
+        width: 72px;
+        height: 72px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: currentColor;
+      }
+
+      .brand-mark svg {
+        width: 72px;
+        height: 72px;
+        display: block;
+      }
+
+      .brand-title {
+        margin-top: 10px;
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-style: italic;
+        font-size: 30px;
+        font-weight: 400;
+        line-height: 1.1;
+        opacity: 0.94;
+      }
+
+      .progress-track {
+        margin-top: 20px;
+        width: 112px;
+        height: 2.5px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+        position: relative;
+      }
+
+      .phone-screen.is-light .progress-track {
+        background: rgba(0, 0, 0, 0.11);
+      }
+
+      .progress-shimmer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 44%;
+        border-radius: 999px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(255, 255, 255, 0.92) 50%,
+          transparent 100%
+        );
+        animation: shimmerSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+
+      .phone-screen.is-light .progress-shimmer {
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(27, 27, 27, 0.88) 50%,
+          transparent 100%
+        );
+      }
+
+      @keyframes shimmerSlide {
+        0% {
+          transform: translateX(-115%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+
+      /* Spec Summary */
+      .spec-col {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .card-box {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--panel);
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .card-box h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .dual-preview {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .surface-tile {
+        height: 164px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .surface-tile.is-dark {
+        background: #1b1b1b;
+        color: #ffffff;
+      }
+
+      .surface-tile.is-light {
+        background: #ffffff;
+        color: #1b1b1b;
+      }
+
+      .surface-tile svg {
+        width: 52px;
+        height: 52px;
+        display: block;
+      }
+
+      .surface-tile .tile-wordmark {
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-style: italic;
+        font-size: 23px;
+        line-height: 1.1;
+        opacity: 0.94;
+      }
+
+      .size-samples {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 18px;
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+
+      .size-sample {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .sample-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #1b1b1b;
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+
+      .sample-icon.is-app {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+      }
+      .sample-icon.is-app svg {
+        width: 28px;
+        height: 28px;
+      }
+
+      .sample-icon.is-nav {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+      }
+      .sample-icon.is-nav svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .sample-icon.is-fav {
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+      }
+      .sample-icon.is-fav svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .spec-dl {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .spec-row {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 10px;
+        font-size: 12.5px;
+        align-items: baseline;
+      }
+
+      .spec-row dt {
+        color: var(--text-muted);
+      }
+
+      .spec-row dd {
+        margin: 0;
+        color: var(--text);
+      }
+
+      .spec-row code {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        color: var(--text-secondary);
+      }
+
+      @media (max-width: 780px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <h1>Agora APP 进入闪屏封面设计</h1>
+
+        <div class="controls">
+          <div class="seg" role="group" aria-label="外观">
+            <button type="button" data-boss-state="theme" data-boss-value="dark">暗色</button>
+            <button type="button" data-boss-state="theme" data-boss-value="light">亮色</button>
+          </div>
+
+          <div class="seg" role="group" aria-label="演示">
+            <button type="button" data-boss-state="demoMode" data-boss-value="loop">循环进度</button>
+            <button type="button" data-boss-state="demoMode" data-boss-value="full">冷启淡入</button>
+          </div>
+
+          <button type="button" id="btnReplay" class="replay-btn">
+            <span class="icon-wrap" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M13 8a5 5 0 1 1-1.3-3.35M13 3.2v2.9h-2.9"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span>重播</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <div class="phone-bezel">
+          <div id="phoneScreen" class="phone-screen">
+            <div class="android-status">
+              <span>14:55</span>
+              <div class="punch-hole"></div>
+              <div class="status-icons">
+                <span>5G</span>
+                <span class="icon-wrap" aria-hidden="true">
+                  <svg width="16" height="10" viewBox="0 0 18 11" fill="none">
+                    <rect x="0.7" y="0.7" width="14.2" height="9.6" rx="2.3" stroke="currentColor" stroke-width="1.2" />
+                    <rect x="2.3" y="2.3" width="9.8" height="6.4" rx="1" fill="currentColor" />
+                    <path d="M16.4 3.7v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="feed-layer" aria-hidden="true">
+              <div class="feed-tabs">
+                <span>为你推荐</span>
+                <span style="opacity: 0.45; font-weight: 500">科技</span>
+              </div>
+              <div class="feed-body">
+                <div class="feed-post">
+                  <div class="post-avatar"></div>
+                  <div class="post-copy">
+                    <strong>AI 每日新闻速递</strong>
+                    <span class="post-line">AI 日报速递｜2027-01-02</span>
+                  </div>
+                </div>
+                <div class="feed-post">
+                  <div class="post-avatar"></div>
+                  <div class="post-copy">
+                    <strong>前端工程雷达</strong>
+                    <span class="post-line">Vite+ 与 Capacitor 9 移动端冷启动实践</span>
+                  </div>
+                </div>
+              </div>
+              <div class="feed-bottom-nav">
+                <span>信息流</span>
+                <span>我的 Bot</span>
+                <span>发现</span>
+                <span>收藏夹</span>
+                <span>设置</span>
+              </div>
+            </div>
+
+            <div id="splashLayer" class="splash-layer">
+              <div class="splash-center">
+                <div class="brand-mark" id="splashLogo"></div>
+                <div class="brand-title">Agora</div>
+                <div class="progress-track">
+                  <div class="progress-shimmer"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="android-nav-pill"></div>
+          </div>
+        </div>
+
+        <div class="spec-col">
+          <section class="card-box">
+            <h2>暗 / 亮双模定稿</h2>
+            <div class="dual-preview">
+              <div class="surface-tile is-dark">
+                <span class="tile-logo"></span>
+                <span class="tile-wordmark">Agora</span>
+              </div>
+              <div class="surface-tile is-light">
+                <span class="tile-logo"></span>
+                <span class="tile-wordmark">Agora</span>
+              </div>
+            </div>
+            <div class="size-samples">
+              <span class="size-sample"><span id="sampleApp" class="sample-icon is-app"></span><span>桌面图标</span></span>
+              <span class="size-sample"><span id="sampleNav" class="sample-icon is-nav"></span><span>Web 侧栏</span></span>
+              <span class="size-sample"><span id="sampleFav" class="sample-icon is-fav"></span><span>Favicon 16px</span></span>
+            </div>
+          </section>
+
+          <section class="card-box">
+            <h2>设计规范</h2>
+            <dl class="spec-dl">
+              <div class="spec-row">
+                <dt>图形标识</dt>
+                <dd>环幕广场 A（无外框裸标，<code>72dp</code>）</dd>
+              </div>
+              <div class="spec-row">
+                <dt>字标字体</dt>
+                <dd><code>Instrument Serif Italic</code>（首字母大写 <code>Agora</code>）</dd>
+              </div>
+              <div class="spec-row">
+                <dt>加载反馈</dt>
+                <dd>无刻度流光滑条（<code>112dp × 2.5dp</code>）</dd>
+              </div>
+              <div class="spec-row">
+                <dt>暗 / 亮底色</dt>
+                <dd><code>#1B1B1B</code> / <code>#FFFFFF</code>（状态栏与导航栏同色）</dd>
+              </div>
+              <div class="spec-row">
+                <dt>退场动效</dt>
+                <dd>Vue 首屏就绪后 <code>220ms</code> 淡出 + <code>scale 1→1.03</code></dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const LOGO_SVG = `
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M13 43C11 38.2 10.5 32.5 12.1 26.8C15.1 16.3 25 10 35.5 11.4C45.9 12.8 53.5 21.8 53.5 32.3C53.5 36.2 52.5 39.8 50.8 43"
+            stroke="currentColor"
+            stroke-width="3.6"
+            stroke-linecap="round"
+            opacity="0.34"
+          />
+          <path
+            d="M32 16L47.5 51H40.6L32 31.2L23.4 51H16.5L32 16Z"
+            fill="currentColor"
+          />
+          <path
+            d="M24.6 43.2C26.8 41 29.3 39.9 32 39.9C34.7 39.9 37.2 41 39.4 43.2"
+            stroke="currentColor"
+            stroke-width="3.6"
+            stroke-linecap="round"
+            opacity="0.82"
+          />
+          <path
+            d="M21.4 49.4C24.5 46.7 28.1 45.3 32 45.3C35.9 45.3 39.5 46.7 42.6 49.4"
+            stroke="currentColor"
+            stroke-width="3.2"
+            stroke-linecap="round"
+            opacity="0.46"
+          />
+        </svg>
+      `
+
+      document.getElementById('splashLogo').innerHTML = LOGO_SVG
+      document.getElementById('sampleApp').innerHTML = LOGO_SVG
+      document.getElementById('sampleNav').innerHTML = LOGO_SVG
+      document.getElementById('sampleFav').innerHTML = LOGO_SVG
+      document.querySelectorAll('.tile-logo').forEach((el) => {
+        el.innerHTML = LOGO_SVG
+      })
+
+      const DEFAULTS = {
+        logo: 'amphitheater-crest',
+        font: 'instrument',
+        progressMode: 'indeterminate',
+        theme: 'dark',
+        demoMode: 'loop',
+      }
+
+      const phoneScreen = document.getElementById('phoneScreen')
+      const splashLayer = document.getElementById('splashLayer')
+      let current = { ...DEFAULTS }
+      let timer = null
+
+      function clearTimer() {
+        if (timer) clearTimeout(timer)
+        timer = null
+      }
+
+      function play(forceShow = false) {
+        clearTimer()
+        if (forceShow || current.demoMode === 'loop') {
+          splashLayer.classList.remove('is-hidden')
+        }
+        if (current.demoMode === 'full') {
+          splashLayer.classList.remove('is-hidden')
+          timer = setTimeout(() => splashLayer.classList.add('is-hidden'), 1800)
+        }
+      }
+
+      function renderUI(restart = false) {
+        phoneScreen.classList.toggle('is-light', current.theme === 'light')
+        document.querySelectorAll('[data-boss-state][data-boss-value]').forEach((el) => {
+          const k = el.getAttribute('data-boss-state')
+          const v = el.getAttribute('data-boss-value')
+          const active = String(current[k]) === String(v)
+          el.setAttribute('data-boss-selected', active ? 'true' : 'false')
+          el.classList.toggle('active', active)
+        })
+        if (restart) play(true)
+      }
+
+      document.getElementById('btnReplay').addEventListener('click', () => play(true))
+
+      window.addEventListener('boss:statechange', (ev) => {
+        const { key, state } = ev.detail || {}
+        current = { ...DEFAULTS, ...(state || {}) }
+        renderUI(key === 'demoMode')
+      })
+
+      ;(async () => {
+        if (window.bossState) {
+          const saved = await window.bossState.ready
+          current = { ...DEFAULTS, ...saved, logo: 'amphitheater-crest', font: 'instrument', progressMode: 'indeterminate' }
+          await window.bossState.patch(current)
+        }
+        renderUI(true)
+      })()
+    </script>
+  </body>
+</html>

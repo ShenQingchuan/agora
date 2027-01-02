@@ -5,10 +5,26 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+
+    private AgoraSplashOverlay splashOverlay;
+
+    private final class SplashBridge {
+        @JavascriptInterface
+        public void ready() {
+            AgoraSplashOverlay overlay = splashOverlay;
+            if (overlay != null) {
+                overlay.dismiss();
+            }
+        }
+    }
 
     private void syncOrientationLock(Configuration config) {
         // Lock phones (<600dp smallest width) to portrait; allow free rotation on foldables/tablets.
@@ -22,6 +38,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         syncOrientationLock(getResources().getConfiguration());
 
@@ -34,10 +51,34 @@ public class MainActivity extends BridgeActivity {
             getWindow().setStatusBarContrastEnforced(false);
             getWindow().setNavigationBarContrastEnforced(false);
         }
+
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().setBackgroundColor(bgColor);
-            CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);
+            WebView webView = getBridge().getWebView();
+            webView.setBackgroundColor(bgColor);
+            webView.addJavascriptInterface(new SplashBridge(), "AgoraNativeSplash");
+            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
+
+        ViewGroup content = findViewById(android.R.id.content);
+        if (content != null) {
+            splashOverlay = new AgoraSplashOverlay(this, isDark);
+            content.addView(
+                splashOverlay,
+                new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            );
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (splashOverlay != null) {
+            splashOverlay.destroyImmediately();
+            splashOverlay = null;
+        }
+        super.onDestroy();
     }
 
     @Override
