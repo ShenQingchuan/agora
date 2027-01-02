@@ -1,4 +1,11 @@
-import type { Conversation, Harness, ModelRef, TaskId, Wake } from '@earendil-works/pi-durable'
+import type {
+  Conversation,
+  Harness,
+  InputEntry,
+  ModelRef,
+  TaskId,
+  Wake,
+} from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { DurableObject } from 'cloudflare:workers'
 import { clientWsMessageSchema, type ServerWsMessage, type SimpleChatMessage } from '../core/actor'
@@ -9,7 +16,7 @@ import { computeNextAlarmTarget, resolveModelConfig } from './bot-do/config'
 import { openBotHarness } from './bot-do/harness'
 import { loadSimpleHistoryPage, type LoadSimpleHistoryPageOptions } from './bot-do/history'
 import { executeDueSchedules } from './bot-do/schedules'
-import { runSubmissionStream } from './bot-do/stream-runner'
+import { prepareChatUserSubmission, runSubmissionStream } from './bot-do/stream-runner'
 import {
   BOOTSTRAP_MARKER,
   OWNER_USER_ID,
@@ -37,6 +44,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
   #activeRun: ActiveRunState | null = null
   #bootstrapped = false
   #replyingPosts = new Set<string>()
+  #dispatchedSubmissions = new Set<string>()
   #bgTaskStore: SqliteBackgroundTaskStore
 
   constructor(ctx: DurableObjectState, env: BotActorEnv) {
@@ -183,7 +191,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
 
   async #loadSimpleHistoryPage(botId: string, options: LoadSimpleHistoryPageOptions = {}) {
     const conv = await this.#getPrimaryConversation(botId)
-    return loadSimpleHistoryPage(conv, options)
+    return loadSimpleHistoryPage(conv, { ...options, botId })
   }
 
   async bootstrapGreeting(botId: string): Promise<void> {
@@ -230,6 +238,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     conv: Conversation,
     submission: Awaited<ReturnType<Conversation['submit']>>,
     userPromptSummary: string,
+    clientMessageId?: string,
   ): void {
     const pendingMessageId = `msg_${String(submission.id)}`
     const startedAt = Date.now()
@@ -245,6 +254,7 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
       botId,
       conversationId,
       pendingMessageId,
+      clientMessageId,
       harness,
       conv,
       submission,
@@ -401,6 +411,16 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     const botId = botTag ? botTag.slice(4) : (this.#botId ?? 'default')
     const msg = parsed.data
 
+    if (msg.type === 'ping') {
+      ws.send(
+        JSON.stringify({
+          type: 'pong',
+          ts: typeof msg.ts === 'number' && Number.isFinite(msg.ts) ? msg.ts : Date.now(),
+        }),
+      )
+      return
+    }
+
     if (msg.type === 'chat.history') {
       const isPrepend = Boolean(msg.beforeEntryId)
       const page = await this.#loadSimpleHistoryPage(botId, {
@@ -475,6 +495,17 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
     }
 
     // chat.send
+    if (msg.text.trim().length === 0 && (msg.images?.length ?? 0) === 0) {
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'INVALID_PAYLOAD',
+          message: 'Message must include text or at least one image.',
+        }),
+      )
+      return
+    }
+
     const harness = await this.#ensureHarness(botId)
     if (!this.#hasConfiguredProvider) {
       ws.send(
@@ -503,15 +534,65 @@ export class BotDurableObject extends DurableObject<BotActorEnv> {
 
     await this.#refreshConnectors?.()
     await this.#armAlarm({ ...harness.wake(), active: true })
+    const prepared = prepareChatUserSubmission({
+      botId,
+      text: msg.text,
+      images: msg.images,
+      clientMessageId: msg.clientMessageId,
+      requestId: msg.requestId,
+    })
     const submission = await conv.submit(
       {
         type: 'input',
-        content: msg.text,
-        requestId: msg.requestId,
+        content: prepared.content,
+        entry: prepared.entry as InputEntry,
+        requestId: prepared.requestId,
       },
       BACKGROUND_CONTEXT,
     )
-    this.#runSubmissionInBackground(botId, msg.conversationId, harness, conv, submission, msg.text)
+    const submissionKey = String(submission.id)
+    const alreadyDispatched = this.#dispatchedSubmissions.has(submissionKey)
+    if (!alreadyDispatched) {
+      if (this.#dispatchedSubmissions.size >= 200) {
+        const oldest = this.#dispatchedSubmissions.values().next().value
+        if (oldest !== undefined) this.#dispatchedSubmissions.delete(oldest)
+      }
+      this.#dispatchedSubmissions.add(submissionKey)
+    }
+
+    this.#broadcast(
+      {
+        type: 'user_message',
+        conversationId: msg.conversationId,
+        messageId: submissionKey,
+        clientMessageId: prepared.clientMessageId,
+        content: prepared.text,
+        images: prepared.images,
+        createdAt: prepared.createdAt,
+      },
+      msg.conversationId,
+    )
+    try {
+      ws.send(
+        JSON.stringify({
+          type: 'chat.ack',
+          conversationId: msg.conversationId,
+          requestId: msg.requestId,
+        }),
+      )
+    } catch {
+      // Ignore already-closed sockets; client reconciles on reconnect snapshot.
+    }
+    if (alreadyDispatched) return
+    this.#runSubmissionInBackground(
+      botId,
+      msg.conversationId,
+      harness,
+      conv,
+      submission,
+      prepared.userPromptSummary,
+      prepared.clientMessageId,
+    )
   }
 
   override async alarm(): Promise<void> {

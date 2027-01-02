@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import MarkdownRender from 'markstream-vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { installGenUi } from './genui/install'
+
+installGenUi()
 
 withDefaults(
   defineProps<{

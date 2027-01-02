@@ -12,6 +12,7 @@ import type {
 } from '../../../core/connectors/types'
 import { useConnectors } from '../../composables/useConnectors'
 import { pushToast } from '../../composables/useToast'
+import { stripSecretHeadersForDuplicate } from '../../utils/connectorHeaderPresets'
 import { belongsToGlobalCatalog, isUnboundBotConnector } from '../../utils/connectors'
 import ConnectorCard from './ConnectorCard.vue'
 import ConnectorCustomForm from './ConnectorCustomForm.vue'
@@ -95,7 +96,10 @@ defineExpose({ openCreateForm })
 
 function openCopyForm(connector: ConnectorView) {
   actionError.value = ''
-  copySource.value = connector
+  copySource.value = {
+    ...connector,
+    headers: stripSecretHeadersForDuplicate(connector.headers),
+  }
   formMode.value = 'create'
 }
 

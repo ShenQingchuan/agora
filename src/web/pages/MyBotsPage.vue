@@ -64,6 +64,7 @@ const {
   getBotHistoryMeta,
   isBotStreaming,
   isBotHistoryLoading,
+  getConnectionNotice,
   connectBotSocket,
   loadEarlierMessages,
   stopBotGeneration,
@@ -195,7 +196,8 @@ function handleQuoteMessage(quoted: ComposerQuotedMessage) {
 }
 
 function handleSend(payload: ComposerSubmitPayload) {
-  if (!activeBot.value || !payload.text) return
+  const images = payload.images && payload.images.length > 0 ? payload.images : undefined
+  if (!activeBot.value || (!payload.text && !images)) return
   let outgoing = payload.text
   const mentionedPost = payload.tokens.find((tok) => tok.type === 'mention')
   if (quotedMessage.value) {
@@ -211,7 +213,22 @@ function handleSend(payload: ComposerSubmitPayload) {
       payload.text,
     )
   }
-  sendBotMessage(activeBot.value, outgoing)
+  const botId = activeBot.value.id
+  const rawText = payload.text
+  sendBotMessage(botId, outgoing, {
+    images,
+    onFail: () => {
+      if (!rawText) return
+      try {
+        const key = `agora:draft:bot:${botId}`
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key, rawText)
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+    },
+  })
 }
 
 watch(
@@ -323,8 +340,17 @@ watch(
         />
 
         <div class="chat-composer-wrap">
+          <div
+            v-if="activeBot && getConnectionNotice(activeBot.id)"
+            class="chat-reconnect-notice"
+            role="status"
+            aria-live="polite"
+          >
+            {{ t('bots.reconnectingNotice') }}
+          </div>
           <AgoraRichComposer
             ref="composerRef"
+            :bot-id="activeBot?.id"
             :draft-key="activeBot ? `agora:draft:bot:${activeBot.id}` : ''"
             :placeholder="t('bots.composerPlaceholder')"
             :mention-options="postMentionOptions"
@@ -476,6 +502,18 @@ watch(
   flex-shrink: 0;
 }
 
+.chat-reconnect-notice {
+  margin: 0 20px 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--agora-border);
+  border-radius: 8px;
+  background: var(--agora-surface-subtle);
+  color: var(--agora-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .composer-model-picker {
   max-width: 240px;
 }
@@ -530,6 +568,10 @@ watch(
 
   .composer-model-picker {
     max-width: 170px;
+  }
+
+  .chat-reconnect-notice {
+    margin: 0 12px 6px;
   }
 }
 </style>

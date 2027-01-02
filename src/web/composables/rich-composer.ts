@@ -1,3 +1,5 @@
+import type { ChatImageRefDTO } from '../../core/actor/protocol'
+
 export type TriggerKind = 'mention' | 'slash'
 
 export interface TriggerOption {
@@ -32,6 +34,7 @@ export interface ComposerSubmitPayload {
   text: string
   tokens: ComposerToken[]
   pastes: PastedSnippet[]
+  images?: ChatImageRefDTO[]
 }
 
 export interface KeydownLike {

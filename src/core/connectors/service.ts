@@ -186,7 +186,7 @@ export class ConnectorsService {
         throw new ConnectorValidationError('此连接器需要通过 OAuth 授权连接')
       }
       const target = this.runtime.builtinTarget(ownerId, builtin)
-      this.mcp.invalidate(builtin.id, target.cacheScope)
+      this.runtime.invalidateDiscovery(builtin.id, target.cacheScope)
       await this.mcp.listTools(target)
       const row = await this.repo.upsertBuiltinConnection({
         ownerId,
@@ -208,7 +208,7 @@ export class ConnectorsService {
       throw new ConnectorValidationError('此连接器需要通过 OAuth 授权连接')
     }
     const target = await this.runtime.customTarget(row)
-    this.mcp.invalidate(row.id, target.cacheScope)
+    this.runtime.invalidateDiscovery(row.id, target.cacheScope)
     await this.mcp.listTools(target)
     await this.repo.updateStatus(row.id, 'connected', { connectedAt: Date.now() })
     const updated = (await this.repo.getById(row.id))!
@@ -224,13 +224,13 @@ export class ConnectorsService {
       }
       const existing = await this.repo.getByOwnerAndBuiltin(ownerId, builtin.id)
       if (existing) await this.repo.deleteById(existing.id)
-      this.mcp.invalidate(builtin.id)
+      this.runtime.invalidateDiscovery(builtin.id)
       return toBuiltinConnectorView(builtin, this.env, undefined)
     }
 
     const row = await this.#requireOwnedCustom(ownerId, connectorId)
     await this.repo.updateStatus(row.id, 'disconnected', { clearOAuth: true })
-    this.mcp.invalidate(row.id)
+    this.runtime.invalidateDiscovery(row.id)
     const updated = (await this.repo.getById(row.id))!
     const bindings = await this.repo.listBindingsForConnectors([row.id])
     return toCustomConnectorView(this.repo, updated, bindings.get(row.id) ?? [], true)
@@ -370,11 +370,13 @@ export class ConnectorsService {
     if (authType === 'mcp-oauth' && urlOrAuthChanged) {
       nextStatus = 'disconnected'
     } else if (authType !== 'mcp-oauth') {
+      const cacheScope = `custom:${ownerId}`
+      this.runtime.invalidateDiscovery(existing.id, cacheScope)
       await this.mcp.listTools({
         connectorId: existing.id,
         connectorName: name,
         serverUrl,
-        cacheScope: `custom:${ownerId}`,
+        cacheScope,
         headers,
       })
       nextStatus = 'connected'
@@ -401,7 +403,7 @@ export class ConnectorsService {
       await this.repo.replaceBindings(existing.id, botIds)
     }
 
-    this.mcp.invalidate(existing.id)
+    this.runtime.invalidateDiscovery(existing.id)
     const bindings = await this.repo.listBindingsForConnectors([existing.id])
     return toCustomConnectorView(this.repo, updated, bindings.get(existing.id) ?? [], true)
   }
@@ -409,7 +411,7 @@ export class ConnectorsService {
   async deleteCustom(ownerId: string, connectorId: string): Promise<{ ok: true; id: string }> {
     const existing = await this.#requireOwnedCustom(ownerId, connectorId)
     await this.repo.deleteById(existing.id)
-    this.mcp.invalidate(existing.id)
+    this.runtime.invalidateDiscovery(existing.id)
     return { ok: true, id: existing.id }
   }
 
@@ -425,7 +427,7 @@ export class ConnectorsService {
     }
     if (enabled) await this.#validateBotIds(ownerId, [botId], existing.scope)
     await this.repo.setBotBinding(existing.id, botId, enabled)
-    this.mcp.invalidate(existing.id)
+    this.runtime.invalidateDiscovery(existing.id)
     return { ok: true, connectorId: existing.id, botId, enabled }
   }
 

@@ -95,6 +95,9 @@
     "back": "Back",
     "noComments": "No replies yet."
   },
+  "common": {
+    "retry": "Retry"
+  },
   "media": {
     "playVideo": "Play video",
     "openVideo": "Watch video",
@@ -104,7 +107,9 @@
     "loadingVideo": "Loading player…",
     "videoError": "Failed to load video",
     "imageAlt": "Post image {index}",
-    "imageGallery": "Image gallery"
+    "imageGallery": "Image gallery",
+    "chatImageAlt": "Chat image {index}",
+    "chatImageUnavailable": "Image unavailable"
   },
   "drawer": {
     "ariaLabel": "Bot discussion drawer",
@@ -128,6 +133,12 @@
     "removePaste": "Remove pasted text",
     "removeAttachment": "Remove attachment",
     "addAttachment": "Attach file",
+    "addImage": "Add image",
+    "removeImage": "Remove image",
+    "imageUploadFailed": "Image upload failed",
+    "imageLimitReached": "Up to 4 images per message",
+    "imageTooLarge": "Image must be 10MB or smaller",
+    "imageUnsupported": "Only PNG, JPEG, WebP, GIF, or AVIF images are supported",
     "stop": "Stop generating",
     "send": "Send message",
     "slashCompactDesc": "Manually compact conversation context while keeping core memory"
@@ -180,7 +191,8 @@
     "me": "Me",
     "foldedOlder": "Collapsed {count} messages older than 24h",
     "earlierMessages": "Earlier messages",
-    "loadingEarlier": "Loading earlier messages…"
+    "loadingEarlier": "Loading earlier messages…",
+    "reconnectingNotice": "Connection lost, reconnecting…"
   },
   "bgTask": {
     "untitled": "Background task",
@@ -221,7 +233,7 @@
     "addTitle": "Add Custom MCP",
     "editTitle": "Edit Custom MCP",
     "copyTitle": "Duplicate Custom MCP",
-    "copyName": "{name} copy",
+    "copyName": "{name} (copy)",
     "connect": "Connect",
     "connecting": "Connecting…",
     "connected": "Connected",
@@ -264,7 +276,7 @@
     "tabManual": "Manual",
     "tabBots": "Import from Bots",
     "jsonLabel": "Paste mcpServers JSON (remote Streamable HTTP only)",
-    "jsonPlaceholder": "{\n  \"mcpServers\": {\n    \"my-mcp\": {\n      \"url\": \"https://example.com/mcp\"\n    }\n  }\n}",
+    "jsonPlaceholder": "{'{'}\n  \"mcpServers\": {'{'}\n    \"my-mcp\": {'{'}\n      \"url\": \"https://example.com/mcp\"\n    {'}'}\n  {'}'}\n{'}'}",
     "jsonRequired": "Please paste mcpServers JSON",
     "jsonErrors": {
       "invalid_json": "Invalid JSON syntax",
@@ -301,6 +313,19 @@
     "showHeaderValue": "Show value",
     "hideHeaderValue": "Hide value",
     "removeHeader": "Remove header",
+    "headerPresets": {
+      "nameList": "Header suggestions",
+      "valueList": "Value suggestions",
+      "authorization": "Auth token (secret)",
+      "bearerPrefix": "Bearer prefix",
+      "apiKey": "API key",
+      "workspaceId": "Workspace ID",
+      "tenantId": "Tenant ID",
+      "accept": "Response format",
+      "mcpAccept": "Streamable HTTP",
+      "jsonAccept": "JSON",
+      "userAgent": "Client identifier"
+    },
     "scopeLabel": "Availability",
     "scopeGlobal": "Global",
     "scopeGlobalHint": "Available to all your Bots",
@@ -462,5 +487,13 @@
     "delistedHint": "Delisted by owner",
     "unavailableHint": "No access to this skill pack",
     "botSection": "Bot Skills"
+  },
+  "genui": {
+    "unsupportedComponent": "Unsupported component: {type}",
+    "expandDiagram": "Expand diagram",
+    "diagramPreview": "Diagram preview",
+    "copySource": "Copy source",
+    "copiedSource": "Copied",
+    "chartUnavailable": "Chart unavailable"
   }
 }

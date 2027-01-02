@@ -21,6 +21,21 @@ import {
 import type { ConnectorRow, ConnectorsRepository } from './repo'
 import type { BuiltinConnectorDefinition, ConnectorDiscoveryResult } from './types'
 
+export const DEFAULT_DISCOVER_BUDGET_MS = 1_200
+export const DEFAULT_FAILURE_COOLDOWN_MS = 30_000
+
+function unrefTimer(timer: ReturnType<typeof setTimeout>): void {
+  if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+    const candidate = (timer as { unref?: unknown }).unref
+    if (typeof candidate === 'function') candidate.call(timer)
+  }
+}
+
+export interface ConnectorRuntimeOptions {
+  discoverBudgetMs?: number
+  failureCooldownMs?: number
+}
+
 export class ConnectorReauthRequiredError extends Error {
   constructor(
     public readonly connectorId: string,
@@ -32,11 +47,39 @@ export class ConnectorReauthRequiredError extends Error {
 }
 
 export class ConnectorRuntime {
+  #cooldowns = new Map<string, number>()
+  discoverBudgetMs: number
+  failureCooldownMs: number
+
   constructor(
     private readonly repo: ConnectorsRepository,
     private readonly mcp: AgoraMcpClient,
     private readonly env: BuiltinConnectorEnv,
-  ) {}
+    options: ConnectorRuntimeOptions = {},
+  ) {
+    this.discoverBudgetMs = options.discoverBudgetMs ?? DEFAULT_DISCOVER_BUDGET_MS
+    this.failureCooldownMs = options.failureCooldownMs ?? DEFAULT_FAILURE_COOLDOWN_MS
+    this.mcp.onInvalidate?.((connectorId, cacheScope) => {
+      this.#clearCooldown(connectorId, cacheScope)
+    })
+  }
+
+  /** Clear cached discovery tools and failure cooldown immediately for a connector. */
+  invalidateDiscovery(connectorId: string, cacheScope?: string): void {
+    this.#clearCooldown(connectorId, cacheScope)
+    this.mcp.invalidate(connectorId, cacheScope)
+  }
+
+  #clearCooldown(connectorId: string, cacheScope?: string): void {
+    if (cacheScope) {
+      this.#cooldowns.delete(`${cacheScope}\0${connectorId}`)
+      return
+    }
+    const suffix = `\0${connectorId}`
+    for (const key of this.#cooldowns.keys()) {
+      if (key.endsWith(suffix)) this.#cooldowns.delete(key)
+    }
+  }
 
   async startOAuth(
     row: ConnectorRow,
@@ -70,7 +113,7 @@ export class ConnectorRuntime {
 
     if (result.kind === 'authorized') {
       await this.repo.updateStatus(row.id, 'connected', { connectedAt: Date.now() })
-      this.mcp.invalidate(row.id)
+      this.invalidateDiscovery(row.id)
       return { kind: 'authorized', connectorName: row.name }
     }
 
@@ -145,7 +188,7 @@ export class ConnectorRuntime {
         connectedAt: Date.now(),
       },
     )
-    this.mcp.invalidate(row.id)
+    this.invalidateDiscovery(row.id)
     return { connectorName: row.name }
   }
 
@@ -154,12 +197,7 @@ export class ConnectorRuntime {
     const targets = await this.#resolveRuntimeTargets(ownerId, botId)
     if (targets.length === 0) return { tools: [], connectors: [] }
 
-    const groups = await Promise.all(
-      targets.map(async (target) => {
-        const res = await this.mcp.listToolsWithBudget(target)
-        return { target, ...res }
-      }),
-    )
+    const groups = await Promise.all(targets.map((target) => this.discoverWithBudget(target)))
 
     return {
       tools: groups.flatMap((g) => g.tools),
@@ -169,6 +207,56 @@ export class ConnectorRuntime {
         available,
         toolCount: tools.length,
       })),
+    }
+  }
+
+  async discoverWithBudget(target: McpTransportTarget): Promise<{
+    target: McpTransportTarget
+    tools: Awaited<ReturnType<AgoraMcpClient['listTools']>>
+    available: boolean
+  }> {
+    const cooldownKey = `${target.cacheScope}\0${target.connectorId}`
+    const cooldownUntil = this.#cooldowns.get(cooldownKey)
+    if (cooldownUntil && cooldownUntil > Date.now()) {
+      return { target, tools: [], available: false }
+    }
+
+    const discovery = this.mcp
+      .listTools(target)
+      .then((tools) => {
+        this.#cooldowns.delete(cooldownKey)
+        return { target, tools, available: true }
+      })
+      .catch((err) => {
+        const isLocalConfigError =
+          err instanceof ConnectorValidationError || err instanceof ConnectorReauthRequiredError
+        if (this.failureCooldownMs > 0 && !isLocalConfigError) {
+          this.#cooldowns.set(cooldownKey, Date.now() + this.failureCooldownMs)
+        }
+        return { target, tools: [], available: false }
+      })
+
+    if (this.discoverBudgetMs <= 0) return discovery
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<{
+      target: McpTransportTarget
+      tools: Awaited<ReturnType<AgoraMcpClient['listTools']>>
+      available: boolean
+    }>((resolve) => {
+      timer = setTimeout(() => {
+        if (this.failureCooldownMs > 0) {
+          this.#cooldowns.set(cooldownKey, Date.now() + this.failureCooldownMs)
+        }
+        resolve({ target, tools: [], available: false })
+      }, this.discoverBudgetMs)
+      unrefTimer(timer)
+    })
+
+    try {
+      return await Promise.race([discovery, timeout])
+    } finally {
+      if (timer) clearTimeout(timer)
     }
   }
 
@@ -202,7 +290,7 @@ export class ConnectorRuntime {
 
       if (isOAuthFail && target.authProvider) {
         await this.repo.updateStatus(connectorId, 'reauth_required').catch(() => undefined)
-        this.mcp.invalidate(connectorId)
+        this.invalidateDiscovery(connectorId)
         return {
           isError: true,
           content: [

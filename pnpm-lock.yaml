@@ -80,6 +80,9 @@ importers:
       markstream-vue:
         specifier: ^2.0.42
         version: 2.0.42(vue-i18n@11.6.0(vue@3.5.48(typescript@5.9.3)))(vue@3.5.48(typescript@5.9.3))
+      pele:
+        specifier: ^1.13.0
+        version: 1.13.0
       pinia:
         specifier: ^4.1.0
         version: 4.1.1(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.48(typescript@5.9.3))
@@ -3006,6 +3009,10 @@ packages:
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
+
+  pele@1.13.0:
+    resolution: {integrity: sha512-Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw==}
+    engines: {node: '>=20'}
 
   pend@1.2.0:
     resolution: {integrity: sha512-F3asv42UuXchdzt+xXqfW1OGlVBe+mxa2mqI0pg5yAHZPvFmY3Y6drSf/GQ1A86WgWEN9Kzh/WrgKa6iGcHXLg==}
@@ -6366,6 +6373,8 @@ snapshots:
   path-scurry@4.1.6: {}
 
   pathe@2.0.3: {}
+
+  pele@1.13.0: {}
 
   pend@1.2.0: {}
 

@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { Button, IconButton } from '@astryx-vue/core'
+import { Eye, EyeOff } from 'kubai-icons-vue/duotone'
 import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CONNECTOR_HEADER_PRESETS, isSecretHeader } from '../../utils/connectors'
+import {
+  isSecretHeader,
+  matchHeaderPresets,
+  matchHeaderValuePresets,
+} from '../../utils/connectorHeaderPresets'
+import ConnectorSuggestInput, { type SuggestOption } from './ConnectorSuggestInput.vue'
 
 export interface EditableHeaderRow {
   id: number
   name: string
   value: string
+  /** True when a secret header value was cleared on duplicate prefill. */
+  secretCleared?: boolean
 }
 
 const props = withDefaults(
@@ -28,8 +36,27 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const revealed = reactive(new Set<number>())
 
+function nameOptions(row: EditableHeaderRow): SuggestOption[] {
+  return matchHeaderPresets(row.name).map((preset) => ({
+    value: preset.name,
+    label: t(`connectors.headerPresets.${preset.labelKey}`),
+  }))
+}
+
+function valueOptions(row: EditableHeaderRow): SuggestOption[] {
+  return matchHeaderValuePresets(row.name, row.value).map((item) => ({
+    value: item.value,
+    label: t(`connectors.headerPresets.${item.labelKey}`),
+  }))
+}
+
 function isMasked(row: EditableHeaderRow): boolean {
   return isSecretHeader(row.name) && !revealed.has(row.id)
+}
+
+function valuePlaceholder(row: EditableHeaderRow): string {
+  if (row.secretCleared && isSecretHeader(row.name)) return '••••••••'
+  return t('connectors.headerValuePlaceholder')
 }
 
 function toggleReveal(id: number) {
@@ -58,85 +85,68 @@ function toggleReveal(id: number) {
       </Button>
     </div>
 
-    <datalist id="agora-connector-header-presets">
-      <option
-        v-for="preset in CONNECTOR_HEADER_PRESETS"
-        :key="preset.name"
-        :value="preset.name"
-        :label="preset.label"
-      />
-    </datalist>
-
     <div v-for="row in props.rows" :key="row.id" class="header-row">
-      <input
-        v-model="row.name"
-        type="text"
-        list="agora-connector-header-presets"
-        autocomplete="off"
-        spellcheck="false"
-        class="header-input"
-        :placeholder="t('connectors.headerNamePlaceholder')"
-        :aria-label="t('connectors.headerNamePlaceholder')"
-      />
-
-      <div class="value-wrap">
-        <input
-          v-model="row.value"
-          :type="isMasked(row) ? 'password' : 'text'"
-          autocomplete="off"
-          spellcheck="false"
-          class="header-input"
-          :placeholder="t('connectors.headerValuePlaceholder')"
-          :aria-label="t('connectors.headerValuePlaceholder')"
+      <div class="header-name-cell">
+        <ConnectorSuggestInput
+          v-model="row.name"
+          :options="nameOptions(row)"
+          :label="t('connectors.headerNamePlaceholder')"
+          :list-label="t('connectors.headerPresets.nameList')"
+          :placeholder="t('connectors.headerNamePlaceholder')"
         />
+      </div>
+
+      <div class="header-value-cell">
+        <ConnectorSuggestInput
+          v-model="row.value"
+          :options="valueOptions(row)"
+          :masked="isMasked(row)"
+          :label="t('connectors.headerValuePlaceholder')"
+          :list-label="t('connectors.headerPresets.valueList')"
+          :placeholder="valuePlaceholder(row)"
+        >
+          <template v-if="isSecretHeader(row.name)" #trailing>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              class="eye-toggle"
+              :label="
+                revealed.has(row.id)
+                  ? t('connectors.hideHeaderValue')
+                  : t('connectors.showHeaderValue')
+              "
+              :aria-pressed="revealed.has(row.id)"
+              @click="toggleReveal(row.id)"
+            >
+              <span class="icon-wrap" aria-hidden="true">
+                <EyeOff v-if="revealed.has(row.id)" :size="14" color="currentColor" />
+                <Eye v-else :size="14" color="currentColor" />
+              </span>
+            </IconButton>
+          </template>
+        </ConnectorSuggestInput>
+      </div>
+
+      <div class="header-remove-cell">
         <IconButton
-          v-if="isSecretHeader(row.name)"
           variant="ghost"
           size="sm"
-          :label="
-            revealed.has(row.id) ? t('connectors.hideHeaderValue') : t('connectors.showHeaderValue')
-          "
-          @click="toggleReveal(row.id)"
+          :is-disabled="props.requireAtLeastOne && props.rows.length <= 1"
+          :label="t('connectors.removeHeader')"
+          @click="emit('remove', row.id)"
         >
           <span class="icon-wrap" aria-hidden="true">
-            <svg v-if="revealed.has(row.id)" width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
               <path
-                d="M2.2 2.2l11.6 11.6M6.7 6.8a1.8 1.8 0 0 0 2.5 2.5M4.4 4.5C2.8 5.5 1.8 8 1.8 8s2.2 4 6.2 4c1.2 0 2.2-.3 3.1-.8M7 4.1c.3-.1.7-.1 1-.1 4 0 6.2 4 6.2 4s-.6 1.2-1.7 2.3"
+                d="M4 4l8 8M12 4l-8 8"
                 stroke="currentColor"
-                stroke-width="1.35"
+                stroke-width="1.5"
                 stroke-linecap="round"
               />
-            </svg>
-            <svg v-else width="14" height="14" viewBox="0 0 16 16" fill="none">
-              <path
-                d="M1.8 8s2.2-4 6.2-4 6.2 4 6.2 4-2.2 4-6.2 4-6.2-4-6.2-4Z"
-                stroke="currentColor"
-                stroke-width="1.35"
-              />
-              <circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.35" />
             </svg>
           </span>
         </IconButton>
       </div>
-
-      <IconButton
-        variant="ghost"
-        size="sm"
-        :is-disabled="props.requireAtLeastOne && props.rows.length <= 1"
-        :label="t('connectors.removeHeader')"
-        @click="emit('remove', row.id)"
-      >
-        <span class="icon-wrap" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
-          </svg>
-        </span>
-      </IconButton>
     </div>
   </div>
 </template>
@@ -175,33 +185,40 @@ function toggleReveal(id: number) {
 .header-row {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr) auto;
+  grid-template-areas: 'name value remove';
   gap: 6px;
   align-items: center;
 }
 
-.value-wrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.header-name-cell {
+  grid-area: name;
   min-width: 0;
 }
 
-.header-input {
-  width: 100%;
+.header-value-cell {
+  grid-area: value;
   min-width: 0;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--agora-border);
-  border-radius: 7px;
-  background: var(--agora-bg);
-  color: var(--astryx-color-text-primary);
-  font-family: var(--agora-font-mono);
-  font-size: 12px;
+}
+
+.header-remove-cell {
+  grid-area: remove;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eye-toggle {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
 }
 
 @media (max-width: 640px) {
   .header-row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name remove'
+      'value value';
   }
 }
 </style>

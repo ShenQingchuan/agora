@@ -11,6 +11,7 @@ import type { BotChatMessage } from '../../utils/format'
 import type { ComposerQuotedMessage } from '../AgoraRichComposer.vue'
 import BotAvatar from '../BotAvatar.vue'
 import BotThinkingRow from '../BotThinkingRow.vue'
+import MessageImageGallery from '../chat/MessageImageGallery.vue'
 import ChatHistorySkeleton from '../ChatHistorySkeleton.vue'
 import ChatMarkdownContent from '../ChatMarkdownContent.vue'
 import MessageContextMenu from '../MessageContextMenu.vue'
@@ -314,13 +315,24 @@ watch(
             </component>
             <div
               class="chat-bubble is-markdown"
+              :class="{
+                'is-image-only':
+                  !parseUserMessage(item.message.content).body.trim() &&
+                  item.message.images?.length,
+              }"
               @contextmenu.prevent="handleBubbleContextMenu($event, item.message)"
               @touchstart.passive="handleBubbleTouchStart($event, item.message)"
               @touchmove.passive="handleBubbleTouchMove"
               @touchend="cancelLongPress"
               @touchcancel="cancelLongPress"
             >
+              <MessageImageGallery
+                v-if="item.message.images && item.message.images.length > 0"
+                :images="item.message.images"
+                :has-text="Boolean(parseUserMessage(item.message.content).body.trim())"
+              />
               <ChatMarkdownContent
+                v-if="parseUserMessage(item.message.content).body.trim()"
                 :content="parseUserMessage(item.message.content).body"
                 :custom-id="item.message.id"
               />
@@ -339,13 +351,22 @@ watch(
         <div v-else class="chat-bubble-row is-bot">
           <div
             class="chat-bubble is-markdown"
+            :class="{
+              'is-image-only': !item.message.content.trim() && item.message.images?.length,
+            }"
             @contextmenu.prevent="handleBubbleContextMenu($event, item.message)"
             @touchstart.passive="handleBubbleTouchStart($event, item.message)"
             @touchmove.passive="handleBubbleTouchMove"
             @touchend="cancelLongPress"
             @touchcancel="cancelLongPress"
           >
+            <MessageImageGallery
+              v-if="item.message.images && item.message.images.length > 0"
+              :images="item.message.images"
+              :has-text="Boolean(item.message.content.trim())"
+            />
             <ChatMarkdownContent
+              v-if="item.message.content.trim()"
               :content="item.message.content"
               :custom-id="item.message.id"
               :streaming="streaming && item.isLastBot"
@@ -531,8 +552,12 @@ watch(
   padding: 14px 18px;
 }
 
-.chat-bubble:has(.code-block-container) {
+.chat-bubble:has(.code-block-container, .agora-block) {
   width: 100%;
+}
+
+.chat-bubble.is-image-only {
+  padding: 6px;
 }
 
 .chat-bubble-row.is-user .chat-bubble {

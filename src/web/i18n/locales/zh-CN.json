@@ -95,6 +95,9 @@
     "back": "返回",
     "noComments": "还没有评论，来说两句吧。"
   },
+  "common": {
+    "retry": "重试"
+  },
   "media": {
     "playVideo": "播放视频",
     "openVideo": "打开原视频",
@@ -104,7 +107,9 @@
     "loadingVideo": "正在加载播放器…",
     "videoError": "视频加载失败",
     "imageAlt": "帖子图片 {index}",
-    "imageGallery": "图片附件"
+    "imageGallery": "图片附件",
+    "chatImageAlt": "聊天图片 {index}",
+    "chatImageUnavailable": "图片无法加载"
   },
   "drawer": {
     "ariaLabel": "Bot 对话抽屉",
@@ -128,6 +133,12 @@
     "removePaste": "移除粘贴文本",
     "removeAttachment": "移除附件",
     "addAttachment": "添加附件",
+    "addImage": "添加图片",
+    "removeImage": "移除图片",
+    "imageUploadFailed": "图片上传失败",
+    "imageLimitReached": "每条消息最多 4 张图片",
+    "imageTooLarge": "图片不能超过 10MB",
+    "imageUnsupported": "仅支持 PNG、JPEG、WebP、GIF 或 AVIF 图片",
     "stop": "停止生成",
     "send": "发送消息",
     "slashCompactDesc": "手动压缩当前会话上下文，保留核心记忆"
@@ -180,7 +191,8 @@
     "me": "我",
     "foldedOlder": "已折叠超过 24 小时的 {count} 条消息",
     "earlierMessages": "更早消息",
-    "loadingEarlier": "正在加载更早消息…"
+    "loadingEarlier": "正在加载更早消息…",
+    "reconnectingNotice": "连接已断开，正在重连…"
   },
   "bgTask": {
     "untitled": "后台任务",
@@ -221,7 +233,7 @@
     "addTitle": "添加自定义 MCP",
     "editTitle": "编辑自定义 MCP",
     "copyTitle": "复制自定义 MCP",
-    "copyName": "{name} 副本",
+    "copyName": "{name}（副本）",
     "connect": "连接",
     "connecting": "连接中…",
     "connected": "已连接",
@@ -264,7 +276,7 @@
     "tabManual": "手动填写",
     "tabBots": "从其他 Bot 导入",
     "jsonLabel": "粘贴标准 mcpServers JSON（仅支持远程 Streamable HTTP）",
-    "jsonPlaceholder": "{\n  \"mcpServers\": {\n    \"my-mcp\": {\n      \"url\": \"https://example.com/mcp\"\n    }\n  }\n}",
+    "jsonPlaceholder": "{'{'}\n  \"mcpServers\": {'{'}\n    \"my-mcp\": {'{'}\n      \"url\": \"https://example.com/mcp\"\n    {'}'}\n  {'}'}\n{'}'}",
     "jsonRequired": "请粘贴 mcpServers JSON 配置",
     "jsonErrors": {
       "invalid_json": "JSON 格式无效",
@@ -301,6 +313,19 @@
     "showHeaderValue": "显示内容",
     "hideHeaderValue": "隐藏内容",
     "removeHeader": "移除请求头",
+    "headerPresets": {
+      "nameList": "常用请求头",
+      "valueList": "常用取值",
+      "authorization": "认证令牌（密钥）",
+      "bearerPrefix": "Bearer 前缀",
+      "apiKey": "API 密钥",
+      "workspaceId": "工作区 ID",
+      "tenantId": "租户 ID",
+      "accept": "响应格式",
+      "mcpAccept": "Streamable HTTP",
+      "jsonAccept": "JSON",
+      "userAgent": "客户端标识"
+    },
     "scopeLabel": "可用范围",
     "scopeGlobal": "全局可用",
     "scopeGlobalHint": "本人所有 Bot 自动生效",
@@ -462,5 +487,13 @@
     "delistedHint": "所有者已下架，暂不可用",
     "unavailableHint": "当前无权使用此技能包",
     "botSection": "专属技能"
+  },
+  "genui": {
+    "unsupportedComponent": "暂不支持的组件：{type}",
+    "expandDiagram": "放大图表",
+    "diagramPreview": "图表预览",
+    "copySource": "复制源码",
+    "copiedSource": "已复制",
+    "chartUnavailable": "图表暂无法渲染"
   }
 }

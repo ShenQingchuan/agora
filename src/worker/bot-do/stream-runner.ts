@@ -1,22 +1,97 @@
+import type { JsonValue } from '@earendil-works/chord/json'
 import type { Conversation, Harness, Wake } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { AssistantEntry } from '@earendil-works/pi-durable'
-import type { ServerWsMessage } from '../../core/actor'
+import type { ChatImageRefDTO, ServerWsMessage } from '../../core/actor'
 import { AgoraRepository } from '../../core/db/repositories'
+import {
+  buildChatImageUrl,
+  buildChatUserInputContent,
+  isSafeChatImageId,
+  MAX_CHAT_IMAGES_PER_MESSAGE,
+} from '../../core/media/chat-resources'
 import { EpisodesStore } from '../../core/memory/episodes-store'
 import { createD1Executor } from '../d1-executor'
 import {
+  ChatUserMessageEntry,
   extractAssistantEntryTextAndError,
   extractTextFromContent,
   hasMurmurToolCall,
+  type ChatUserMessageEntryData,
 } from './history'
 import { OWNER_USER_ID, type BotActorEnv } from './types'
+
+export interface PreparedChatUserSubmission {
+  content: ReturnType<typeof buildChatUserInputContent>
+  entry: {
+    kind: typeof ChatUserMessageEntry.kind
+    data: ChatUserMessageEntryData
+  }
+  requestId: string
+  clientMessageId?: string
+  text: string
+  images?: ChatImageRefDTO[]
+  createdAt: number
+  userPromptSummary: string
+}
+
+/**
+ * Prepares a durable user submission keeping only lightweight `agora-chat-image:<id>`
+ * references (never raw base64) in `pi-durable` entries and deduping by `clientMessageId`.
+ */
+export function prepareChatUserSubmission(params: {
+  botId?: string
+  text: string
+  images?: readonly ChatImageRefDTO[]
+  clientMessageId?: string
+  requestId: string
+  createdAt?: number
+}): PreparedChatUserSubmission {
+  const createdAt = params.createdAt ?? Date.now()
+  const cleanText = params.text.trim()
+  const safeImages = (params.images ?? [])
+    .filter((img) => isSafeChatImageId(img.id))
+    .slice(0, MAX_CHAT_IMAGES_PER_MESSAGE)
+    .map((img) => ({
+      ...img,
+      url: params.botId ? buildChatImageUrl(params.botId, img.id) : img.url,
+    }))
+  const images = safeImages.length > 0 ? safeImages : undefined
+  const clientMessageId = params.clientMessageId?.trim() || undefined
+  const requestId = clientMessageId || params.requestId
+
+  const data: ChatUserMessageEntryData = {
+    text: cleanText,
+    createdAt,
+  }
+  if (images) {
+    data.images = images as unknown as JsonValue
+  }
+  if (clientMessageId) {
+    data.clientMessageId = clientMessageId
+  }
+
+  return {
+    content: buildChatUserInputContent(cleanText, images),
+    entry: {
+      kind: ChatUserMessageEntry.kind,
+      data,
+    },
+    requestId,
+    clientMessageId,
+    text: cleanText,
+    images,
+    createdAt,
+    userPromptSummary: cleanText || (images ? `[图片 ×${images.length}]` : ''),
+  }
+}
 
 export interface SubmissionStreamParams {
   env: BotActorEnv
   botId: string
   conversationId: string
   pendingMessageId: string
+  clientMessageId?: string
   harness: Harness
   conv: Conversation
   submission: Awaited<ReturnType<Conversation['submit']>>
@@ -142,6 +217,7 @@ export async function runSubmissionStream(params: SubmissionStreamParams): Promi
         type: 'message.done',
         conversationId,
         messageId: answerId,
+        ...(params.clientMessageId ? { clientMessageId: params.clientMessageId } : {}),
         content: finalText,
         createdAt: now,
       },

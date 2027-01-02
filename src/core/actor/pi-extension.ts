@@ -13,6 +13,8 @@ import {
   formatTimeInZone,
   type BotPlatformToolContext,
 } from './bot-tools'
+import { createChatImageExtension } from './chat-image-extension'
+import { buildGenUiSystemPrompt } from './genui-prompt'
 
 export interface AgoraExtensionDeps extends Omit<BotPlatformToolContext, 'repo'> {
   sql: SqlExecutor
@@ -86,6 +88,10 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
   })
   const tavilyTools = createTavilyTools({
     apiKey: deps.tavilyApiKey,
+  })
+  const chatImageExt = createChatImageExtension({
+    botId: deps.botId,
+    mediaStore: deps.mediaStore,
   })
 
   const updateBotProfileTool = defineTool({
@@ -783,8 +789,10 @@ export function createAgoraBotExtension(deps: AgoraExtensionDeps): Extension {
         return buildBotSystemPrompt({ bot, memoryPrompt, quotedPostContext })
       }),
       section('agora_clock', () => buildClockPromptSection(getNow())),
+      section('agora_genui', () => buildGenUiSystemPrompt()),
     ],
     tools: [
+      ...(chatImageExt.tools ?? []),
       updateBotProfileTool,
       scheduleCreateTool,
       scheduleListTool,

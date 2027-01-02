@@ -10,9 +10,18 @@ import {
 import type { ConnectorToolDefinition } from './types'
 
 const DISCOVERY_TIMEOUT_MS = 5_000
-const DISCOVERY_FRESH_MS = 60_000
-const DISCOVERY_STALE_MS = 30 * 60_000
+export const DISCOVERY_FRESH_MS = 60_000
+export const DISCOVERY_STALE_MS = 30 * 60_000
 const CALL_TIMEOUT_MS = 120_000
+
+export type DiscoveryInvalidateListener = (connectorId: string, cacheScope?: string) => void
+
+function unrefTimer(timer: ReturnType<typeof setTimeout>): void {
+  if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+    const candidate = (timer as { unref?: unknown }).unref
+    if (typeof candidate === 'function') candidate.call(timer)
+  }
+}
 
 export class McpGatewayError extends Error {
   override cause?: unknown
@@ -47,20 +56,31 @@ interface DiscoveryCacheEntry {
 export class AgoraMcpClient {
   #discoveries = new Map<string, DiscoveryCacheEntry>()
   #cooldowns = new Map<string, number>()
+  #invalidateListeners = new Set<DiscoveryInvalidateListener>()
+
+  onInvalidate(listener: DiscoveryInvalidateListener): () => void {
+    this.#invalidateListeners.add(listener)
+    return () => {
+      this.#invalidateListeners.delete(listener)
+    }
+  }
 
   invalidate(connectorId: string, cacheScope?: string): void {
     if (cacheScope) {
       this.#discoveries.delete(`${connectorId}\0${cacheScope}`)
       this.#cooldowns.delete(`${cacheScope}\0${connectorId}`)
-      return
+    } else {
+      const prefix = `${connectorId}\0`
+      for (const key of this.#discoveries.keys()) {
+        if (key.startsWith(prefix)) this.#discoveries.delete(key)
+      }
+      const suffix = `\0${connectorId}`
+      for (const key of this.#cooldowns.keys()) {
+        if (key.endsWith(suffix)) this.#cooldowns.delete(key)
+      }
     }
-    const prefix = `${connectorId}\0`
-    for (const key of this.#discoveries.keys()) {
-      if (key.startsWith(prefix)) this.#discoveries.delete(key)
-    }
-    const suffix = `\0${connectorId}`
-    for (const key of this.#cooldowns.keys()) {
-      if (key.endsWith(suffix)) this.#cooldowns.delete(key)
+    for (const listener of this.#invalidateListeners) {
+      listener(connectorId, cacheScope)
     }
   }
 
@@ -79,7 +99,7 @@ export class AgoraMcpClient {
       return cached.inFlight
     }
 
-    const inFlight = this.#discoverTools(target)
+    const inFlight = this.discoverTools(target)
     const entry: DiscoveryCacheEntry = { freshUntil: 0, staleUntil: 0, inFlight }
     this.#discoveries.set(cacheKey, entry)
     try {
@@ -134,6 +154,7 @@ export class AgoraMcpClient {
           }
           resolve({ tools: [], available: false })
         }, budgetMs)
+        unrefTimer(timer)
       },
     )
 
@@ -166,7 +187,7 @@ export class AgoraMcpClient {
     entry: DiscoveryCacheEntry,
   ): void {
     if (entry.inFlight) return
-    const refresh = this.#discoverTools(target)
+    const refresh = this.discoverTools(target)
       .then((tools) => {
         if (this.#discoveries.get(cacheKey) === entry) {
           const settledAt = Date.now()
@@ -183,7 +204,7 @@ export class AgoraMcpClient {
     entry.inFlight = refresh
   }
 
-  async #discoverTools(target: McpTransportTarget): Promise<ConnectorToolDefinition[]> {
+  protected async discoverTools(target: McpTransportTarget): Promise<ConnectorToolDefinition[]> {
     return this.#withClient(target, async (client) => {
       const tools = await client.listTools({ timeoutMs: DISCOVERY_TIMEOUT_MS })
       const names = new Set<string>()

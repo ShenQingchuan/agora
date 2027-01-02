@@ -9,6 +9,8 @@ import {
   createAgoraModels,
   createPlatformMurmurExtension,
   createPlatformSkillsExtension,
+  createStoreChatImageReader,
+  withChatImageHydration,
   type BackgroundTaskStore,
   type ServerWsMessage,
 } from '../../core/actor'
@@ -56,10 +58,18 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
   const storage = await openDurableObjectSqliteStorage(doStorage, { prefix: 'pi_' })
   const dynamicModelSpec = await resolveDynamicModelForOverrides(resolved.overrides)
 
-  const { models, defaultModel, hasConfiguredProvider } = createAgoraModels(env, {
+  const mediaStore = env.MEDIA ? createR2MediaStore(env.MEDIA) : undefined
+  const {
+    models: rawModels,
+    defaultModel,
+    hasConfiguredProvider,
+  } = createAgoraModels(env, {
     ...resolved.overrides,
     dynamicModelSpec,
   })
+  const models = mediaStore
+    ? withChatImageHydration(rawModels, createStoreChatImageReader(botId, mediaStore))
+    : rawModels
 
   const registry = createRegistry()
   let murmurSeq = 0
@@ -134,7 +144,6 @@ export async function openBotHarness(params: OpenBotHarnessParams): Promise<{
 
   if (env.DB) {
     const sql = createD1Executor(env.DB)
-    const mediaStore = env.MEDIA ? createR2MediaStore(env.MEDIA) : undefined
     const masterSecret = env.BETTER_AUTH_SECRET || env.AGORA_ACCESS_TOKEN || LOCAL_FALLBACK_SECRET
     const connectorsSvc = new ConnectorsService({
       sql,

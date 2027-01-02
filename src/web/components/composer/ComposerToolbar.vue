@@ -1,22 +1,37 @@
 <script setup lang="ts">
-import { FilePlus, Send, Stop } from 'kubai-icons-vue/duotone'
-import { ref } from 'vue'
+import { IconButton } from '@astryx-vue/core'
+import { FilePlus, Image as ImageIcon, Send, Stop } from 'kubai-icons-vue/duotone'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ComposerAttachment } from './ComposerContextTray.vue'
 
-const props = defineProps<{
-  disabled: boolean
-  canSubmit: boolean
-  streaming: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    disabled: boolean
+    canSubmit: boolean
+    streaming: boolean
+    enableImages?: boolean
+    imageCount?: number
+    maxImages?: number
+  }>(),
+  {
+    enableImages: false,
+    imageCount: 0,
+    maxImages: 4,
+  },
+)
 
 const emit = defineEmits<{
   'add-attachments': [files: ComposerAttachment[]]
+  'add-images': [files: File[]]
   submit: []
 }>()
 
 const { t } = useI18n()
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const imageInputRef = ref<HTMLInputElement | null>(null)
+
+const imageButtonDisabled = computed(() => props.disabled || props.imageCount >= props.maxImages)
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -27,6 +42,11 @@ function formatFileSize(bytes: number): string {
 function openFilePicker() {
   if (props.disabled) return
   fileInputRef.value?.click()
+}
+
+function openImagePicker() {
+  if (imageButtonDisabled.value) return
+  imageInputRef.value?.click()
 }
 
 function handleFileSelect(e: Event) {
@@ -41,11 +61,44 @@ function handleFileSelect(e: Event) {
   emit('add-attachments', next)
   input.value = ''
 }
+
+function handleImageSelect(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = input.files
+  if (!files || files.length === 0) return
+  emit('add-images', Array.from(files))
+  input.value = ''
+}
 </script>
 
 <template>
   <div class="composer-toolbar">
     <div class="composer-tools">
+      <input
+        v-if="enableImages"
+        ref="imageInputRef"
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+        multiple
+        class="composer-file-input"
+        @change="handleImageSelect"
+      />
+      <IconButton
+        v-if="enableImages"
+        variant="ghost"
+        size="sm"
+        class="composer-tool-btn"
+        :class="{ 'is-disabled': imageButtonDisabled }"
+        :label="t('composer.addImage')"
+        :title="t('composer.addImage')"
+        :is-disabled="imageButtonDisabled"
+        @click="openImagePicker"
+      >
+        <span class="icon-wrap" aria-hidden="true">
+          <ImageIcon :size="17" color="currentColor" trigger="parent" />
+        </span>
+      </IconButton>
+
       <input
         ref="fileInputRef"
         type="file"
@@ -61,7 +114,9 @@ function handleFileSelect(e: Event) {
         :disabled="disabled"
         @click="openFilePicker"
       >
-        <FilePlus :size="17" color="currentColor" trigger="parent" />
+        <span class="icon-wrap" aria-hidden="true">
+          <FilePlus :size="17" color="currentColor" trigger="parent" />
+        </span>
       </button>
       <slot name="toolbar-left" />
     </div>
@@ -97,6 +152,17 @@ function handleFileSelect(e: Event) {
   display: none;
 }
 
+.icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.icon-wrap :deep(svg) {
+  display: block;
+}
+
 .composer-tool-btn {
   width: 28px;
   height: 28px;
@@ -112,9 +178,15 @@ function handleFileSelect(e: Event) {
   cursor: pointer;
 }
 
-.composer-tool-btn:hover {
+.composer-tool-btn:hover:not(:disabled):not(.is-disabled) {
   background: var(--agora-overlay-hover);
   color: var(--astryx-color-text-primary);
+}
+
+.composer-tool-btn:disabled,
+.composer-tool-btn.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .composer-send-btn {

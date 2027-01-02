@@ -48,12 +48,37 @@ export const backgroundTaskSchema = z.object({
 
 export type BackgroundTaskDTO = z.infer<typeof backgroundTaskSchema>
 
+export const chatImageMimeSchema = z.enum([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+])
+
+export type ChatImageMimeType = z.infer<typeof chatImageMimeSchema>
+
+export const chatImageRefSchema = z.object({
+  id: z.string().min(1).max(120),
+  url: z.string().min(1).max(512),
+  mimeType: chatImageMimeSchema,
+  name: z.string().max(180).optional(),
+  size: z.number().int().positive(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  alt: z.string().max(240).optional(),
+})
+
+export type ChatImageRefDTO = z.infer<typeof chatImageRefSchema>
+
 export const simpleChatMessageSchema = z.object({
   id: z.string(),
   role: z.enum(['user', 'bot']),
   kind: z.enum(['message', 'murmur', 'task']).optional(),
   taskId: z.string().optional(),
+  clientMessageId: z.string().min(1).max(120).optional(),
   content: z.string(),
+  images: z.array(chatImageRefSchema).max(4).optional(),
   createdAt: z.number(),
 })
 
@@ -64,7 +89,9 @@ export const clientWsMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('chat.send'),
     conversationId: z.string().min(1).max(120).default('primary'),
     requestId: z.string().min(1).max(120),
-    text: z.string().trim().min(1).max(16_000),
+    clientMessageId: z.string().min(1).max(120).optional(),
+    text: z.string().trim().max(16_000).default(''),
+    images: z.array(chatImageRefSchema).max(4).optional(),
     quotePostId: z.string().min(1).max(120).optional(),
   }),
   z.object({
@@ -87,11 +114,28 @@ export const clientWsMessageSchema = z.discriminatedUnion('type', [
     conversationId: z.string().min(1).max(120).default('primary'),
     taskId: z.string().trim().min(1).max(120),
   }),
+  z.object({
+    type: z.literal('ping'),
+    ts: z.number().optional(),
+  }),
 ])
 
 export type ClientWsMessage = z.infer<typeof clientWsMessageSchema>
 
 export type ServerWsMessage =
+  | {
+      type: 'pong'
+      ts?: number
+    }
+  | {
+      type: 'user_message'
+      conversationId: string
+      messageId: string
+      clientMessageId?: string
+      content: string
+      images?: ChatImageRefDTO[]
+      createdAt: number
+    }
   | {
       type: 'chat.history_page'
       conversationId: string
@@ -128,7 +172,9 @@ export type ServerWsMessage =
       type: 'message.done'
       conversationId: string
       messageId: string
+      clientMessageId?: string
       content: string
+      images?: ChatImageRefDTO[]
       createdAt: number
     }
   | {

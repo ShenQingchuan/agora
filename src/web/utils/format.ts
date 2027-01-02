@@ -1,3 +1,4 @@
+import type { ChatImageRefDTO } from '../../core/actor/protocol'
 import { i18n } from '../i18n'
 
 export interface BotChatMessage {
@@ -7,6 +8,8 @@ export interface BotChatMessage {
   createdAt: number
   kind?: 'message' | 'murmur' | 'task'
   taskId?: string
+  clientMessageId?: string
+  images?: ChatImageRefDTO[]
 }
 
 const KNOWN_CHANNEL_KEYS: Record<string, string> = {

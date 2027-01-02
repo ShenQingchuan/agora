@@ -1,23 +1,38 @@
 <script setup lang="ts">
 import { EditorContent } from '@tiptap/vue-3'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ComposerContextTray, { type ComposerAttachment } from './composer/ComposerContextTray.vue'
-import ComposerQuoteBar, { type ComposerQuotedMessage } from './composer/ComposerQuoteBar.vue'
-import ComposerToolbar from './composer/ComposerToolbar.vue'
-import ComposerTriggerPopover from './composer/ComposerTriggerPopover.vue'
-import { useWysiwygEditor } from './composer/useWysiwygEditor'
+import type { ChatImageRefDTO } from '../../core/actor/protocol'
 import type {
   ComposerSubmitPayload,
   PastedSnippet,
   TriggerOption,
 } from '../composables/rich-composer'
+import { pushToast } from '../composables/useToast'
+import { apiFetch } from '../utils/runtime'
+import ChatImageDrafts, { type ChatImageDraft } from './chat/ChatImageDrafts.vue'
+import ComposerContextTray, { type ComposerAttachment } from './composer/ComposerContextTray.vue'
+import ComposerQuoteBar, { type ComposerQuotedMessage } from './composer/ComposerQuoteBar.vue'
+import ComposerToolbar from './composer/ComposerToolbar.vue'
+import ComposerTriggerPopover from './composer/ComposerTriggerPopover.vue'
+import { useWysiwygEditor } from './composer/useWysiwygEditor'
 
 export type { ComposerQuotedMessage }
+
+const MAX_CHAT_IMAGES = 4
+const MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+])
 
 const props = withDefaults(
   defineProps<{
     modelValue?: string
+    botId?: string
     draftKey?: string
     placeholder?: string
     disabled?: boolean
@@ -28,6 +43,7 @@ const props = withDefaults(
   }>(),
   {
     modelValue: '',
+    botId: '',
     draftKey: '',
     placeholder: '',
     disabled: false,
@@ -40,6 +56,7 @@ const props = withDefaults(
 
 const { t } = useI18n()
 const resolvedPlaceholder = computed(() => props.placeholder || t('composer.defaultPlaceholder'))
+const imagesEnabled = computed(() => Boolean(props.botId))
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -50,6 +67,10 @@ const emit = defineEmits<{
 
 const attachments = ref<ComposerAttachment[]>([])
 const pastes = ref<PastedSnippet[]>([])
+const imageDrafts = ref<ChatImageDraft[]>([])
+const isDraggingImage = ref(false)
+let dragCounter = 0
+let draftSeq = 0
 
 const wysiwyg = useWysiwygEditor({
   modelValue: () => props.modelValue,
@@ -69,10 +90,224 @@ defineExpose({
   focus: () => wysiwyg.focus(),
 })
 
+const hasPendingOrErroredImages = computed(() =>
+  imageDrafts.value.some((d) => d.status === 'uploading' || d.status === 'error'),
+)
+
+const readyImages = computed<ChatImageRefDTO[]>(() =>
+  imageDrafts.value
+    .filter(
+      (d): d is ChatImageDraft & { uploaded: ChatImageRefDTO } =>
+        d.status === 'ready' && Boolean(d.uploaded),
+    )
+    .map((d) => d.uploaded),
+)
+
 const canSubmit = computed(() => {
   if (props.disabled) return false
-  return wysiwyg.markdownText.value.trim().length > 0 || pastes.value.length > 0
+  if (hasPendingOrErroredImages.value) return false
+  return (
+    wysiwyg.markdownText.value.trim().length > 0 ||
+    pastes.value.length > 0 ||
+    readyImages.value.length > 0
+  )
 })
+
+function revokeDraftUrl(url: string) {
+  if (url.startsWith('blob:')) {
+    try {
+      URL.revokeObjectURL(url)
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function clearImageDrafts() {
+  for (const draft of imageDrafts.value) {
+    revokeDraftUrl(draft.previewUrl)
+  }
+  imageDrafts.value = []
+}
+
+onBeforeUnmount(() => {
+  clearImageDrafts()
+})
+
+watch(
+  () => props.botId,
+  () => {
+    clearImageDrafts()
+  },
+)
+
+async function probeImageDimensions(file: File): Promise<{ width?: number; height?: number }> {
+  if (typeof createImageBitmap !== 'function') return {}
+  try {
+    const bitmap = await createImageBitmap(file)
+    const result = { width: bitmap.width, height: bitmap.height }
+    bitmap.close()
+    return result
+  } catch {
+    return {}
+  }
+}
+
+async function uploadDraft(draftId: string) {
+  const targetBotId = props.botId
+  const target = imageDrafts.value.find((d) => d.id === draftId)
+  if (!target || !targetBotId) return
+  target.status = 'uploading'
+  target.error = undefined
+
+  try {
+    const dims = await probeImageDimensions(target.file)
+    if (props.botId !== targetBotId) return
+    const formData = new FormData()
+    formData.append('file', target.file, target.name)
+    if (dims.width) formData.append('width', String(dims.width))
+    if (dims.height) formData.append('height', String(dims.height))
+
+    const res = await apiFetch(`/api/bots/${encodeURIComponent(targetBotId)}/images`, {
+      method: 'POST',
+      body: formData,
+    })
+    const json = (await res.json().catch(() => null)) as {
+      image?: ChatImageRefDTO
+      error?: { message?: string }
+    } | null
+
+    if (props.botId !== targetBotId) return
+    const current = imageDrafts.value.find((d) => d.id === draftId)
+    if (!current) return
+
+    if (!res.ok || !json?.image) {
+      current.status = 'error'
+      current.error = json?.error?.message || t('composer.imageUploadFailed')
+      pushToast({ message: current.error, tone: 'error' })
+      return
+    }
+
+    current.status = 'ready'
+    current.uploaded = json.image
+  } catch {
+    if (props.botId !== targetBotId) return
+    const current = imageDrafts.value.find((d) => d.id === draftId)
+    if (!current) return
+    current.status = 'error'
+    current.error = t('composer.imageUploadFailed')
+    pushToast({ message: current.error, tone: 'error' })
+  }
+}
+
+function enqueueImageFiles(files: File[]) {
+  if (!imagesEnabled.value || props.disabled || files.length === 0) return
+  const remaining = MAX_CHAT_IMAGES - imageDrafts.value.length
+  if (remaining <= 0) {
+    pushToast({ message: t('composer.imageLimitReached'), tone: 'error' })
+    return
+  }
+
+  let exceededLimit = false
+  const accepted: ChatImageDraft[] = []
+
+  for (const file of files) {
+    if (accepted.length >= remaining) {
+      exceededLimit = true
+      break
+    }
+    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+      pushToast({ message: t('composer.imageUnsupported'), tone: 'error' })
+      continue
+    }
+    if (file.size <= 0 || file.size > MAX_CHAT_IMAGE_BYTES) {
+      pushToast({ message: t('composer.imageTooLarge'), tone: 'error' })
+      continue
+    }
+    draftSeq += 1
+    accepted.push({
+      id: `img-draft-${Date.now()}-${draftSeq}`,
+      previewUrl: URL.createObjectURL(file),
+      name: file.name || `image-${draftSeq}.png`,
+      status: 'uploading',
+      file,
+    })
+  }
+
+  if (exceededLimit) {
+    pushToast({ message: t('composer.imageLimitReached'), tone: 'error' })
+  }
+  if (accepted.length === 0) return
+
+  imageDrafts.value = [...imageDrafts.value, ...accepted]
+  for (const draft of accepted) {
+    void uploadDraft(draft.id)
+  }
+}
+
+function removeImageDraft(id: string) {
+  const target = imageDrafts.value.find((d) => d.id === id)
+  if (target) revokeDraftUrl(target.previewUrl)
+  imageDrafts.value = imageDrafts.value.filter((d) => d.id !== id)
+}
+
+function retryImageDraft(id: string) {
+  void uploadDraft(id)
+}
+
+function handlePaste(event: ClipboardEvent) {
+  if (!imagesEnabled.value || props.disabled) return
+  const items = event.clipboardData?.items
+  if (!items || items.length === 0) return
+  const imageFiles: File[] = []
+  for (const item of Array.from(items)) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) {
+      const file = item.getAsFile()
+      if (file) imageFiles.push(file)
+    }
+  }
+  if (imageFiles.length > 0) {
+    event.preventDefault()
+    enqueueImageFiles(imageFiles)
+  }
+}
+
+function hasImageFileDrag(event: DragEvent): boolean {
+  const items = event.dataTransfer?.items
+  if (!items) return false
+  return Array.from(items).some((item) => item.kind === 'file' && item.type.startsWith('image/'))
+}
+
+function handleDragEnter(event: DragEvent) {
+  if (!imagesEnabled.value || props.disabled) return
+  if (!hasImageFileDrag(event)) return
+  dragCounter += 1
+  isDraggingImage.value = true
+}
+
+function handleDragOver(event: DragEvent) {
+  if (!imagesEnabled.value || props.disabled) return
+  if (!hasImageFileDrag(event)) return
+  event.preventDefault()
+}
+
+function handleDragLeave() {
+  if (dragCounter > 0) dragCounter -= 1
+  if (dragCounter === 0) isDraggingImage.value = false
+}
+
+function handleDrop(event: DragEvent) {
+  dragCounter = 0
+  isDraggingImage.value = false
+  if (!imagesEnabled.value || props.disabled) return
+  const files = event.dataTransfer?.files
+  if (!files || files.length === 0) return
+  const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'))
+  if (imageFiles.length > 0) {
+    event.preventDefault()
+    enqueueImageFiles(imageFiles)
+  }
+}
 
 function submit() {
   if (props.streaming) {
@@ -80,14 +315,17 @@ function submit() {
     return
   }
   if (!canSubmit.value) return
+  const uploadedImages = readyImages.value
   emit('submit', {
     text: wysiwyg.markdownText.value.trim(),
     tokens: [...wysiwyg.tokens.value],
     pastes: [...pastes.value],
+    ...(uploadedImages.length > 0 ? { images: [...uploadedImages] } : {}),
   })
   wysiwyg.clear()
   pastes.value = []
   attachments.value = []
+  clearImageDrafts()
 }
 
 function removePaste(id: string) {
@@ -104,7 +342,14 @@ function removeAttachment(id: string) {
 </script>
 
 <template>
-  <div class="composer-inset">
+  <div
+    class="composer-inset"
+    @paste="handlePaste"
+    @dragenter="handleDragEnter"
+    @dragover="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop="handleDrop"
+  >
     <ComposerTriggerPopover
       :visible="wysiwyg.showPopover.value"
       :trigger-kind="wysiwyg.activeTrigger.value?.kind ?? null"
@@ -120,11 +365,18 @@ function removeAttachment(id: string) {
       @remove-attachment="removeAttachment"
     />
 
-    <div class="composer-shell">
+    <div class="composer-shell" :class="{ 'is-dragging-image': isDraggingImage }">
       <ComposerQuoteBar
         v-if="quotedMessage"
         :quoted-message="quotedMessage"
         @clear="emit('clear-quote')"
+      />
+
+      <ChatImageDrafts
+        v-if="imagesEnabled && imageDrafts.length > 0"
+        :drafts="imageDrafts"
+        @remove="removeImageDraft"
+        @retry="retryImageDraft"
       />
 
       <div class="composer-wysiwyg" @click.self="wysiwyg.focus()">
@@ -135,7 +387,11 @@ function removeAttachment(id: string) {
         :disabled="disabled"
         :can-submit="canSubmit"
         :streaming="streaming"
+        :enable-images="imagesEnabled"
+        :image-count="imageDrafts.length"
+        :max-images="MAX_CHAT_IMAGES"
         @add-attachments="addAttachments"
+        @add-images="enqueueImageFiles"
         @submit="submit"
       >
         <template #toolbar-left>
@@ -165,6 +421,12 @@ function removeAttachment(id: string) {
 
 .composer-shell:focus-within {
   box-shadow: var(--astryx-shadow-med);
+}
+
+.composer-shell.is-dragging-image {
+  outline: 1.5px dashed var(--agora-border);
+  outline-offset: -1.5px;
+  background: var(--agora-surface-subtle);
 }
 
 .composer-wysiwyg {

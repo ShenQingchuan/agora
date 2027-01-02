@@ -10,6 +10,7 @@ import type {
   ImportCustomConnectorsInput,
   UpdateCustomConnectorInput,
 } from '../../../core/connectors/types'
+import { isSecretHeader, stripSecretHeadersForDuplicate } from '../../utils/connectorHeaderPresets'
 import { isCustomAuthType, previewMcpServersJson } from '../../utils/connectors'
 import ConnectorHeadersEditor, { type EditableHeaderRow } from './ConnectorHeadersEditor.vue'
 import ConnectorImportFromBots from './ConnectorImportFromBots.vue'
@@ -78,11 +79,20 @@ function resetFromProps() {
     authType.value = isCustomAuthType(source.authType) ? source.authType : 'none'
     clientName.value = source.clientName || 'Agora'
     oauthScope.value = source.oauthScope || ''
-    headerRows.value = (source.headers ?? []).map((h) =>
-      reactive({ id: nextRowId++, name: h.name, value: h.value }),
+    const isCopy = props.mode === 'create' && Boolean(props.copyFrom)
+    const rawHeaders = isCopy
+      ? stripSecretHeadersForDuplicate(source.headers)
+      : (source.headers ?? [])
+    headerRows.value = rawHeaders.map((h) =>
+      reactive({
+        id: nextRowId++,
+        name: h.name,
+        value: h.value,
+        ...(isCopy && isSecretHeader(h.name) ? { secretCleared: true } : {}),
+      }),
     )
     if (authType.value === 'headers' && headerRows.value.length === 0) addHeaderRow()
-    showOptionalHeaders.value = authType.value === 'mcp-oauth' && headerRows.value.length > 0
+    showOptionalHeaders.value = authType.value !== 'headers' && headerRows.value.length > 0
     scopeChoice.value = source.scope === 'global' ? 'global' : 'bots'
     sharedWithUsers.value = source.scope === 'bot_shared'
     sharedTouched.value = props.mode === 'create'
@@ -151,9 +161,9 @@ const resolvedScope = computed<CustomConnectorScope>(() => {
 const headersVisible = computed(() => authType.value === 'headers' || showOptionalHeaders.value)
 const displayError = computed(() => localError.value || props.error || '')
 
-function enableOptionalHeaders() {
-  showOptionalHeaders.value = true
-  if (headerRows.value.length === 0) addHeaderRow()
+function toggleOptionalHeaders() {
+  showOptionalHeaders.value = !showOptionalHeaders.value
+  if (showOptionalHeaders.value && headerRows.value.length === 0) addHeaderRow()
 }
 
 function handleSubmit() {
@@ -348,20 +358,51 @@ function handleSubmit() {
           </label>
         </template>
 
-        <ConnectorHeadersEditor
-          v-if="headersVisible"
-          :rows="headerRows"
-          :require-at-least-one="authType === 'headers'"
-          @add="addHeaderRow"
-          @remove="removeHeaderRow"
-        />
-        <div v-else class="optional-headers-wrap">
+        <template v-if="authType === 'headers'">
+          <ConnectorHeadersEditor
+            :rows="headerRows"
+            :require-at-least-one="true"
+            @add="addHeaderRow"
+            @remove="removeHeaderRow"
+          />
+        </template>
+        <div v-else class="optional-headers-section">
           <Button
             variant="ghost"
             size="sm"
-            :label="t('connectors.addOptionalHeaders')"
-            @click="enableOptionalHeaders"
-          />
+            class="optional-headers-toggle"
+            :label="t('connectors.headersTitle')"
+            :aria-expanded="showOptionalHeaders"
+            @click="toggleOptionalHeaders"
+          >
+            <template #icon>
+              <span
+                class="icon-wrap chevron-wrap"
+                :class="{ 'is-open': showOptionalHeaders }"
+                aria-hidden="true"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M6 3.5L10.5 8 6 12.5"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+            </template>
+          </Button>
+          <div class="disclosure-panel" :class="{ 'is-open': showOptionalHeaders }">
+            <div class="disclosure-inner" :inert="!showOptionalHeaders || undefined">
+              <ConnectorHeadersEditor
+                :rows="headerRows"
+                :require-at-least-one="false"
+                @add="addHeaderRow"
+                @remove="removeHeaderRow"
+              />
+            </div>
+          </div>
         </div>
       </template>
 
@@ -449,9 +490,66 @@ function handleSubmit() {
   color: var(--astryx-color-text-error);
 }
 
-.optional-headers-wrap {
+.optional-headers-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.optional-headers-toggle {
   align-self: flex-start;
+  margin-top: 4px;
   margin-left: -8px;
+  color: var(--agora-text-muted);
+}
+
+.optional-headers-toggle:hover {
+  color: var(--astryx-color-text-primary);
+}
+
+.icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.icon-wrap svg {
+  display: block;
+}
+
+.chevron-wrap {
+  transition: transform 125ms cubic-bezier(0.24, 1, 0.4, 1);
+}
+
+.chevron-wrap.is-open {
+  transform: rotate(90deg);
+}
+
+.disclosure-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 150ms cubic-bezier(0.24, 1, 0.4, 1);
+}
+
+.disclosure-panel.is-open {
+  grid-template-rows: 1fr;
+}
+
+.disclosure-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.disclosure-panel.is-open .disclosure-inner {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron-wrap,
+  .disclosure-panel {
+    transition: none;
+  }
 }
 
 .form-actions {

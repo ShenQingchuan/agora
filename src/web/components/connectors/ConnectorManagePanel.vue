@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Badge, Button } from '@astryx-vue/core'
+import { Copy } from 'kubai-icons-vue/duotone'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ConnectorView } from '../../../core/connectors/types'
-import { isSecretHeader } from '../../utils/connectors'
+import { isSecretHeader } from '../../utils/connectorHeaderPresets'
 
 const props = defineProps<{
   connector: ConnectorView
@@ -248,7 +249,13 @@ function displayHeaderValue(name: string, value: string): string {
           :is-disabled="busy"
           :label="t('connectors.duplicate')"
           @click="emit('duplicate')"
-        />
+        >
+          <template #icon>
+            <span class="icon-wrap" aria-hidden="true">
+              <Copy :size="13" color="currentColor" />
+            </span>
+          </template>
+        </Button>
 
         <Button
           v-if="connector.connected"
@@ -261,8 +268,9 @@ function displayHeaderValue(name: string, value: string): string {
 
         <span v-if="connector.isCustom" class="delete-wrap">
           <Button
-            variant="destructive"
+            variant="ghost"
             size="sm"
+            class="delete-ghost-btn"
             :is-disabled="busy"
             :label="t('connectors.delete')"
             @click="confirmingDelete = true"
@@ -451,6 +459,10 @@ function displayHeaderValue(name: string, value: string): string {
 
 .delete-wrap {
   margin-left: auto;
+}
+
+.delete-ghost-btn {
+  color: var(--astryx-color-text-error);
 }
 
 @media (max-width: 640px) {

@@ -1,3 +1,4 @@
+import type { JsonValue } from '@earendil-works/chord/json'
 import type { Conversation, Cursor, EntryId } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { AssistantEntry, defineEntry, UserEntry } from '@earendil-works/pi-durable'
@@ -6,8 +7,15 @@ import {
   BackgroundTaskReportEntry,
   type BackgroundTaskAnchorData,
   type BackgroundTaskReportData,
+  type ChatImageRefDTO,
   type SimpleChatMessage,
 } from '../../core/actor'
+import {
+  buildChatImageUrl,
+  CHAT_IMAGE_REF_PREFIX,
+  imageIdFromChatRef,
+  mimeFromChatImageId,
+} from '../../core/media/chat-resources'
 import { BOOTSTRAP_MARKER } from './types'
 
 export const DEFAULT_HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -25,9 +33,42 @@ export interface LoadSimpleHistoryPageOptions {
   beforeEntryId?: string
   recentWindowMs?: number
   nowMs?: number
+  botId?: string
 }
 
-function projectEntryToMessage(entry: unknown): {
+export interface ChatUserMessageEntryData {
+  [key: string]: JsonValue
+  text: string
+  createdAt: number
+}
+
+export const ChatUserMessageEntry = defineEntry<ChatUserMessageEntryData>('agora.user_message')
+
+function extractImageRefsFromContent(content: unknown, botId?: string): ChatImageRefDTO[] {
+  if (!Array.isArray(content)) return []
+  const refs: ChatImageRefDTO[] = []
+  for (const part of content) {
+    if (!part || typeof part !== 'object') continue
+    const rec = part as { type?: unknown; data?: unknown; mimeType?: unknown }
+    if (rec.type !== 'image' || typeof rec.data !== 'string') continue
+    if (!rec.data.startsWith(CHAT_IMAGE_REF_PREFIX)) continue
+    const imageId = imageIdFromChatRef(rec.data)
+    if (!imageId) continue
+    const mimeType = mimeFromChatImageId(imageId) ?? 'image/png'
+    refs.push({
+      id: imageId,
+      url: botId ? buildChatImageUrl(botId, imageId) : rec.data,
+      mimeType,
+      size: 1,
+    })
+  }
+  return refs
+}
+
+function projectEntryToMessage(
+  entry: unknown,
+  botId?: string,
+): {
   entryId: number
   message: SimpleChatMessage
 } | null {
@@ -35,6 +76,33 @@ function projectEntryToMessage(entry: unknown): {
   const record = entry as { id: string | number; kind?: string; timestamp?: number }
   const entryId = Number(record.id)
   if (!Number.isSafeInteger(entryId)) return null
+
+  if (ChatUserMessageEntry.is(entry as never)) {
+    const data = (entry as { data: ChatUserMessageEntryData }).data
+    const text = typeof data?.text === 'string' ? data.text.trim() : ''
+    if (text.startsWith(BOOTSTRAP_MARKER)) return null
+    const rawImages = data?.images
+    const images =
+      Array.isArray(rawImages) && rawImages.length > 0
+        ? (rawImages as unknown as ChatImageRefDTO[])
+        : undefined
+    const clientMessageId =
+      typeof data?.clientMessageId === 'string' && data.clientMessageId
+        ? data.clientMessageId
+        : undefined
+    if (!text && !images) return null
+    return {
+      entryId,
+      message: {
+        id: String(record.id),
+        role: 'user',
+        content: text,
+        ...(images ? { images } : {}),
+        ...(clientMessageId ? { clientMessageId } : {}),
+        createdAt: data.createdAt || record.timestamp || Date.now(),
+      },
+    }
+  }
 
   if (record.kind === UserEntry.kind) {
     const userEntry = entry as unknown as {
@@ -53,13 +121,16 @@ function projectEntryToMessage(entry: unknown): {
       .map((m) => extractTextFromContent(m?.content))
       .join('')
       .trim()
-    if (!text || text.startsWith(BOOTSTRAP_MARKER)) return null
+    const images = modelItems.flatMap((m) => extractImageRefsFromContent(m?.content, botId))
+    if (text.startsWith(BOOTSTRAP_MARKER)) return null
+    if (!text && images.length === 0) return null
     return {
       entryId,
       message: {
         id: String(userEntry.id),
         role: 'user',
         content: text,
+        ...(images.length > 0 ? { images } : {}),
         createdAt: modelItems[0]?.timestamp ?? userEntry.timestamp ?? Date.now(),
       },
     }
@@ -179,7 +250,7 @@ export async function loadSimpleHistoryPage(
         BACKGROUND_CONTEXT,
       )
       for (const entry of page.items) {
-        const projected = projectEntryToMessage(entry)
+        const projected = projectEntryToMessage(entry, options.botId)
         if (!projected) continue
         if (collected.length < limit) {
           collected.push(projected)
@@ -227,7 +298,7 @@ export async function loadSimpleHistoryPage(
 
     let crossedCutoff = false
     for (const entry of page.items) {
-      const projected = projectEntryToMessage(entry)
+      const projected = projectEntryToMessage(entry, options.botId)
       if (!projected) continue
 
       if (!crossedCutoff && projected.message.createdAt >= cutoffMs) {
@@ -294,12 +365,13 @@ export async function loadSimpleHistoryPage(
 export async function loadSimpleHistory(
   conv: Conversation,
   limit = 50,
+  botId?: string,
 ): Promise<SimpleChatMessage[]> {
   const page = await conv.entries({ order: 'descending' }, limit * 2, undefined, BACKGROUND_CONTEXT)
   const messages: SimpleChatMessage[] = []
 
   for (const entry of [...page.items].reverse()) {
-    const projected = projectEntryToMessage(entry)
+    const projected = projectEntryToMessage(entry, botId)
     if (projected) {
       messages.push(projected.message)
     }
